@@ -553,8 +553,20 @@ refresh(); setInterval(refresh, 15000);
 /* ---------- agent console (HolmesGPT through the gateway) ---------- */
 const TOOL_ACTION = { logs_read: 'logs.read', service_status: 'service.status', service_restart: 'service.restart', service_scale: 'service.scale', deploy_prod: 'deploy.prod', data_delete: 'data.delete' };
 let chat = [], busy = false, consoleOn = false;
-const md = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>')
-  .split(/\n{2,}/).map((blk) => /^\s*[-*] /m.test(blk) ? '<ul>' + blk.split('\n').filter((l) => l.trim()).map((l) => '<li>' + l.replace(/^\s*[-*] /, '') + '</li>').join('') + '</ul>' : '<p>' + blk.replace(/\n/g, '<br>') + '</p>').join('');
+const md = (x) => {
+  const inline = (l) => esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>');
+  let html = '', list = null, para = [];
+  const flushP = () => { if (para.length) { html += '<p>' + para.join('<br>') + '</p>'; para = []; } };
+  const flushL = () => { if (list) { html += '<ul>' + list.join('') + '</ul>'; list = null; } };
+  for (const raw of String(x).split('\n')) {
+    const m = raw.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
+    if (m) { flushP(); (list = list || []).push('<li>' + inline(m[1]) + '</li>'); }
+    else if (!raw.trim()) { flushP(); flushL(); }
+    else { flushL(); para.push(inline(raw.replace(/^#+\s*/, ''))); }
+  }
+  flushP(); flushL();
+  return html;
+};
 function toolOutcome(item) {
   if (item.status === 'running') return { st: 'running' };
   let out = null; try { out = JSON.parse(item.data || ''); } catch {}

@@ -10,7 +10,9 @@
 - **Agent console** (A + C): `sh demo/holmes/holmes.sh --console` chạy `demo/holmes/console.py` (lõi HolmesGPT 0.49.0, cùng cấu hình
   chỉ qua gateway) ở 127.0.0.1:7410; gateway chuyển tiếp `/agent/*`. Chat bên trái bảng điều khiển: lệnh đọc một dòng, lệnh rủi ro thành
   thẻ 6 bước + nút duyệt, uỷ quyền thành thẻ "Handed over". Đã kiểm: stream sự kiện, chỉ có tool của gateway, hiển thị các loại thẻ.
-- **Chưa chạy live trọn luồng với console** (cần bạn khởi động lại `demo:up` để nạp code mới + duyệt ví).
+- ✅ **Live với console (02/12, 01:15–01:18 giờ VN):** HolmesGPT điều tra → deploy v2.2.1 (VRA `f84c5bb6…f726`, VAA `c47db72c…3538`,
+  thanh toán `57805b14…a441`) → uỷ quyền cho #1558 (đọc log qua chuỗi) → "Restart Customer DB" bị chặn `work_order_out_of_scope`.
+  Đã sửa hiển thị Markdown trong chat (tiêu đề không còn thành gạch đầu dòng).
 
 ## 0p. ✅ Bảng điều khiển v2 (02/12)
 
