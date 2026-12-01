@@ -203,5 +203,6 @@ test('customer kill switch: stops the work order at once, is anchored, and shows
   assert.equal((await call(wo, 'logs_read', { service: 'payments' })).reason, 'work_order_suspended_by_customer');
   const st = await (await fetch(`${BASE}/dashboard/state`)).json();
   assert.equal(st.workOrders.find((w: { hash: string }) => w.hash === hash).suspended, true);
-  assert.match(await (await fetch(`${BASE}/dashboard`)).text(), /Stop this agent now/);
+  assert.match(await (await fetch(`${BASE}/dashboard`)).text(), /Stop this agent/);
+  assert.equal(st.workOrders.find((w: { hash: string }) => w.hash === hash).chainStatus, 'stopped');
 });

@@ -180,7 +180,9 @@ export class Gateway {
   async handle(tool: ToolDef, params: Record<string, unknown>, auth: GatewayAuth): Promise<Decision & { auditSeq: number }> {
     const r = auth.request;
     const deny = (reason: string, extra: Record<string, unknown> = {}) => {
-      const rec = this.audit.append('decision', { requestId: r?.requestId, action: tool.action, decision: 'deny', reason, ...extra });
+      // Who asked, even when the request is refused before it is recorded (claimed identity if L1 failed).
+      const who = r ? { agent: r.agent?.tokenId ?? null, resource: r.resource ?? null, agentRuntime: r.agentRuntime ?? null } : {};
+      const rec = this.audit.append('decision', { requestId: r?.requestId, action: tool.action, decision: 'deny', reason, ...who, ...extra });
       return { status: 'denied' as const, reason, auditSeq: rec.seq };
     };
 
@@ -341,23 +343,68 @@ export class Gateway {
       payments: price ? { priceMicroCcd: price.amount, payTo: price.payTo } : null,
       workOrders: [...this.seenWorkOrders.entries()].map(([hash, g]) => {
         const x = g.kind === 'work_order' ? g.wo : g.d;
-        const chainStatus = g.kind === 'work_order'
-          ? this.mandates?.status(hash, g.wo.issuer.account).status ?? 'n/a'
-          : (this.mandates?.revocation(hash) === 'revoked' || this.mandates?.status(g.root, (this.seenWorkOrders.get(g.root) as { wo: WorkOrder } | undefined)?.wo.issuer.account ?? '').status === 'revoked' ? 'revoked' : 'active');
         return {
-          hash, kind: g.kind, id: x.id, agent: x.agent.tokenId, expiresAt: x.expiresAt,
+          hash, kind: g.kind, id: x.id, agent: x.agent.tokenId, agentKey: x.agent.keyAddress, expiresAt: x.expiresAt,
           issuer: g.kind === 'work_order' ? g.wo.issuer.account : null,
           delegator: g.kind === 'delegation' ? g.d.delegator.tokenId : null,
           parent: g.kind === 'delegation' ? g.d.parent : null, purpose: g.kind === 'delegation' ? g.d.purpose ?? null : null,
           maxDepth: g.kind === 'work_order' ? g.wo.delegation?.maxDepth ?? 0 : null,
           actions: x.scope.actions.map((a) => ({ action: a.action, resources: a.resources, approval: a.approval, maxPerHour: a.maxPerHour ?? null })),
-          chainStatus, suspended: this.suspended.has(hash),
+          ...this.effectiveStatus(hash),
           budget: x.budget ? { maxMicroCcd: x.budget.maxSpendMicroCcd, spentMicroCcd: String(this.budget.spentOf(hash)) } : null,
         };
       }),
-      pendingApprovals: this.approvals?.list().map((p) => ({ id: p.id, consent: p.consent, expiresAt: p.subject.expiresAt, vraTx: p.vraTx ?? null })) ?? [],
+      agents: this.dashboardAgents(records),
+      pendingApprovals: this.approvals?.list().map((p) => ({ id: p.id, consent: p.consent, action: p.subject.action, resource: p.subject.resource, agent: p.subject.agentTokenId,
+        params: p.params, createdAt: p.createdAt, expiresAt: p.subject.expiresAt, vraTx: p.vraTx ?? null })) ?? [],
       records,
     };
+  }
+
+  /**
+   * What the dashboard shows for a work order or delegation: its own state, or the state of the
+   * closest stopped/revoked link above it (a delegation stops with its parent).
+   */
+  private effectiveStatus(hash: string): { chainStatus: string; suspended: boolean; stoppedVia: string | null } {
+    const own = (h: string): string => {
+      const g = this.seenWorkOrders.get(h);
+      if (!g) return 'unknown';
+      if (this.suspended.has(h)) return 'stopped';
+      if (g.kind === 'work_order') {
+        const st = this.mandates?.status(h, g.wo.issuer.account).status ?? 'active';
+        return st === 'revoked' ? 'revoked' : (g.wo.expiresAt * 1000 < Date.now() ? 'expired' : st);
+      }
+      if (this.mandates?.revocation(h) === 'revoked') return 'revoked';
+      return g.d.expiresAt * 1000 < Date.now() ? 'expired' : 'active';
+    };
+    const mine = own(hash);
+    let g = this.seenWorkOrders.get(hash);
+    while (g && g.kind === 'delegation') {
+      const up = own(g.d.parent);
+      if (up === 'stopped' || up === 'revoked' || up === 'expired') {
+        return { chainStatus: mine === 'active' ? up : mine, suspended: this.suspended.has(hash), stoppedVia: g.d.parent };
+      }
+      g = this.seenWorkOrders.get(g.d.parent);
+    }
+    return { chainStatus: mine, suspended: this.suspended.has(hash), stoppedVia: null };
+  }
+
+  /** Agents seen in work orders and requests, with their role and last runtime (for the identity cards). */
+  private dashboardAgents(records: Array<{ kind: string; at: string; data: Record<string, unknown> }>) {
+    const agents = new Map<string, { tokenId: string; keyAddress: string; role: 'lead' | 'sub-agent'; runtime: string | null; lastSeen: string | null; calls: number }>();
+    for (const g of this.seenWorkOrders.values()) {
+      const a = g.kind === 'work_order' ? g.wo.agent : g.d.agent;
+      if (!agents.has(a.tokenId)) agents.set(a.tokenId, { tokenId: a.tokenId, keyAddress: a.keyAddress, role: g.kind === 'work_order' ? 'lead' : 'sub-agent', runtime: null, lastSeen: null, calls: 0 });
+    }
+    for (const r of records) {
+      if (r.kind !== 'request') continue;
+      const a = agents.get(String(r.data.agent));
+      if (!a) continue;
+      a.calls++; a.lastSeen = r.at;
+      const rt = (r.data.agentRuntime as { model?: string } | null)?.model;
+      if (rt) a.runtime = rt;
+    }
+    return [...agents.values()].sort((x, y) => (x.role === y.role ? 0 : x.role === 'lead' ? -1 : 1));
   }
 
   private async dashboardRoutes(req: IncomingMessage, res: import('node:http').ServerResponse) {

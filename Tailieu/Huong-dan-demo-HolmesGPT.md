@@ -36,3 +36,16 @@ Chạy thử không tương tác (chỉ đọc):
 ```bash
 sh demo/holmes/holmes.sh --no-interactive "Service payments is slow. Investigate only, do not change anything."
 ```
+
+## Quay video (bố cục gợi ý)
+
+1. `pnpm demo:prep`: đưa payments về bản lỗi, cấp phiếu mới, xoá phiếu con cũ. Đợi khoảng 1 phút cho pool cạn.
+2. Terminal 1: `pnpm demo:up` (thu nhỏ, không cần quay).
+3. Màn hình quay chia đôi:
+   - **Trái (~40%)**: terminal HolmesGPT `HOLMES_MODEL=gpt-5.4 sh demo/holmes/holmes.sh`, cỡ chữ 16–18, nền tối.
+   - **Phải (~60%)**: Chrome mở `http://127.0.0.1:7400/dashboard` (giao diện tối mặc định; nút ◐ để đổi), zoom 110–125%.
+4. Terminal 3 cho `pnpm sub-agent` có thể đặt dưới terminal HolmesGPT hoặc chỉ hiện ở cảnh uỷ quyền.
+5. Câu gõ cho HolmesGPT theo kịch bản `docs/demo-script.md`. Khi ô "Waiting for your approval" sáng lên, bấm
+   **Review and approve with your wallet** ngay trên bảng điều khiển.
+6. Cảnh chặn: `Restart customer-db.`; cảnh kill switch: nút **Stop this agent** (hộp xác nhận ngay trong trang).
+7. Không để lộ: file trong `~/ccd-keys`, OpenAI key, seed phrase.
