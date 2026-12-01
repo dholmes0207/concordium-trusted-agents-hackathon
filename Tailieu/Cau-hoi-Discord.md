@@ -211,3 +211,15 @@ Thanks!
 | 4 | Office hours | ✅ Đã trả lời | **Office hours làm bất đồng bộ trên Discord** (không có buổi live) |
 | 5 | Ví hiện `ContextString` | ✅ Đã trả lời (23:46) | **"at some point, but currently the ID App is the place to demo consent flows"** → ví sẽ hiện về sau; hiện tại demo consent bằng **ID App** |
 | 6 | Global FinReg testnet đòi Veriff (ID + selfie); có cách test không (đăng 23:33) | ⏳ Chờ (đến 28/11 chưa có trả lời, không có DM) | Piotr hỏi lại "Are there any pending questions?" (28/11 00:16 VN) → **đã nhắc lại 28/11**, kèm câu hỏi mới: "Human Consent Request" (roadmap) có dùng được trên testnet trước 9/12 không |
+
+### 5.4 Đợt hỏi 3 (02/12)
+
+Piotr 02/12 01:11 VN: *"we have now a testnet idp for businesses as well when setting up a new concordium account"* → có nhà cấp
+danh tính doanh nghiệp trên testnet (thay cho Global FinReg đòi Veriff). Đã đăng (02/12), reply vào tin "still awaits answer" của Piotr:
+
+| # | Câu hỏi | Trạng thái |
+|---|---|---|
+| 1 | IdP doanh nghiệp testnet: có trong Browser Wallet / ID App không; có cấp `legalName` (quốc gia, LEI) chứng minh được bằng V&A V1 từ account credential không | ⏳ Chờ |
+| 2 | "Human Consent Request" (roadmap) dùng được trên testnet trước 9/12 không | ⏳ Chờ (hỏi lần 3) |
+| 3 | Cách gửi yêu cầu V&A V1 từ trang web trên máy tính sang ID App (WalletConnect QR?), có ví dụ testnet không | ⏳ Chờ |
+
