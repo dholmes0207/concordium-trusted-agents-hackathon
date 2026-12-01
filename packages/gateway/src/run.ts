@@ -33,6 +33,10 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
   console.log(`MandateGate listening on http://127.0.0.1:${port}/mcp (audience ${cfg.audience})` +
     `${approvals ? ', approvals on' : ''}${anchorSender ? ', audit anchors on' : ''}` +
     `${payments ? `, x402 ${Number(cfg.payments!.priceMicroCcd) / 1e6} CCD per level-2 action` : ''}`);
+  // Anything that escapes a handler is written to the error log (and printed) instead of being lost.
+  process.on('uncaughtException', (e) => { console.error(e); gw.logError('gateway', 'uncaught: ' + e.message, { stack: e.stack }); });
+  process.on('unhandledRejection', (e) => { const err = e as Error; console.error(err); gw.logError('gateway', 'unhandled rejection: ' + (err?.message ?? String(e)), { stack: err?.stack }); });
+  if (anchorSender) gw.anchorer!.onError = (e: Error) => gw.logError('anchor', e.message);
   // Ctrl+C: anchor the tail of the audit log before leaving, so every record is covered on chain.
   let closing = false;
   const stop = async () => {

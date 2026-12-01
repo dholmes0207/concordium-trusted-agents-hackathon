@@ -16,7 +16,7 @@ import { AuditAnchorer, type AnchorSender } from './anchorer.js';
 import type { ApprovalService, PendingApproval } from './approvals.js';
 import { BudgetBook, paymentSignature, type PaymentProcessor, type PaymentsConfig } from './payments.js';
 import type { PaymentPayload } from '@x402/core/types';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { DASHBOARD_HTML } from './dashboard.js';
 import { fileURLToPath } from 'node:url';
 
@@ -90,6 +90,7 @@ export class Gateway {
   /** Dashboard: live listeners, work orders seen on requests, and customer-side suspensions (kill switch). */
   private listeners = new Set<(e: unknown) => void>();
   private seenWorkOrders = new Map<string, SeenGrant>();
+  private uiLogTimes: number[] = [];
   private suspended = new Set<string>();
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
@@ -314,6 +315,7 @@ export class Gateway {
       return body.ok ? { status: 'ok', result: body.result, auditSeq: rec.seq } : { status: 'denied', reason: `execution_failed: ${body.error}`, auditSeq: rec.seq };
     } catch (e) {
       this.ledger.finish(r.requestId, 'failed');
+      this.logError('infrastructure', 'ops API unreachable: ' + (e as Error).message, { action: tool.action, requestId: r.requestId });
       const rec = this.audit.append('execution', { requestId: r.requestId, ok: false, error: 'infrastructure_unreachable' });
       return { status: 'denied', reason: 'infrastructure_unreachable', auditSeq: rec.seq };
     }
@@ -321,6 +323,25 @@ export class Gateway {
 
   /** Shows a work order on the dashboard before the agent's first call (it is still checked per request). */
   watchWorkOrder(wo: WorkOrder) { this.seenWorkOrders.set(workOrderHash(wo), { kind: 'work_order', wo }); this.emit({ type: 'work_order' }); }
+
+  /**
+   * Error log for debugging the demo: browser errors (posted by the dashboard), gateway errors and
+   * agent-console errors, one JSON line each in <dataDir>/errors.jsonl. Never holds keys or audit data.
+   */
+  logError(source: string, message: string, detail: Record<string, unknown> = {}) {
+    try {
+      mkdirSync(this.cfg.dataDir, { recursive: true });
+      const line = { at: new Date().toISOString(), source: String(source).slice(0, 40), message: String(message).slice(0, 500),
+        ...Object.fromEntries(Object.entries(detail).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 2000) : v])) };
+      appendFileSync(join(this.cfg.dataDir, 'errors.jsonl'), JSON.stringify(line) + '\n');
+      this.emit({ type: 'error', entry: line });
+    } catch { /* logging must never break the gateway */ }
+  }
+
+  private readErrors(n = 200) {
+    const f = join(this.cfg.dataDir, 'errors.jsonl');
+    return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).slice(-n).map((l) => JSON.parse(l)) : [];
+  }
 
   private emit(e: unknown) { for (const l of this.listeners) { try { l(e); } catch { /* listener gone */ } } }
 
@@ -365,6 +386,7 @@ export class Gateway {
       }),
       agents: this.dashboardAgents(records),
       display: this.cfg.display ?? {},
+      errors: this.readErrors(20).length ? { count: this.readErrors(1000).length, last: this.readErrors(1)[0] } : null,
       pendingApprovals: this.approvals?.list().map((p) => ({ id: p.id, consent: p.consent, action: p.subject.action, resource: p.subject.resource, agent: p.subject.agentTokenId,
         params: p.params, createdAt: p.createdAt, expiresAt: p.subject.expiresAt, vraTx: p.vraTx ?? null })) ?? [],
       records,
@@ -434,6 +456,18 @@ export class Gateway {
       req.on('close', () => { clearInterval(ping); this.listeners.delete(l); });
       return;
     }
+    if (url.pathname === '/dashboard/log' && req.method === 'POST') {
+      const now = Date.now();
+      this.uiLogTimes = this.uiLogTimes.filter((t) => now - t < 60_000);
+      if (this.uiLogTimes.length < 60) {
+        this.uiLogTimes.push(now);
+        try { const b = (await readJson(req, 8192)) as Record<string, unknown>; this.logError('ui:' + String(b.kind ?? 'error'), String(b.message ?? ''), { where: b.where, stack: b.stack, page: b.page }); } catch { /* ignore */ }
+      }
+      res.writeHead(204).end(); return;
+    }
+    if (url.pathname === '/dashboard/errors' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(this.readErrors(), null, 2)); return;
+    }
     if (url.pathname === '/dashboard/suspend' && req.method === 'POST') {
       try {
         const body = (await readJson(req, 4096)) as { workOrderHash?: string };
@@ -459,7 +493,7 @@ export class Gateway {
       res.writeHead(r.statusCode ?? 502, { 'content-type': r.headers['content-type'] ?? 'application/json', 'cache-control': 'no-store' });
       r.pipe(res);
     });
-    up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"error":"agent console bridge is not running"}'); });
+    up.on('error', (e) => { this.logError('agent-console', 'bridge unreachable: ' + e.message, { path: req.url }); if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"error":"agent console bridge is not running"}'); });
     res.on('close', () => up.destroy());
     req.pipe(up);
   }

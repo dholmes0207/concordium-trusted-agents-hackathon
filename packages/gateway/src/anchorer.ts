@@ -17,6 +17,8 @@ export class AuditAnchorer {
   private last?: AnchorEntry;
   /** Called after each finalized anchor (the dashboard listens). */
   onFinalized?: (e: AnchorEntry) => void;
+  /** Called when an anchor fails (the error log listens). */
+  onError?: (e: Error) => void;
 
   constructor(private audit: AuditLog, private send: AnchorSender, private file: string) {
     if (existsSync(file)) {
@@ -49,6 +51,7 @@ export class AuditAnchorer {
       } catch (err) {
         const e: AnchorEntry = { ...base, status: 'failed', error: (err as Error).message.slice(0, 200) };
         appendFileSync(this.file, JSON.stringify(e) + '\n');
+        this.onError?.(err as Error);
         throw err;
       }
     };

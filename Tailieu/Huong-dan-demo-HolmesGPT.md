@@ -66,3 +66,12 @@ sh demo/holmes/holmes.sh --no-interactive "Service payments is slow. Investigate
    **Review and approve with your wallet** ngay trên bảng điều khiển.
 6. Cảnh chặn: `Restart customer-db.`; cảnh kill switch: nút **Stop this agent** (hộp xác nhận ngay trong trang).
 7. Không để lộ: file trong `~/ccd-keys`, OpenAI key, seed phrase.
+
+## Khi có lỗi: xem nhật ký lỗi
+
+Mọi lỗi (trình duyệt, gateway, Agent console, neo lên chain, gọi hạ tầng) được ghi vào `.data/gateway/errors.jsonl`, mỗi dòng gồm
+thời điểm, nguồn (`ui:js`, `ui:refresh`, `ui:agent`, `gateway`, `agent-console`, `anchor`, `infrastructure`), nội dung và vị trí.
+- Trên bảng điều khiển: nút đỏ **⚠ N** ở thanh trên (chỉ hiện khi có lỗi) → mở `http://127.0.0.1:7400/dashboard/errors`.
+- Trong terminal: `tail -n 20 .data/gateway/errors.jsonl`
+- Nhờ Claude: nói "check log" → đọc file này và đề xuất cách sửa.
+Nhật ký không chứa key hay dữ liệu audit.

@@ -206,3 +206,13 @@ test('customer kill switch: stops the work order at once, is anchored, and shows
   assert.match(await (await fetch(`${BASE}/dashboard`)).text(), /Stop this agent/);
   assert.equal(st.workOrders.find((w: { hash: string }) => w.hash === hash).chainStatus, 'stopped');
 });
+
+test('error log: browser errors posted by the dashboard land in errors.jsonl and on the dashboard', async () => {
+  const r = await fetch(`${BASE}/dashboard/log`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'js', message: 'boom', where: 'dashboard:1:1' }) });
+  assert.equal(r.status, 204);
+  const errs = await (await fetch(`${BASE}/dashboard/errors`)).json() as Array<{ source: string; message: string; where: string }>;
+  const last = errs.at(-1)!;
+  assert.equal(last.source, 'ui:js'); assert.equal(last.message, 'boom'); assert.equal(last.where, 'dashboard:1:1');
+  const st = await (await fetch(`${BASE}/dashboard/state`)).json();
+  assert.ok(st.errors.count >= 1);
+});

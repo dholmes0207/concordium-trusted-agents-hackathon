@@ -123,6 +123,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
   <span class="pill" id="anchor">–</span>
   <span class="seg" role="group" aria-label="View"><button data-view="overview">Overview</button><button data-view="audit">Audit</button></span>
   <span class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="vi">VI</button></span>
+  <a class="pill" id="errs" href="/dashboard/errors" target="_blank" rel="noopener" style="display:none;color:var(--bad);border-color:var(--bad)" title="Error log"></a>
   <button class="icon-btn" id="theme" title="Light / dark">◐</button>
 </header>
 <div class="shell">
@@ -146,6 +147,10 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 </div>
 <div id="modal"></div><div class="toasts" id="toasts"></div>
 <script>
+/* Error reporting: browser errors go to the gateway's error log (.data/gateway/errors.jsonl), see /dashboard/errors. */
+const report = (kind, message, extra) => { try { fetch('/dashboard/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ kind, message: String(message).slice(0, 500), page: location.pathname + location.search }, extra || {})) }); } catch {} };
+window.addEventListener('error', (e) => report('js', e.message, { where: (e.filename || '') + ':' + e.lineno + ':' + e.colno, stack: e.error && e.error.stack }));
+window.addEventListener('unhandledrejection', (e) => report('promise', e.reason && e.reason.message || e.reason, { stack: e.reason && e.reason.stack }));
 const TX = 'https://ccdexplorer.io/testnet/transaction/';
 const REG = 'https://agent-registry-indexer.concordium.com/agents/';
 const $ = (s) => document.querySelector(s);
@@ -506,12 +511,14 @@ function render(state) {
   $('#height').textContent = state.chain ? t('block') + ' ' + Number(state.chain.lastHeight).toLocaleString() : t('noChain');
   $('#anchor').innerHTML = state.lastAnchor ? (audit() ? t('anchoredSeq') + ' ' + state.lastAnchor.seq : '⛓ ' + t('recorded')) + ' ' + txl(state.lastAnchor.txHash, '') : t('noAnchor');
   $('#livetxt').textContent = $('#live').classList.contains('on') ? t('live') : t('reconnecting');
+  const er = state.errors; $('#errs').style.display = er ? '' : 'none';
+  if (er) { $('#errs').textContent = '⚠ ' + er.count; $('#errs').title = 'Error log · last: ' + er.last.source + ' — ' + er.last.message; }
   const gs = groups(state);
   renderLive(gs.find((g) => g.kind === 'call'));
   renderAgents(state); renderWos(state); renderPending(state); renderFeed(gs, state);
   if (typeof renderConsole === 'function') renderConsole();
 }
-async function refresh() { try { render(await (await fetch('/dashboard/state')).json()); } catch (e) { console.error(e); } }
+async function refresh() { try { render(await (await fetch('/dashboard/state')).json()); } catch (e) { console.error(e); report('refresh', e.message || e, { stack: e.stack }); } }
 let timer; const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 200); };
 document.addEventListener('click', (e) => {
   const v = e.target.closest('[data-view]'), l = e.target.closest('[data-lang]');
@@ -641,7 +648,7 @@ async function sendChat(text) {
   $('#c-msgs').scrollTop = $('#c-msgs').scrollHeight;
   try {
     const r = await fetch('/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text }) });
-    if (!r.ok || !r.body) { const e = await r.json().catch(() => ({})); chat.push({ role: 'error', content: e.error || t('c_offline') }); return; }
+    if (!r.ok || !r.body) { const e = await r.json().catch(() => ({})); chat.push({ role: 'error', content: e.error || t('c_offline') }); report('agent', e.error || 'chat request failed (' + r.status + ')', { where: '/agent/chat' }); return; }
     const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) {
       const { value, done } = await reader.read(); if (done) break;
@@ -654,11 +661,11 @@ async function sendChat(text) {
         else if (ev === 'tool_result') { const it = chat.find((x) => x.role === 'tool' && x.id === data.id); it ? Object.assign(it, data) : chat.push(data); }
         else if (ev === 'ai_message') chat.push({ role: 'assistant', content: data.content, interim: true });
         else if (ev === 'answer') chat.push({ role: 'assistant', content: data.content });
-        else if (ev === 'error') chat.push({ role: 'error', content: data.message });
+        else if (ev === 'error') { chat.push({ role: 'error', content: data.message }); report('agent', data.message, { where: 'agent console stream' }); }
         renderConsole();
       }
     }
-  } catch (e) { chat.push({ role: 'error', content: String(e.message || e) }); }
+  } catch (e) { chat.push({ role: 'error', content: String(e.message || e) }); report('agent', e.message || e, { where: 'agent console', stack: e.stack }); }
   finally { busy = false; renderConsole(); refresh(); }
 }
 async function initConsole() {
