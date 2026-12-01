@@ -1,0 +1,86 @@
+# Nộp bài Checkpoint 2 (bản nháp để dán, 02/12/2026)
+
+> Hạn: **T5 10/12, 06:59 sáng giờ VN** (= T4 09/12 23:59 UTC). Nơi nộp: encodeclub.com → My Dashboard → Concordium Trusted Agents
+> Hackathon → ô "Checkpoint 2/2: Final Submissions" → **Submit Now**. Bạn tự dán và bấm nộp; mình không nộp thay.
+> Trước khi nộp: điền link video, kiểm mọi link bằng cửa sổ ẩn danh, cập nhật số liệu nếu có thay đổi (ID App, danh tính doanh nghiệp).
+
+---
+
+## Description
+
+```text
+MandateGate lets a company's AI DevOps agent work on a customer's infrastructure without the customer having to trust it blindly.
+
+The agent stays unchanged (we run HolmesGPT, the open-source SRE agent; Claude Code works too). Every tool call goes through the customer's gateway, which checks on Concordium testnet, before anything runs:
+1. Identity: the agent is registered in the Agent Registry (#1505), carries a valid Verified by Concordium badge, and signs each call with its CIS-8-bound key.
+2. Mandate: its owner (Acme Ops) issued a scoped, time-limited work order, anchored on chain and revocable; the gateway follows revocations block by block and fails closed.
+3. Payment: privileged actions cost 0.5 CCD from the agent's own wallet via x402, within the work order's budget, settled only after approval.
+4. Human approval: deploys are held until a named engineer approves exactly that action with a Concordium ID proof (Verify & Access V1, the action's digest as ResourceID), revealing no personal data.
+5. Record: every request, decision, approval, payment and execution is hash-chained and anchored on chain before risky actions run.
+
+Agents can delegate: HolmesGPT hands "watch Payments for 30 minutes, at most 2 restarts" to a registered sub-agent (#1558) with a signed delegation that can only narrow its own mandate; the gateway checks the chain on every call, and stopping the parent stops the child.
+
+The customer sees it all live on a dashboard (plain English or Vietnamese, with an audit view), approves from it, chats with HolmesGPT in an Agent console, and can stop any agent with a kill switch whose stop is anchored on chain. Customer B's systems are a real Kubernetes cluster (kind).
+```
+
+## Code
+
+```text
+https://github.com/dholmes0207/concordium-trusted-agents-hackathon
+```
+
+## Demo Video
+
+```text
+<link YouTube/Loom, public or unlisted — điền sau khi quay>
+```
+
+## Testnet link
+
+```text
+Agent #1505 (registered): https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65
+All on-chain evidence (agent, sub-agent, work orders, approvals, payments, audit anchors): https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/concordium-integration.md
+Live agent verification page: https://dholmes0207.github.io/concordium-trusted-agents-hackathon/
+```
+
+## Which Concordium components does your project use?
+
+```text
+- Agent Registry (CIS-8004) and Agent Card: agent #1505 and sub-agent #1558, cards pinned by hash; the gateway checks them on every call (hosted Agent Registry MCP).
+- Verified by Concordium badge: part of the identity check; re-run live on our public agent page.
+- CIS-8 external key registry: the agents' EVM signing keys (eip155:84532) bound to their owner; requests and delegations are signed with them.
+- Concordium ID / Verify & Access V1: human approval of each risky action from the Browser Wallet with an account credential; the action digest is the ResourceID, the request (VRA) and the verified result (VAA) are anchored.
+- x402 (@x402/concordium) with sponsored transactions: 0.5 CCD per privileged action from the agent's wallet; the customer's gateway is the facilitator and pays the fees.
+- Register Data anchors: work orders, revocations and the audit log head (EU AI Act Article 12 style record keeping).
+- Sponsored transactions: the gateway pays fees for work-order anchors and payments.
+- MCP: agents reach the gateway over MCP without modification.
+```
+
+## Your path to mainnet
+
+```text
+Full plan: https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/path-to-production.md
+
+Users: managed-service providers whose AI agents operate customer systems, and the customers who must allow it (the customer runs the gateway). Steps to mainnet: keys in KMS/HSM and a small hot wallet for x402; own Concordium nodes for revocation and anchoring; business identities for providers (testnet business IdP now available) and real identity providers for approvers; ID App approvals showing the consent text; Kubernetes API with least-privilege service accounts; database and replicas instead of JSON files; external review of the envelope, digest and anchor formats. Milestones: production-grade gateway (Q1 2027), pilot with one provider and one customer on mainnet (Q2 2027), self-hosted product (H2 2027). Costs per privileged action are a few fee-pegged transactions (approval request, approval record, payment sponsorship, audit anchor).
+```
+
+## Slides (tuỳ chọn)
+
+```text
+<link slide nếu làm>
+```
+
+## Live Demo (tuỳ chọn)
+
+```text
+Runs locally (gateway on the customer's side); see the README "Run it locally" section and the demo video.
+```
+
+---
+
+### Kiểm trước khi bấm nộp
+- [ ] Link video mở được khi chưa đăng nhập.
+- [ ] Repo public, README có link video.
+- [ ] Mở 2–3 link CCDExplorer ở trên bằng cửa sổ ẩn danh.
+- [ ] Nếu đã làm ID App hoặc danh tính doanh nghiệp: thêm một câu vào Description và Which components.
+- [ ] Nộp sớm, ít nhất vài giờ trước hạn.
