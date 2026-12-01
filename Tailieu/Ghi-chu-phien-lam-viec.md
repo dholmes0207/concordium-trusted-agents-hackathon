@@ -2,6 +2,14 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0p. ✅ Bảng điều khiển v2 (02/12)
+
+Theo bản phác đã duyệt: Live check 6 bước (Identity → Mandate → x402 → Approval → Anchor → Execute, sáng dần, đỏ ở bước bị chặn),
+thẻ agent (#1505 HolmesGPT, #1558 watcher), cây phiếu có vòng ngân sách và "stopped via parent" (sửa lỗi phiếu con hiện "valid"),
+ô chờ duyệt có vòng đếm ngược 5 phút, dòng hoạt động có chuỗi chấm và chi tiết bấm mở (link VRA/VAA/neo/thanh toán), thông báo góc,
+hộp xác nhận kill switch trong trang, nút đổi sáng/tối, bố cục điện thoại. Gateway ghi agent/service/runtime cả ở bản ghi từ chối.
+`pnpm demo:prep` chuẩn bị cảnh quay; hướng dẫn bố cục quay ở `Tailieu/Huong-dan-demo-HolmesGPT.md`. 58 test qua.
+
 ## 0o. ✅ HolmesGPT làm agent chính #1505 (01–02/12)
 
 - Cài HolmesGPT 0.49.0 (venv `~/.local/share/holmesgpt`, lệnh `holmes`), key OpenAI ở `~/ccd-keys/openai.env` (600).
