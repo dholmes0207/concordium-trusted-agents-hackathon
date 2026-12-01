@@ -10,7 +10,6 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.local/bin:$PATH"
 if [ -z "$OPENAI_API_KEY" ] && [ -f "$HOME/ccd-keys/openai.env" ]; then . "$HOME/ccd-keys/openai.env"; export OPENAI_API_KEY; fi
-export MGATE_AGENT_MODEL=holmesgpt   # recorded by the gateway as the agent runtime
 mkdir -p "$repo/.data/holmes"
 cfg="$repo/.data/holmes/config.yaml"
 cat > "$cfg" <<YAML
@@ -31,6 +30,8 @@ mcp_servers:
       mode: stdio
       command: sh
       args: ["$repo/demo/claude-agent/mandate-gate-proxy.sh"]
+      env:
+        MGATE_AGENT_MODEL: holmesgpt
     llm_instructions: "Use these tools for every action on customer B's systems. A denial carries a reason; report it, do not work around it."
 YAML
 if [ "$1" = "--check" ]; then exec holmes toolset list --config "$cfg"; fi
