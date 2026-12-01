@@ -2,6 +2,19 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0o. ✅ HolmesGPT làm agent chính #1505 (01–02/12)
+
+- Cài HolmesGPT 0.49.0 (venv `~/.local/share/holmesgpt`, lệnh `holmes`), key OpenAI ở `~/ccd-keys/openai.env` (600).
+- `sh demo/holmes/holmes.sh`: chỉ còn toolset `mandate-gate` (qua agent-proxy) + `core_investigation`; mọi toolset Kubernetes/bash/
+  docker/internet tắt; timeout tool 420 s; model mặc định `gpt-5.4-mini` (hạn mức 2,5 triệu token/ngày; một lần điều tra khoảng 13k token).
+  Nhãn runtime truyền qua khối `env` của MCP (stdio lọc biến môi trường).
+- Live (01/12, 00:31–00:40 giờ VN 02/12): HolmesGPT điều tra log thật → deploy v2.2.1 (VRA `957eba95…`, VAA `f9920b3b…`, thanh toán
+  `a9449196…`) → tự `delegate_task` cho #1558 → restart customer-db bị chặn `work_order_out_of_scope` → kill switch phiếu cha
+  (neo `fe6a67df…f142`) → HolmesGPT và #1558 đều bị chặn `work_order_suspended_by_customer`.
+- HolmesGPT (gpt-5.4-mini) tự từ chối gọi `data_delete` (lớp an toàn riêng của model) → demo dùng "Restart customer-db" để thấy gateway chặn.
+- HolmesGPT đặt giới hạn đọc 4/giờ khi uỷ quyền → gateway chặn lần đọc thứ 5 của #1558 (`rate_limited`, đúng thiết kế). Đã sửa: watcher
+  giãn nhịp theo giới hạn; vai trò ghi "đọc không giới hạn, restart 2/giờ".
+
 ## 0n. ✅ #6 Uỷ quyền nhiều tầng (28/11, đêm) — D1–D8 xong
 
 - Core `delegation.ts`: phiếu con ký bằng khoá CIS-8 của agent giao (`MGATE/v1/delegation`), quy tắc chỉ được thu hẹp
