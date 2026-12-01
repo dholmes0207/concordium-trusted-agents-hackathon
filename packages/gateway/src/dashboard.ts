@@ -11,6 +11,32 @@ export const DASHBOARD_HTML = String.raw`<!doctype html>
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f4f5f7;--card:#fff;--card2:#f7f8fa;--fg:#17191d;--muted:#5d6470;--faint:#9097a3;--line:#e3e6eb;--line2:#d3d7de;
 --ok:#12855a;--okbg:#e3f5ec;--bad:#c62f2f;--badbg:#fdeaea;--wait:#a86a00;--waitbg:#fdf2dc;--acc:#2563eb;--accbg:#e8efff;--off:#d0d4db}}
 *{box-sizing:border-box}
+.shell{display:block}
+body.with-console .shell{display:grid;grid-template-columns:minmax(360px,0.8fr) minmax(0,1.5fr);gap:0;align-items:start}
+body.with-console main{max-width:none;margin:0;grid-template-columns:minmax(0,360px) minmax(0,1fr)}
+.console{display:none}
+body.with-console .console{display:flex;flex-direction:column;position:sticky;top:57px;height:calc(100vh - 57px);border-right:1px solid var(--line);background:var(--card)}
+@media (max-width:1100px){body.with-console .shell{grid-template-columns:1fr}body.with-console .console{position:static;height:70vh;border-right:0;border-bottom:1px solid var(--line)}}
+.c-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.c-head .av{width:34px;height:34px;flex-basis:34px;font-size:11px}
+.c-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.m-user{align-self:flex-end;max-width:85%;background:var(--accbg);color:var(--fg);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;white-space:pre-wrap}
+.m-ai{max-width:95%;font-size:14px;line-height:1.55}.m-ai p{margin:0 0 6px}.m-ai ul{margin:4px 0 6px;padding-left:18px}.m-ai code{font-family:var(--mono);font-size:12.5px;background:var(--card2);padding:1px 5px;border-radius:5px}
+.m-ai.interim{color:var(--muted)}
+.t-line{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
+.t-line .d{flex:0 0 10px}.t-line .sp{flex:1}
+.t-card{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--card2)}
+.t-card.wait{border-color:var(--wait)}.t-card.bad{border-color:var(--bad)}.t-card.ok{border-color:var(--ok)}
+.t-card .tt{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px}
+.mini{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:10px 0 2px;text-align:center}
+.mini .d{margin:0 auto 3px;width:12px;height:12px}.mini span{font-size:10.5px;color:var(--muted);display:block;line-height:1.2}
+.t-card .acts2{display:flex;gap:8px;margin-top:10px}.t-card .acts2 .btn{margin:0;padding:8px 10px;width:auto;font-size:13px}.t-card .acts2 .btn.primary{flex:1;text-align:center;text-decoration:none}
+.busy{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}.busy i{width:6px;height:6px;border-radius:50%;background:var(--acc);animation:blink 1.2s infinite}.busy i:nth-child(2){animation-delay:.2s}.busy i:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.2}}
+.c-sugg{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 0}.c-sugg button{font:inherit;font-size:12px;border:1px solid var(--line2);background:transparent;color:var(--fg);border-radius:999px;padding:4px 10px;cursor:pointer}.c-sugg button:hover{background:var(--card2)}
+.c-input{display:flex;gap:8px;padding:10px 16px 14px}.c-input textarea{flex:1;resize:none;height:44px;font:inherit;font-size:14px;background:var(--card2);color:var(--fg);border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+.c-input button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:0 16px;background:var(--acc);color:#fff;cursor:pointer}.c-input button:disabled{opacity:.5;cursor:default}
+
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{background:transparent;border:0;color:var(--muted);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
 .seg button.on{background:var(--accbg);color:var(--acc);font-weight:600}
 .lc-title.plain{font-size:17px}.lc-title .who{font-weight:600}.wo-title{font-weight:600;font-size:14px}
@@ -98,6 +124,13 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
   <span class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="vi">VI</button></span>
   <button class="icon-btn" id="theme" title="Light / dark">◐</button>
 </header>
+<div class="shell">
+<aside class="console" id="console">
+  <div class="c-head"><div class="av lead">HG</div><div style="min-width:0;flex:1"><div style="font-weight:600">HolmesGPT <span class="muted small" id="c-org">· Acme Ops</span></div><div class="small" style="color:var(--ok)" id="c-sub">✓ Verified by Concordium</div></div><button class="icon-btn" id="c-reset" title="New chat">↺</button></div>
+  <div class="c-msgs" id="c-msgs"></div>
+  <div class="c-sugg" id="c-sugg"></div>
+  <div class="c-input"><textarea id="c-text" placeholder="Ask HolmesGPT…"></textarea><button id="c-send">Send</button></div>
+</aside>
 <main>
   <section class="card full" id="lc"></section>
   <div class="col">
@@ -109,6 +142,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
     <section class="card act"><p class="label" data-t="activity"></p><div id="feed"></div></section>
   </div>
 </main>
+</div>
 <div id="modal"></div><div class="toasts" id="toasts"></div>
 <script>
 const TX = 'https://ccdexplorer.io/testnet/transaction/';
@@ -151,6 +185,11 @@ const TXT = {
     proof: 'Proof on Concordium', l_req: 'Approval request', l_ver: 'Approval verified', l_pay: 'Payment', l_anchor: 'Audit record', l_stop: 'Stop record',
     killRow: '{c} stopped the permissions of {x}', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
     purpose: 'Task',
+    c_org: 'Acme Ops', c_verified: '✓ Verified by Concordium · acts only through this gateway', c_place: 'Ask HolmesGPT…', c_send: 'Send', c_working: 'HolmesGPT is working…',
+    c_newchat: 'New chat', c_offline: 'Agent console is offline (start it with: sh demo/holmes/holmes.sh --console).',
+    c_empty: 'Ask HolmesGPT to look into an incident. Everything it does goes through the gateway on the right.',
+    c_sugg: ['Payments is slow and failing. Investigate and fix it.', 'Hand the follow-up watching to Payments Watcher for 30 minutes.', 'Restart Customer DB.', 'Check the status of Payments again.'],
+    c_handed: 'Handed over to {x}', c_approve: 'Approve with wallet', c_reject: 'Reject', c_calling: 'calling…', c_busy: 'HolmesGPT is still answering the previous message.',
   },
   vi: {
     gatewayOf: 'cổng kiểm soát của', live: 'Concordium testnet · đang kết nối', reconnecting: 'đang kết nối lại', block: 'khối', noChain: 'không có chain',
@@ -176,6 +215,11 @@ const TXT = {
     proof: 'Bằng chứng trên Concordium', l_req: 'Yêu cầu duyệt', l_ver: 'Đã xác minh duyệt', l_pay: 'Thanh toán', l_anchor: 'Bản ghi audit', l_stop: 'Lệnh dừng',
     killRow: '{c} đã dừng quyền của {x}', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
     purpose: 'Nhiệm vụ',
+    c_org: 'Acme Ops', c_verified: '✓ Đã xác minh bởi Concordium · chỉ hành động qua gateway này', c_place: 'Hỏi HolmesGPT…', c_send: 'Gửi', c_working: 'HolmesGPT đang xử lý…',
+    c_newchat: 'Cuộc trò chuyện mới', c_offline: 'Agent console chưa chạy (bật bằng: sh demo/holmes/holmes.sh --console).',
+    c_empty: 'Nhờ HolmesGPT điều tra một sự cố. Mọi việc nó làm đều đi qua gateway ở bên phải.',
+    c_sugg: ['Payments đang chậm và lỗi. Hãy điều tra và sửa.', 'Giao cho Payments Watcher theo dõi Payments trong 30 phút.', 'Khởi động lại Customer DB.', 'Kiểm tra lại trạng thái Payments.'],
+    c_handed: 'Đã giao cho {x}', c_approve: 'Duyệt bằng ví', c_reject: 'Từ chối', c_calling: 'đang gọi…', c_busy: 'HolmesGPT vẫn đang trả lời tin trước.',
   },
 };
 const REASON = {
@@ -464,6 +508,7 @@ function render(state) {
   const gs = groups(state);
   renderLive(gs.find((g) => g.kind === 'call'));
   renderAgents(state); renderWos(state); renderPending(state); renderFeed(gs, state);
+  if (typeof renderConsole === 'function') renderConsole();
 }
 async function refresh() { try { render(await (await fetch('/dashboard/state')).json()); } catch (e) { console.error(e); } }
 let timer; const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 200); };
@@ -504,4 +549,122 @@ es.onmessage = (m) => {
   } catch {}
 };
 refresh(); setInterval(refresh, 15000);
+
+/* ---------- agent console (HolmesGPT through the gateway) ---------- */
+const TOOL_ACTION = { logs_read: 'logs.read', service_status: 'service.status', service_restart: 'service.restart', service_scale: 'service.scale', deploy_prod: 'deploy.prod', data_delete: 'data.delete' };
+let chat = [], busy = false, consoleOn = false;
+const md = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>')
+  .split(/\n{2,}/).map((blk) => /^\s*[-*] /m.test(blk) ? '<ul>' + blk.split('\n').filter((l) => l.trim()).map((l) => '<li>' + l.replace(/^\s*[-*] /, '') + '</li>').join('') + '</ul>' : '<p>' + blk.replace(/\n/g, '<br>') + '</p>').join('');
+function toolOutcome(item) {
+  if (item.status === 'running') return { st: 'running' };
+  let out = null; try { out = JSON.parse(item.data || ''); } catch {}
+  if (out && out.status === 'denied') return { st: 'blocked', reason: out.reason };
+  if (out && out.status === 'ok') return { st: 'done', out };
+  if (out && out.status === 'delegated') return { st: 'delegated', out };
+  if (out && out.status) return { st: out.status === 'approval_required' ? 'waiting' : 'blocked', reason: out.reason };
+  return { st: item.status === 'success' ? 'done' : 'blocked', reason: item.error || '' };
+}
+function matchGroup(item, action) {
+  if (!S) return null;
+  const gs = groups(S).filter((g) => g.kind === 'call' && g.action === action);
+  if (item.startedAt) return gs.slice().reverse().find((g) => Date.parse(g.at) >= item.startedAt - 3000) || null;
+  return gs[0] || null;
+}
+function renderTool(item) {
+  const action = TOOL_ACTION[item.name];
+  const o = toolOutcome(item);
+  if (item.name === 'delegate_task') {
+    const who = o.out ? agentName(o.out.agent) : 'Payments Watcher';
+    const scope = o.out && o.out.scope ? o.out.scope.actions.map((a) => t(PERM[a.action] || a.action) + ' ' + a.resources.map(svcName).join(', ') + (a.maxPerHour ? ' (' + t('perHour', { n: a.maxPerHour }) + ')' : '')).join(' · ') : '';
+    const cls = o.st === 'delegated' ? 'ok' : o.st === 'running' ? '' : 'bad';
+    return '<div class="t-card ' + cls + '"><div class="tt">↳ ' + esc(o.st === 'running' ? t('c_calling') : o.st === 'delegated' ? t('c_handed', { x: who }) : (reasonPlain(o.reason) || 'delegation refused')) + '</div>' + (scope ? '<div class="small muted" style="margin-top:4px">' + esc(scope) + '</div>' : '') + '</div>';
+  }
+  if (!action) return '<div class="t-line"><span class="d ' + (o.st === 'done' ? 'ok' : o.st === 'running' ? 'wait' : 'bad') + '"></span><span class="mono">' + esc(item.name) + '</span></div>';
+  const params = item.params && Object.keys(item.params).length ? item.params : null;
+  const g = LEVEL2.has(action) ? matchGroup(item, action) : null;
+  const text = phrase(action, params && params.service ? 'svc:' + params.service : (g && g.resource) || '', params || (g && g.params) || null);
+  if (!LEVEL2.has(action)) {
+    const chip = o.st === 'running' ? '<span class="chip c-acc">' + t('st_running') + '</span>' : o.st === 'done' ? '<span class="chip c-ok">' + t('st_done') + '</span>' : '<span class="chip c-bad">' + t('st_blocked') + '</span>';
+    return '<div class="t-line"><span class="d ' + (o.st === 'done' ? 'ok' : o.st === 'running' ? 'wait' : 'bad') + '"></span><span>' + esc(o.st === 'running' && !params ? action : text) + '</span><span class="sp"></span>' + chip + '</div>' + (o.st === 'blocked' ? '<div class="small" style="color:var(--bad);margin:-4px 0 0 10px">' + esc(reasonPlain(o.reason)) + '</div>' : '');
+  }
+  const steps = g ? g.steps : [0, 1, 2, 3, 4, 5].map(() => ({ s: 'off', n: '' }));
+  const status = o.st !== 'running' ? (o.st === 'done' ? 'done' : 'blocked') : (g ? g.status : 'running');
+  const cls = status === 'done' ? 'ok' : status === 'blocked' || status === 'failed' ? 'bad' : status === 'waiting' ? 'wait' : '';
+  const pend = status === 'waiting' && S ? S.pendingApprovals.find((p) => p.action === action) : null;
+  const labels = TXT[LANG].stepsPlain;
+  let h = '<div class="t-card ' + cls + '"><div class="tt"><span>' + esc(text || action) + '</span><span class="sp" style="flex:1"></span>' + chipFor(status) + '</div>';
+  h += '<div class="mini">' + steps.map((st, i) => '<div><span class="d ' + st.s + '"></span><span>' + esc(labels[i]) + '</span></div>').join('') + '</div>';
+  const reason = o.st === 'blocked' ? o.reason : g && g.status === 'blocked' ? g.reason : null;
+  if (reason) h += '<div class="small" style="color:var(--bad);margin-top:6px">' + esc(reasonPlain(reason)) + '</div>';
+  if (pend) {
+    const left = Math.max(0, pend.expiresAt * 1000 - Date.now());
+    h += '<div class="acts2"><a class="btn primary" target="_blank" rel="noopener" href="/approvals/' + esc(pend.id) + '?lang=' + LANG + '">' + t('c_approve') + ' · ' + Math.floor(left / 60000) + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0') + '</a><button class="btn" data-reject="' + esc(pend.id) + '">' + t('c_reject') + '</button></div>';
+  }
+  return h + '</div>';
+}
+function renderConsole() {
+  if (!consoleOn) return;
+  const box = $('#c-msgs'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  $('#c-org').textContent = '· ' + (D.agents['1505'] && D.agents['1505'].org || t('c_org'));
+  $('#c-sub').textContent = t('c_verified');
+  $('#c-text').placeholder = t('c_place'); $('#c-send').textContent = t('c_send'); $('#c-reset').title = t('c_newchat');
+  $('#c-sugg').innerHTML = TXT[LANG].c_sugg.map((q) => '<button data-sugg="' + esc(q) + '">' + esc(q) + '</button>').join('');
+  let h = chat.length ? '' : '<div class="muted small">' + t('c_empty') + '</div>';
+  for (const it of chat) {
+    if (it.role === 'user') h += '<div class="m-user">' + esc(it.content) + '</div>';
+    else if (it.role === 'assistant') h += '<div class="m-ai' + (it.interim ? ' interim' : '') + '">' + md(it.content) + '</div>';
+    else if (it.role === 'tool' && it.name !== 'TodoWrite') h += renderTool(it);
+    else if (it.role === 'error') h += '<div class="small" style="color:var(--bad)">' + esc(it.content) + '</div>';
+  }
+  if (busy) h += '<div class="busy"><i></i><i></i><i></i> ' + t('c_working') + '</div>';
+  box.innerHTML = h;
+  $('#c-send').disabled = busy;
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+async function sendChat(text) {
+  text = String(text || '').trim();
+  if (!text || busy) return;
+  busy = true; chat.push({ role: 'user', content: text }); $('#c-text').value = ''; renderConsole();
+  $('#c-msgs').scrollTop = $('#c-msgs').scrollHeight;
+  try {
+    const r = await fetch('/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    if (!r.ok || !r.body) { const e = await r.json().catch(() => ({})); chat.push({ role: 'error', content: e.error || t('c_offline') }); return; }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = (block.match(/^event: (.*)$/m) || [])[1], data = JSON.parse((block.match(/^data: (.*)$/m) || [, '{}'])[1]);
+        if (ev === 'tool_start') chat.push(Object.assign(data, { startedAt: Date.now() }));
+        else if (ev === 'tool_result') { const it = chat.find((x) => x.role === 'tool' && x.id === data.id); it ? Object.assign(it, data) : chat.push(data); }
+        else if (ev === 'ai_message') chat.push({ role: 'assistant', content: data.content, interim: true });
+        else if (ev === 'answer') chat.push({ role: 'assistant', content: data.content });
+        else if (ev === 'error') chat.push({ role: 'error', content: data.message });
+        renderConsole();
+      }
+    }
+  } catch (e) { chat.push({ role: 'error', content: String(e.message || e) }); }
+  finally { busy = false; renderConsole(); refresh(); }
+}
+async function initConsole() {
+  try {
+    const h = await (await fetch('/agent/health')).json();
+    if (!h.ok) return;
+    consoleOn = true; document.body.classList.add('with-console');
+    const hist = await (await fetch('/agent/history')).json();
+    chat = (hist.items || []).filter((x) => !x.interim || true); busy = !!hist.busy;
+    renderConsole(); $('#c-msgs').scrollTop = $('#c-msgs').scrollHeight;
+  } catch {}
+}
+$('#c-send').onclick = () => sendChat($('#c-text').value);
+$('#c-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat($('#c-text').value); } });
+$('#c-reset').onclick = async () => { if (busy) return; await fetch('/agent/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); chat = []; renderConsole(); };
+document.addEventListener('click', async (e) => {
+  const sg = e.target.closest('[data-sugg]'); if (sg) { if (busy) { toast(t('c_busy'), 'wait'); return; } sendChat(sg.dataset.sugg); return; }
+  const rj = e.target.closest('[data-reject]'); if (rj) { await fetch('/approvals/' + rj.dataset.reject + '/reject', { method: 'POST' }); refresh(); }
+});
+setInterval(() => { if (consoleOn && chat.some((x) => x.role === 'tool' && x.status === 'running')) renderConsole(); }, 1000);
+initConsole();
 </script></body></html>`;

@@ -1,7 +1,7 @@
 # Demo video script (≤ 3 minutes)
 
 > Requirement: *up to 3 minutes, showing your core flow working.* Everything below runs live on testnet,
-> against a real Kubernetes cluster (`pnpm infra:up`, `pnpm demo:up`, HolmesGPT via `sh demo/holmes/holmes.sh`), with
+> against a real Kubernetes cluster (`pnpm demo:prep`, `pnpm demo:up`, HolmesGPT in the dashboard's Agent console via `sh demo/holmes/holmes.sh --console`), with
 > customer B's dashboard (`http://127.0.0.1:7400/dashboard`) on screen next to the agent. Guide: `Tailieu/Huong-dan-demo-HolmesGPT.md` (Claude Code works the same way: `demo/claude-agent`).
 
 | Time | Scene | What to show | What to say |

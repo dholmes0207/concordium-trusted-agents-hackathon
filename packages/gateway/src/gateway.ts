@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -44,6 +44,8 @@ export interface GatewayConfig {
   /** x402 extension: price per level-2 action, paid by the agent wallet within the work-order budget. */
   payments?: PaymentsConfig;
   /** Dashboard: human names for organisations, agents (by token id) and services. Display only. */
+  /** Agent console bridge (demo/holmes/console.py) proxied under /agent/* for the dashboard. */
+  agentConsoleUrl?: string;
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
 
@@ -445,6 +447,23 @@ export class Gateway {
     res.writeHead(404).end();
   }
 
+  /**
+   * Passes /agent/* to the local Agent console bridge (streams included). The bridge only talks to the
+   * agent; it has no access to the gateway's keys or state.
+   */
+  private agentProxy(req: IncomingMessage, res: import('node:http').ServerResponse) {
+    const base = this.cfg.agentConsoleUrl;
+    if (!base) { res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"agent console not configured"}'); return; }
+    const target = new URL(req.url!.replace(/^\/agent/, ''), base);
+    const up = httpRequest(target, { method: req.method, headers: { 'content-type': req.headers['content-type'] ?? 'application/json', 'content-length': req.headers['content-length'] ?? '0' } }, (r) => {
+      res.writeHead(r.statusCode ?? 502, { 'content-type': r.headers['content-type'] ?? 'application/json', 'cache-control': 'no-store' });
+      r.pipe(res);
+    });
+    up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"error":"agent console bridge is not running"}'); });
+    res.on('close', () => up.destroy());
+    req.pipe(up);
+  }
+
   /** Anchors whatever the audit log holds beyond the last anchor (call before exiting). */
   async flushAnchors(): Promise<void> {
     if (!this.anchorer || this.audit.lastSeq <= (this.anchorer.lastFinalized?.seq ?? -1)) return;
@@ -477,6 +496,7 @@ export class Gateway {
     const server = createServer(async (req, res) => {
       if (req.url?.startsWith('/approvals') || req.url === '/approve.js') { await this.approvalRoutes(req, res, max); return; }
       if (req.url?.startsWith('/dashboard')) { await this.dashboardRoutes(req, res); return; }
+      if (req.url?.startsWith('/agent/')) { this.agentProxy(req, res); return; }
       if (req.url !== '/mcp') { res.writeHead(404).end(); return; }
       if (req.method !== 'POST') { res.writeHead(405).end(); return; }
       let body: unknown;

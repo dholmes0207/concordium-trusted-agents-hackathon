@@ -4,6 +4,7 @@
 # cannot reach customer B's cluster except through the gateway.
 # Usage: sh demo/holmes/holmes.sh ["question"]          (interactive chat by default)
 #        sh demo/holmes/holmes.sh --check               (show which toolsets HolmesGPT will have)
+#        sh demo/holmes/holmes.sh --console             (Agent console in the dashboard instead of the terminal)
 # Model: gpt-5.4-mini by default (HOLMES_MODEL=gpt-4.1 or gpt-5.4 for the recorded demo).
 # Needs OPENAI_API_KEY in the environment, or in ~/ccd-keys/openai.env (never in the repository).
 set -e
@@ -53,6 +54,13 @@ mcp_servers:
     llm_instructions: "Use these tools for every action on customer B's systems. A denial carries a reason; report it, do not work around it."
 YAML
 if [ "$1" = "--check" ]; then exec holmes toolset list --config "$cfg"; fi
+if [ "$1" = "--console" ]; then
+  # Same engine and config, driven from the dashboard's Agent console instead of the terminal.
+  [ -n "$OPENAI_API_KEY" ] || { echo "OPENAI_API_KEY is not set (export it, or put it in ~/ccd-keys/openai.env)" >&2; exit 1; }
+  export MCP_TOOL_CALL_TIMEOUT_SEC="${MCP_TOOL_CALL_TIMEOUT_SEC:-420}"
+  exec "$HOME/.local/share/holmesgpt/bin/python" "$here/console.py" --config "$cfg" --model "${HOLMES_MODEL:-gpt-5.4-mini}" \
+    --instructions "$here/instructions.md" --port "${AGENT_CONSOLE_PORT:-7410}"
+fi
 [ -n "$OPENAI_API_KEY" ] || { echo "OPENAI_API_KEY is not set (export it, or put it in ~/ccd-keys/openai.env)" >&2; exit 1; }
 # Held deploys wait for a human approval (5 min) plus payment and anchors.
 export MCP_TOOL_CALL_TIMEOUT_SEC="${MCP_TOOL_CALL_TIMEOUT_SEC:-420}"

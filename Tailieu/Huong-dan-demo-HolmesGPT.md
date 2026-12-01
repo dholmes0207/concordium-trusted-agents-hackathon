@@ -10,7 +10,22 @@ HolmesGPT chỉ chạm được cụm của khách hàng B qua gateway. Kiểm: 
   `HOLMES_MODEL=gpt-5.4 sh demo/holmes/holmes.sh` (nhóm 250 nghìn token/ngày; một lần demo khoảng 40–60 nghìn token).
 - Mỗi lần điều tra chỉ đọc tốn khoảng 13 nghìn token.
 
-## Chạy demo
+## Agent console (khuyên dùng khi quay video)
+
+HolmesGPT chạy ngay trong bảng điều khiển (bố cục A + C): ô chat bên trái, bảng điều khiển bên phải; lệnh đọc là một dòng,
+lệnh rủi ro (deploy, xoá) mở thành thẻ 6 bước có nút **Approve with wallet**; uỷ quyền hiện thẻ "Handed over to Payments Watcher".
+Bộ não vẫn là HolmesGPT 0.49.0 nguyên bản, cùng cấu hình chỉ qua gateway (cầu nối `demo/holmes/console.py`, cổng 7410, gateway
+chuyển tiếp `/agent/*`).
+
+```bash
+pnpm demo:prep                       # Terminal 1: cụm về bản lỗi + phiếu mới
+pnpm demo:up                         # Terminal 1
+sh demo/holmes/holmes.sh --console   # Terminal 2: bật Agent console
+pnpm sub-agent                       # Terminal 3: agent phụ (khi tới cảnh uỷ quyền)
+```
+Mở `http://127.0.0.1:7400/dashboard` → ô chat tự xuất hiện. Bấm các câu gợi ý hoặc gõ. Nút ↺ bắt đầu hội thoại mới.
+
+## Chạy demo (terminal)
 
 **Terminal 1** (thư mục repo):
 ```bash

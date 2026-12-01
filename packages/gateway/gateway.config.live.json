@@ -9,6 +9,7 @@
   "approvals": { "holdSeconds": 300 },
   "gatewayAccountKey": "gateway-B.export",
   "payments": { "priceMicroCcd": "500000", "payTo": "2zmbEkwHcYCMz6369NicRQmu1bpxGS33KRM2PE4QAxUfQLWch8", "maxTimeoutSeconds": 540 },
+  "agentConsoleUrl": "http://127.0.0.1:7410",
   "display": {
     "company": "Acme Ops",
     "customer": "Customer B",
