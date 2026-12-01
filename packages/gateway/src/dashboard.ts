@@ -20,8 +20,8 @@ body.with-console .console{display:flex;flex-direction:column;position:sticky;to
 .c-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .c-head .av{width:34px;height:34px;flex-basis:34px;font-size:11px}
 .c-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.m-user{align-self:flex-end;max-width:85%;background:var(--accbg);color:var(--fg);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;white-space:pre-wrap}
-.m-ai{max-width:95%;font-size:14px;line-height:1.55}.m-ai p{margin:0 0 6px}.m-ai ul{margin:4px 0 6px;padding-left:18px}.m-ai code{font-family:var(--mono);font-size:12.5px;background:var(--card2);padding:1px 5px;border-radius:5px}
+.m-user{align-self:flex-end;max-width:85%;background:var(--acc);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;white-space:pre-wrap;margin-top:6px}
+.m-ai{max-width:95%;font-size:14px;line-height:1.6;padding:2px 0 2px 10px;border-left:2px solid var(--line2)}.m-ai p{margin:0 0 6px}.m-ai ul{margin:4px 0 6px;padding-left:18px}.m-ai code{font-family:var(--mono);font-size:12.5px;background:var(--card2);padding:1px 5px;border-radius:5px}
 .m-ai.interim{color:var(--muted)}
 .t-line{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}
 .t-line .d{flex:0 0 10px}.t-line .sp{flex:1}
@@ -61,8 +61,9 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .lc-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline;margin-bottom:14px}
 .lc-title{font-size:15px}.lc-title b{font-family:var(--mono);font-weight:600}
 .pipe{display:flex;align-items:flex-start}
-.node{flex:1;min-width:0;text-align:center;opacity:0;transform:translateY(4px);animation:in .35s ease forwards}
+.node{flex:1;min-width:0;text-align:center;opacity:.35;animation:lift .4s ease forwards}
 @keyframes in{to{opacity:1;transform:none}}
+@keyframes lift{from{opacity:.35}to{opacity:1}}
 .ring{width:46px;height:46px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;border:2px solid var(--off);color:var(--faint);background:var(--card2);transition:all .3s}
 .ring svg{width:22px;height:22px}
 .node .t{font-size:13px;font-weight:600}.node .n{font-size:11.5px;color:var(--muted);margin-top:1px;min-height:16px;padding:0 2px;overflow-wrap:anywhere}
@@ -71,7 +72,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .s-wait .ring{border-color:var(--wait);color:var(--wait);background:var(--waitbg);animation:pulse 1.4s ease-in-out infinite}.s-wait .n{color:var(--wait)}
 .s-skip .ring{border-style:dashed}
 @keyframes pulse{50%{box-shadow:0 0 0 7px transparent,0 0 0 4px var(--waitbg)}}
-.link{flex:0 0 22px;height:2px;margin-top:23px;background:var(--off);opacity:0;animation:in .35s ease forwards}.link.ok{background:var(--ok)}.link.bad{background:var(--bad)}
+.link{flex:0 0 22px;height:2px;margin-top:23px;background:var(--off);opacity:.35;animation:lift .4s ease forwards}.link.ok{background:var(--ok)}.link.bad{background:var(--bad)}
 .lc-reason{margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--badbg);color:var(--bad);font-size:13px}
 .lc-empty{color:var(--muted);text-align:center;padding:18px 0}
 /* agents */
@@ -100,7 +101,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .row .tm{font:12px var(--mono);color:var(--muted);padding-top:2px}
 .row .what b{font-family:var(--mono);font-size:13px}.row .what span{color:var(--muted);font-size:12.5px}
 .dots{display:flex;gap:5px;align-items:center;margin-top:5px}.d{width:10px;height:10px;border-radius:50%;background:var(--off)}
-.d.ok{background:var(--ok)}.d.bad{background:var(--bad)}.d.wait{background:var(--wait)}.d.skip{background:transparent;border:1.5px dashed var(--off)}
+.d.ok{background:var(--ok)}.d.bad{background:var(--bad)}.d.wait{background:var(--wait)}.d.skip{background:transparent;border:1.5px dashed var(--faint)}
 .why{font-size:12.5px;color:var(--bad);margin-left:6px}
 .det{grid-column:2/4;margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--card2);font-size:12.5px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 .det .k{color:var(--muted)}.det .v{overflow-wrap:anywhere}
