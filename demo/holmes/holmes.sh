@@ -4,6 +4,7 @@
 # cannot reach customer B's cluster except through the gateway.
 # Usage: sh demo/holmes/holmes.sh ["question"]          (interactive chat by default)
 #        sh demo/holmes/holmes.sh --check               (show which toolsets HolmesGPT will have)
+# Model: gpt-5.4-mini by default (HOLMES_MODEL=gpt-4.1 or gpt-5.4 for the recorded demo).
 # Needs OPENAI_API_KEY in the environment, or in ~/ccd-keys/openai.env (never in the repository).
 set -e
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
@@ -36,5 +37,5 @@ if [ "$1" = "--check" ]; then exec holmes toolset list --config "$cfg"; fi
 [ -n "$OPENAI_API_KEY" ] || { echo "OPENAI_API_KEY is not set (export it, or put it in ~/ccd-keys/openai.env)" >&2; exit 1; }
 # Held deploys wait for a human approval (5 min) plus payment and anchors.
 export MCP_TOOL_CALL_TIMEOUT_SEC="${MCP_TOOL_CALL_TIMEOUT_SEC:-420}"
-exec holmes ask --config "$cfg" --model "${HOLMES_MODEL:-gpt-4.1}" \
+exec holmes ask --config "$cfg" --model "${HOLMES_MODEL:-gpt-5.4-mini}" \
   --system-prompt-additions "$(cat "$here/instructions.md")" "$@"

@@ -8,7 +8,7 @@ B's side against Concordium before anything runs.
 
 | Component | Package | Runs at | Responsibility |
 |---|---|---|---|
-| Agent | any MCP client: Claude Code today (`demo/claude-agent`), HolmesGPT next | Company A | Investigates and decides; sees only the six tools, never a key |
+| Agent | any MCP client: HolmesGPT (`demo/holmes`, built-in Kubernetes/bash/internet toolsets disabled) or Claude Code (`demo/claude-agent`) | Company A | Investigates and decides; sees only the six tools, never a key |
 | agent-proxy | `packages/agent-proxy` | Company A | Stdio MCP server for the agent. Holds the agent's EVM key (bound to agent #1505 with CIS-8) and signs every call; carries the work order; pays x402 requirements from the agent wallet within budget |
 | Sub-agent "Payments Watcher" | `packages/agent-proxy/src/watcher.ts` (`pnpm sub-agent`) | Company A | Agent #1558: watches one service under a delegation signed by #1505; reads logs and status, restarts within the delegated limit |
 | Issuer CLI | `packages/issuer` | Company A | Builds, anchors and revokes work orders (`MGATE-WO` / `MGATE-WOREV`) |
