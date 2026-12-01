@@ -2,6 +2,16 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0q. ✅ Overview song ngữ + Agent console (02/12)
+
+- Bảng điều khiển có 2 chế độ: **Overview** (câu đời thường, tên Acme Ops/HolmesGPT/Payments Watcher/Payments, bằng chứng trong
+  "Proof on Concordium") và **Audit** (mã, hash, seq). Nút EN/VI. Trang duyệt bằng ví song ngữ, hỏi bằng câu thường.
+  Tên hiển thị ở `gateway.config.live.json` → `display`; request ghi thêm `params` (service, version, replicas).
+- **Agent console** (A + C): `sh demo/holmes/holmes.sh --console` chạy `demo/holmes/console.py` (lõi HolmesGPT 0.49.0, cùng cấu hình
+  chỉ qua gateway) ở 127.0.0.1:7410; gateway chuyển tiếp `/agent/*`. Chat bên trái bảng điều khiển: lệnh đọc một dòng, lệnh rủi ro thành
+  thẻ 6 bước + nút duyệt, uỷ quyền thành thẻ "Handed over". Đã kiểm: stream sự kiện, chỉ có tool của gateway, hiển thị các loại thẻ.
+- **Chưa chạy live trọn luồng với console** (cần bạn khởi động lại `demo:up` để nạp code mới + duyệt ví).
+
 ## 0p. ✅ Bảng điều khiển v2 (02/12)
 
 Theo bản phác đã duyệt: Live check 6 bước (Identity → Mandate → x402 → Approval → Anchor → Execute, sáng dần, đỏ ở bước bị chặn),
