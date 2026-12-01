@@ -32,6 +32,10 @@ for (;;) {
   if (leaf.agent.keyAddress.toLowerCase() !== key.address.toLowerCase()) { say('delegation is for another agent; waiting'); await new Promise((r) => setTimeout(r, 5000)); ({ chain, mtime } = await waitForDelegation()); continue; }
   const service = leaf.scope.actions[0].resources[0].replace(/^svc:/, '');
   const canRestart = leaf.scope.actions.some((a) => a.action === 'service.restart');
+  // Respect the delegation: if reads are rate-limited, space them out so the limit is never hit.
+  const readLimit = leaf.scope.actions.find((a) => a.action === 'logs.read')?.maxPerHour;
+  const every = readLimit ? Math.max(EVERY, Math.ceil(3600 / readLimit) * 1000) : EVERY;
+  if (every > EVERY) say(`logs.read is limited to ${readLimit}/h by my delegation: reading every ${Math.round(every / 60000)} min`);
   say(`delegation ${leaf.id} (${delegationHash(leaf).slice(0, 12)}…) from agent #${leaf.delegator.tokenId}: "${leaf.purpose ?? ''}"`);
   say(`watching svc:${service} until ${new Date(leaf.expiresAt * 1000).toLocaleTimeString()}; allowed: ${leaf.scope.actions.map((a) => a.action + (a.maxPerHour ? ` (max ${a.maxPerHour}/h)` : '')).join(', ')}`);
   const cfg: ProxyConfig = {
@@ -64,7 +68,7 @@ for (;;) {
         }
       }
     } catch (e) { say(`gateway unreachable: ${(e as Error).message}`); }
-    await new Promise((r) => setTimeout(r, EVERY));
+    await new Promise((r) => setTimeout(r, every));
     if (existsSync(FILE) && statSync(FILE).mtimeMs !== mtime) { ({ chain, mtime } = await waitForDelegation()); say('new delegation received'); stop = true; }
   }
 }

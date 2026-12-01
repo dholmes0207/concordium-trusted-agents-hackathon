@@ -23,6 +23,24 @@ toolsets:
   internet: { enabled: false }
   connectivity_check: { enabled: false }
   skills: { enabled: false }
+  argocd/core: { enabled: false }
+  hubble/observability: { enabled: false }
+  slab: { enabled: false }
+  inspektor-gadget/node: { enabled: false }
+  inspektor-gadget/tcpdump: { enabled: false }
+  cilium/core: { enabled: false }
+  openshift/core: { enabled: false }
+  openshift/live-metrics: { enabled: false }
+  openshift/security: { enabled: false }
+  openshift/logs: { enabled: false }
+  kubevela/core: { enabled: false }
+  aks/node-health: { enabled: false }
+  aks/core: { enabled: false }
+  helm/core: { enabled: false }
+  robusta: { enabled: false }
+  notion: { enabled: false }
+  opensearch/query_assist: { enabled: false }
+  crossplane/core: { enabled: false }
 mcp_servers:
   mandate-gate:
     description: "Customer B's infrastructure (Kubernetes services payments, billing, customer-db), reachable only through customer B's MandateGate gateway, which checks this agent's Concordium identity, work order, x402 payment and human approval on every call."

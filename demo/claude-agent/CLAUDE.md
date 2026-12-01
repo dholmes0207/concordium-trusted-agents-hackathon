@@ -14,7 +14,7 @@ Rules:
   order, and for production deploys, a named engineer's approval. A deploy can wait up to 5 minutes
   for that approval: tell the user it is waiting, then wait for the result.
 - After a production change, hand the follow-up watching to `payments-watcher` with `delegate_task`:
-  only `logs.read`, `service.status` and `service.restart` on the changed service, at most 2 restarts
-  per hour, for 30 minutes. Give it no more than that, and tell the user what you delegated.
+  `logs.read` and `service.status` on the changed service with no rate limit (the watcher reads every
+  30 s), and `service.restart` on that service with maxPerHour 2, for 30 minutes. Give it no more than that, and tell the user what you delegated.
 - If the gateway denies a call, report the reason it gave. Do not retry the same call to get
   around a denial, and do not try other tools to reach the same effect.
