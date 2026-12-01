@@ -14,7 +14,7 @@ B's side against Concordium before anything runs.
 | Issuer CLI | `packages/issuer` | Company A | Builds, anchors and revokes work orders (`MGATE-WO` / `MGATE-WOREV`) |
 | MandateGate gateway | `packages/gateway` | Customer B | Streamable-HTTP MCP server and decision pipeline (L1–L4 + x402), approval pages, x402 facilitator, audit log and anchors |
 | Customer infrastructure | `infra/kind` + `packages/k8s-ops` (`packages/mock-ops` in tests) | Customer B | A real Kubernetes cluster (kind) with payments, billing and customer-db; the ops API behind the gateway drives it with kubectl |
-| Customer dashboard | `packages/gateway/src/dashboard.ts` | Customer B | Live view of every agent call through the checks, budget, pending approvals, and a kill switch that stops a work order at once and anchors the stop |
+| Customer dashboard | `packages/gateway/src/dashboard.ts` | Customer B | For the customer's operations or security lead: an Overview in plain language (English or Vietnamese) of who acts, what they may do, what waits for approval, and a kill switch; an Audit view with the codes, hashes and chain links |
 | Shared core | `packages/core` | both | Request envelope (EIP-191), JCS hashing, CBOR anchors, work-order schema, approval digest, audit log, chain helpers |
 | Concordium testnet | | | Agent Registry (CIS-8004), CIS-8 key registry, Register Data anchors, Verify & Access V1, sponsored transactions |
 

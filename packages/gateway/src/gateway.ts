@@ -43,7 +43,14 @@ export interface GatewayConfig {
   gatewayAccountKey?: string;
   /** x402 extension: price per level-2 action, paid by the agent wallet within the work-order budget. */
   payments?: PaymentsConfig;
+  /** Dashboard: human names for organisations, agents (by token id) and services. Display only. */
+  display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
+
+/** Parameters worth showing to a human (no free text): which service, which version, how many replicas. */
+const SHOWN_PARAMS = ['service', 'version', 'replicas'] as const;
+const shownParams = (p: Record<string, unknown>) =>
+  Object.fromEntries(SHOWN_PARAMS.filter((k) => p[k] !== undefined && /^[\w.:-]{1,64}$/.test(String(p[k]))).map((k) => [k, p[k]]));
 
 export type Decision =
   | { status: 'ok'; result: unknown }
@@ -215,7 +222,7 @@ export class Gateway {
 
     this.audit.append('request', {
       requestId: r.requestId, requestHash: rh, agent: r.agent.tokenId, action: r.action, resource: r.resource,
-      workOrderHash: r.workOrderHash, agentRuntime: r.agentRuntime ?? null,
+      workOrderHash: r.workOrderHash, agentRuntime: r.agentRuntime ?? null, params: shownParams(params),
       ...(m.chain.length > 1 ? { delegationChain: m.chain.map((c) => c.hash) } : {}),
     });
 
@@ -355,6 +362,7 @@ export class Gateway {
         };
       }),
       agents: this.dashboardAgents(records),
+      display: this.cfg.display ?? {},
       pendingApprovals: this.approvals?.list().map((p) => ({ id: p.id, consent: p.consent, action: p.subject.action, resource: p.subject.resource, agent: p.subject.agentTokenId,
         params: p.params, createdAt: p.createdAt, expiresAt: p.subject.expiresAt, vraTx: p.vraTx ?? null })) ?? [],
       records,
@@ -503,7 +511,7 @@ export class Gateway {
     const p = this.approvals.get(parts[1] ?? '');
     if (!p) return send(404, { error: 'unknown_approval' });
     if (parts.length === 2 && req.method === 'GET') return send(200, APPROVAL_PAGE, 'text/html; charset=utf-8');
-    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment });
+    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, display: this.cfg.display ?? {} });
     if (parts[2] === 'reject' && req.method === 'POST') return send(200, publicView(this.approvals.reject(p.id)!));
     if (parts[2] === 'presentation' && req.method === 'POST') {
       let body: { presentation?: unknown; salt?: string };
@@ -524,23 +532,29 @@ function publicView(p: PendingApproval) {
 
 const APPROVAL_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MandateGate approval</title><style>
-:root{color-scheme:light dark;--bg:#f7f7f5;--fg:#1d1d1b;--muted:#6b6b66;--card:#fff;--line:#deded8;--accent:#0b5fff;--danger:#b42318}
-@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ececea;--muted:#9a9a94;--card:#1f1f1d;--line:#34342f;--accent:#6b9bff;--danger:#f97066}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:720px;margin:0 auto;padding:24px 16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
-h1{font-size:22px;margin:0 0 4px} .muted{color:var(--muted);font-size:14px}
-pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0}
-button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--line);cursor:pointer;margin-right:8px}
-#approve{background:var(--accent);color:#fff;border-color:var(--accent)} #reject{color:var(--danger);background:transparent}
-button:disabled{opacity:.45;cursor:default} #warn{color:var(--danger)}
+:root{--bg:#0f1115;--card:#171a21;--card2:#1d212a;--fg:#e8e9ec;--muted:#9097a3;--line:#262b35;--acc:#6ea8ff;--bad:#ff6b6b;--ok:#3ecf8e;--wait:#f5b942;--waitbg:#3a2c0c}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--card2:#f7f8fa;--fg:#17191d;--muted:#5d6470;--line:#e3e6eb;--acc:#2563eb;--bad:#c62f2f;--ok:#12855a;--wait:#a86a00;--waitbg:#fdf2dc}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 16px 48px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted);font-size:14px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+.ask{border:1.5px solid var(--wait)}.kicker{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--wait);font-weight:600}
+h1{font-size:22px;line-height:1.3;margin:6px 0 6px}.muted{color:var(--muted);font-size:14px}
+ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:transparent;color:var(--fg)}
+#approve{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}#reject{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.45;cursor:default}#warn{color:var(--bad)}#status{min-height:24px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:14px}pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--card2);padding:12px;border-radius:8px}
+a{color:var(--acc)}
 </style></head><body><main>
-<h1>Approve a held action</h1><p class="muted">MandateGate holds this action until a named engineer approves it with a Concordium Verify &amp; Access proof. Your wallet does not show the details below, so read them here.</p>
-<div class="card"><strong id="consent">Loading…</strong></div>
-<p><button id="approve" disabled>Approve with Concordium wallet</button><button id="reject" disabled>Reject</button></p>
-<p id="status" class="muted"></p><p id="warn"></p>
+<div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate</div>
+<section class="card ask"><div class="kicker" id="kicker">Approval needed</div><h1 id="headline">Loading…</h1><div class="muted" id="sub"></div><ul id="facts"></ul>
+<div class="btns"><button id="approve" disabled>Approve with Concordium wallet</button><button id="reject" disabled>Reject</button></div>
+<p id="status" class="muted"></p><p id="warn"></p></section>
+<p class="muted" id="note"></p>
 <p class="muted"><a id="vra" target="_blank" rel="noopener">Anchored request (VRA)</a> · <a id="vaa" target="_blank" rel="noopener" hidden>Audit anchor (VAA)</a></p>
-<div class="card"><pre id="fields"></pre></div>
+<details><summary id="techsum">Technical details</summary><p class="muted" id="consent"></p><pre id="fields"></pre></details>
 </main><script type="module" src="/approve.js"></script></body></html>`;
 
 function readJson(req: IncomingMessage, max: number): Promise<unknown> {

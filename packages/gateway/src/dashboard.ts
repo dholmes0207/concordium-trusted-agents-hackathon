@@ -10,7 +10,13 @@ export const DASHBOARD_HTML = String.raw`<!doctype html>
 --ok:#12855a;--okbg:#e3f5ec;--bad:#c62f2f;--badbg:#fdeaea;--wait:#a86a00;--waitbg:#fdf2dc;--acc:#2563eb;--accbg:#e8efff;--off:#d0d4db}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f4f5f7;--card:#fff;--card2:#f7f8fa;--fg:#17191d;--muted:#5d6470;--faint:#9097a3;--line:#e3e6eb;--line2:#d3d7de;
 --ok:#12855a;--okbg:#e3f5ec;--bad:#c62f2f;--badbg:#fdeaea;--wait:#a86a00;--waitbg:#fdf2dc;--acc:#2563eb;--accbg:#e8efff;--off:#d0d4db}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{background:transparent;border:0;color:var(--muted);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.seg button.on{background:var(--accbg);color:var(--acc);font-weight:600}
+.lc-title.plain{font-size:17px}.lc-title .who{font-weight:600}.wo-title{font-weight:600;font-size:14px}
+.perms{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}.perms li{line-height:1.4}.pv{font-weight:500}
+.row .what .sent{font-family:inherit;font-size:13.5px}.row .what .sentv{color:var(--fg);font-size:13.5px}
+.proof{display:block;margin-top:5px;font-size:11.5px;color:var(--muted)}html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .mono{font-family:var(--mono);font-size:12px}.muted{color:var(--muted)}.small{font-size:12px}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
@@ -83,22 +89,24 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .toast.bad{border-left-color:var(--bad)}.toast.wait{border-left-color:var(--wait)}.toast.ok{border-left-color:var(--ok)}
 </style></head><body>
 <header>
-  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate <small id="aud">customer gateway</small></div>
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate <small id="aud"></small></div>
   <span class="sp"></span>
-  <span class="pill"><span id="live" class="live"></span><span id="livetxt">connecting</span></span>
-  <span class="pill mono" id="height">block –</span>
-  <span class="pill" id="anchor">audit anchor –</span>
-  <button class="icon-btn" id="theme" title="Switch light or dark">◐</button>
+  <span class="pill"><span id="live" class="live"></span><span id="livetxt">…</span></span>
+  <span class="pill mono" id="height">–</span>
+  <span class="pill" id="anchor">–</span>
+  <span class="seg" role="group" aria-label="View"><button data-view="overview">Overview</button><button data-view="audit">Audit</button></span>
+  <span class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="vi">VI</button></span>
+  <button class="icon-btn" id="theme" title="Light / dark">◐</button>
 </header>
 <main>
-  <section class="card full" id="lc"><p class="label">Live check</p><div class="lc-empty">Waiting for the agent's first call.</div></section>
+  <section class="card full" id="lc"></section>
   <div class="col">
-    <section class="card"><p class="label">Agents</p><div id="agents"><div class="muted small">No agent has called yet.</div></div></section>
-    <section><p class="label" style="margin-left:2px">Work orders</p><div id="wos" class="col"><div class="card muted small">No work order yet.</div></div></section>
+    <section class="card"><p class="label" data-t="agents"></p><div id="agents"></div></section>
+    <section><p class="label" style="margin-left:2px" data-t="workOrders"></p><div id="wos" class="col"></div></section>
   </div>
   <div class="col">
     <div id="pending" class="col"></div>
-    <section class="card act"><p class="label">Activity</p><div id="feed"><div class="empty">No activity yet.</div></div></section>
+    <section class="card act"><p class="label" data-t="activity"></p><div id="feed"></div></section>
   </div>
 </main>
 <div id="modal"></div><div class="toasts" id="toasts"></div>
@@ -109,9 +117,111 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const short = (h, n = 8) => (h ? esc(String(h).slice(0, n)) + '…' : '');
 const txl = (h, label) => (h ? '<a target="_blank" rel="noopener" href="' + TX + esc(h) + '">' + esc(label || short(h)) + ' ↗</a>' : '');
-const ccd = (m) => (Number(m) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' CCD';
-const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const mins = (s) => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
+const LEVEL2 = new Set(['deploy.prod', 'data.delete']);
+
+/* ---------- settings: view (overview | audit) and language (en | vi) ---------- */
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const qs = new URLSearchParams(location.search);
+let VIEW = qs.get('view') || store.get('mg-view') || 'overview';
+let LANG = qs.get('lang') || store.get('mg-lang') || 'en';
+const audit = () => VIEW === 'audit';
+
+const TXT = {
+  en: {
+    gatewayOf: 'gateway of', live: 'Concordium testnet · live', reconnecting: 'reconnecting', block: 'block', noChain: 'no chain',
+    recorded: 'recorded on Concordium', anchoredSeq: 'audit anchored · seq', noAnchor: 'not recorded yet',
+    agents: 'Agents', workOrders: 'Permissions', activity: 'Activity', liveCheck: 'What is happening now', liveCheckAudit: 'Live check',
+    waitingFirst: 'Waiting for the first action by an agent.', noAgents: 'No agent has acted yet.', noWo: 'No permission granted yet.', noActivity: 'No activity yet.',
+    lead: 'Lead agent', sub: 'Sub-agent', verified: 'Verified by Concordium', actions: 'actions',
+    stepsPlain: ['Who is calling', 'Allowed?', 'Paid', 'Approved', 'Recorded', 'Done'],
+    stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
+    n_verified: 'verified', n_within: 'within its permissions', n_delegatedBy: 'handed over by', n_paid: 'paid', n_payReady: 'payment ready', n_paying: 'paying',
+    n_approved: 'approved in wallet', n_waitingYou: 'waiting for you', n_onChain: 'on Concordium', n_recording: 'recording', n_nextBatch: 'in the next record',
+    n_notNeeded: 'not needed', n_done: 'done', n_running: 'running',
+    st_done: 'Done', st_blocked: 'Blocked', st_waiting: 'Waiting for you', st_running: 'Running', st_failed: 'Failed', st_stopped: 'Stopped', st_payment: 'Payment',
+    blockedAt: 'Blocked', why: 'Why',
+    a_logs: 'read the logs of {s}', a_status: 'check the status of {s}', a_restart: 'restart {s}', a_scale: 'scale {s} to {n}', a_deploy: 'deploy {s} {v}', a_delete: 'delete the data of {s}',
+    allServices: 'all services', perHour: 'up to {n}/hour', needsApproval: 'needs approval', canDelegate: 'Can hand work to sub-agents',
+    p_logs: 'Read logs', p_status: 'Check status', p_restart: 'Restart', p_scale: 'Scale', p_deploy: 'Deploy', p_delete: 'Delete data',
+    left: 'left', expired: 'expired', spent: 'Spent {a} of {b}', budget: 'payment budget',
+    s_active: 'Active', s_stoppedYou: 'Stopped by you', s_stoppedParent: 'Stopped with its parent', s_revoked: 'Revoked', s_expired: 'Expired',
+    stopAgent: 'Stop {x}', stopTitle: 'Stop {x}?', stopBody: 'Every further action by {x} is refused at once{kids}. The stop is recorded on Concordium.', stopKids: ', including the sub-agents it handed work to',
+    cancel: 'Cancel', stopNow: 'Stop now', stopping: 'Stopping and recording…', stopped: 'Stopped {x}', couldNot: 'Could not stop: ',
+    waitTitle: 'Waiting for your approval', approveBtn: 'Review and approve with your wallet', reqRecorded: 'request recorded',
+    proof: 'Proof on Concordium', l_req: 'Approval request', l_ver: 'Approval verified', l_pay: 'Payment', l_anchor: 'Audit record', l_stop: 'Stop record',
+    killRow: '{c} stopped the permissions of {x}', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
+    purpose: 'Task',
+  },
+  vi: {
+    gatewayOf: 'cổng kiểm soát của', live: 'Concordium testnet · đang kết nối', reconnecting: 'đang kết nối lại', block: 'khối', noChain: 'không có chain',
+    recorded: 'đã ghi lên Concordium', anchoredSeq: 'đã neo audit · seq', noAnchor: 'chưa ghi',
+    agents: 'Agent', workOrders: 'Quyền được giao', activity: 'Hoạt động', liveCheck: 'Đang diễn ra', liveCheckAudit: 'Kiểm tra trực tiếp',
+    waitingFirst: 'Đang chờ hành động đầu tiên của agent.', noAgents: 'Chưa có agent nào hoạt động.', noWo: 'Chưa có quyền nào được giao.', noActivity: 'Chưa có hoạt động.',
+    lead: 'Agent chính', sub: 'Agent phụ', verified: 'Đã xác minh bởi Concordium', actions: 'hành động',
+    stepsPlain: ['Ai đang gọi', 'Được phép?', 'Trả phí', 'Người duyệt', 'Ghi lên chain', 'Thực hiện'],
+    stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
+    n_verified: 'đã xác minh', n_within: 'trong phạm vi được giao', n_delegatedBy: 'được giao lại bởi', n_paid: 'đã trả', n_payReady: 'đã sẵn sàng trả', n_paying: 'đang trả',
+    n_approved: 'đã duyệt bằng ví', n_waitingYou: 'đang chờ bạn', n_onChain: 'đã ghi', n_recording: 'đang ghi', n_nextBatch: 'ghi ở lượt sau',
+    n_notNeeded: 'không cần', n_done: 'xong', n_running: 'đang chạy',
+    st_done: 'Xong', st_blocked: 'Bị chặn', st_waiting: 'Chờ bạn duyệt', st_running: 'Đang chạy', st_failed: 'Lỗi', st_stopped: 'Đã dừng', st_payment: 'Thanh toán',
+    blockedAt: 'Bị chặn', why: 'Lý do',
+    a_logs: 'đọc log của {s}', a_status: 'kiểm tra trạng thái {s}', a_restart: 'khởi động lại {s}', a_scale: 'đổi số bản chạy của {s} thành {n}', a_deploy: 'triển khai {s} {v}', a_delete: 'xoá dữ liệu của {s}',
+    allServices: 'mọi dịch vụ', perHour: 'tối đa {n}/giờ', needsApproval: 'cần duyệt', canDelegate: 'Được giao lại việc cho agent phụ',
+    p_logs: 'Đọc log', p_status: 'Xem trạng thái', p_restart: 'Khởi động lại', p_scale: 'Đổi số bản chạy', p_deploy: 'Triển khai', p_delete: 'Xoá dữ liệu',
+    left: 'còn lại', expired: 'đã hết hạn', spent: 'Đã chi {a} / {b}', budget: 'ngân sách thanh toán',
+    s_active: 'Đang hiệu lực', s_stoppedYou: 'Bạn đã dừng', s_stoppedParent: 'Dừng theo quyền gốc', s_revoked: 'Đã thu hồi', s_expired: 'Hết hạn',
+    stopAgent: 'Dừng {x}', stopTitle: 'Dừng {x}?', stopBody: 'Mọi hành động tiếp theo của {x} bị từ chối ngay{kids}. Lệnh dừng được ghi lên Concordium.', stopKids: ', kể cả các agent phụ được giao lại việc',
+    cancel: 'Huỷ', stopNow: 'Dừng ngay', stopping: 'Đang dừng và ghi lên chain…', stopped: 'Đã dừng {x}', couldNot: 'Không dừng được: ',
+    waitTitle: 'Đang chờ bạn duyệt', approveBtn: 'Xem và duyệt bằng ví', reqRecorded: 'yêu cầu đã ghi',
+    proof: 'Bằng chứng trên Concordium', l_req: 'Yêu cầu duyệt', l_ver: 'Đã xác minh duyệt', l_pay: 'Thanh toán', l_anchor: 'Bản ghi audit', l_stop: 'Lệnh dừng',
+    killRow: '{c} đã dừng quyền của {x}', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
+    purpose: 'Nhiệm vụ',
+  },
+};
+const REASON = {
+  en: {
+    work_order_out_of_scope: 'not part of the permissions it was given', work_order_revoked: 'its permissions were revoked', work_order_suspended_by_customer: 'you stopped it',
+    work_order_expired: 'its permissions expired', work_order_not_anchored: 'its permissions are not on Concordium', work_order_missing_or_malformed: 'it has no valid permissions',
+    revocation_status_stale: 'the gateway cannot see Concordium right now, so it refuses everything', approval_timeout: 'nobody approved within 5 minutes', rejected_by_approver: 'the engineer rejected it',
+    approval_interrupted_by_restart: 'the gateway restarted while waiting', budget_exceeded: 'its payment budget is used up', work_order_has_no_budget: 'it has no payment budget',
+    rate_limited: 'too many times in the last hour', agent_key_owner_differs_from_agent_owner: 'it is not the agent it claims to be', replayed_request: 'a replayed request',
+    audit_anchor_failed: 'it could not be recorded on Concordium', delegation_scope_wider_than_parent: 'it was handed more than its parent has', delegation_outlives_parent: 'its task lasts longer than its parent\'s permissions',
+    delegation_not_allowed: 'its parent may not hand work over', delegation_too_deep: 'too many hand-overs', delegation_bad_signature: 'the hand-over was not signed by its parent',
+    delegation_wrong_delegator: 'handed over by an agent without those permissions', delegation_budget_exceeds_parent: 'its budget is larger than its parent\'s',
+    payment_invalid: 'the payment was invalid', payment_settle: 'the payment did not go through', presentation_invalid: 'the approval proof was invalid',
+  },
+  vi: {
+    work_order_out_of_scope: 'không nằm trong quyền được giao', work_order_revoked: 'quyền đã bị thu hồi', work_order_suspended_by_customer: 'bạn đã dừng agent này',
+    work_order_expired: 'quyền đã hết hạn', work_order_not_anchored: 'quyền chưa được ghi lên Concordium', work_order_missing_or_malformed: 'không có quyền hợp lệ',
+    revocation_status_stale: 'gateway tạm không thấy Concordium nên từ chối mọi lệnh', approval_timeout: 'không ai duyệt trong 5 phút', rejected_by_approver: 'người duyệt đã từ chối',
+    approval_interrupted_by_restart: 'gateway khởi động lại trong lúc chờ', budget_exceeded: 'đã hết ngân sách thanh toán', work_order_has_no_budget: 'không có ngân sách thanh toán',
+    rate_limited: 'quá số lần cho phép trong giờ qua', agent_key_owner_differs_from_agent_owner: 'không phải agent mà nó tự nhận', replayed_request: 'yêu cầu bị gửi lại',
+    audit_anchor_failed: 'không ghi được lên Concordium', delegation_scope_wider_than_parent: 'được giao nhiều hơn quyền của agent giao', delegation_outlives_parent: 'nhiệm vụ dài hơn quyền gốc',
+    delegation_not_allowed: 'quyền gốc không cho giao lại', delegation_too_deep: 'giao lại quá nhiều tầng', delegation_bad_signature: 'việc giao lại không có chữ ký hợp lệ',
+    delegation_wrong_delegator: 'được giao bởi agent không có quyền đó', delegation_budget_exceeds_parent: 'ngân sách lớn hơn của quyền gốc',
+    payment_invalid: 'thanh toán không hợp lệ', payment_settle: 'thanh toán không thực hiện được', presentation_invalid: 'bằng chứng duyệt không hợp lệ',
+  },
+};
+const t = (k, vars = {}) => String(TXT[LANG][k] ?? TXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+const reasonPlain = (r) => { if (!r) return ''; const R = REASON[LANG]; const k = Object.keys(R).find((x) => r === x || r.startsWith(x)); return k ? R[k] : r; };
+const ccd = (m) => (Number(m) / 1e6).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) + ' CCD';
+const hhmm = (iso) => new Date(iso).toLocaleTimeString(LANG === 'vi' ? 'vi-VN' : [], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const dur = (s) => { const m = Math.max(0, Math.round(s / 60)); const h = Math.floor(m / 60), mm = m % 60; return LANG === 'vi' ? (h ? h + ' giờ ' : '') + mm + ' phút' : (h ? h + ' h ' : '') + mm + ' min'; };
+
+const leftTxt = (x) => (LANG === 'vi' ? 'còn ' + x : x + ' left');
+let D = { agents: {}, services: {}, company: 'Company A', customer: 'Customer B' };
+const agentName = (id) => (id && D.agents[id] ? D.agents[id].name : id ? 'Agent #' + id : LANG === 'vi' ? 'Một agent' : 'An agent');
+const agentOrg = (id) => (id && D.agents[id] && D.agents[id].org) || D.company;
+const svcName = (res) => { const s = String(res || '').replace(/^svc:/, ''); return !s ? (LANG === 'vi' ? 'một dịch vụ' : 'a service') : s === '*' ? t('allServices') : D.services[s] || s; };
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+function phrase(action, resource, params) {
+  const p = params || {}, s = svcName(p.service ? 'svc:' + p.service : resource);
+  const k = { 'logs.read': 'a_logs', 'service.status': 'a_status', 'service.restart': 'a_restart', 'service.scale': 'a_scale', 'deploy.prod': 'a_deploy', 'data.delete': 'a_delete' }[action];
+  return k ? t(k, { s, v: p.version || '', n: p.replicas ?? '' }).trim() : action + ' ' + s;
+}
+const PERM = { 'logs.read': 'p_logs', 'service.status': 'p_status', 'service.restart': 'p_restart', 'service.scale': 'p_scale', 'deploy.prod': 'p_deploy', 'data.delete': 'p_delete' };
+
+/* ---------- step model (shared by both views) ---------- */
 const I = {
   id: '<path d="M12 11v2m-4-1a4 4 0 0 1 8 0v2a8 8 0 0 1-1 4M8 12v1a10 10 0 0 0 1 5M5 9a8 8 0 0 1 14 0m-14 6v-2"/>',
   wo: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13l2 2 4-4"/>',
@@ -120,19 +230,8 @@ const I = {
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 12H3a9 9 0 0 0 18 0h-2"/>',
   run: '<path d="M5 12l5 5L20 7"/>',
 };
+const ICONS = [I.id, I.wo, I.coin, I.user, I.anchor, I.run];
 const ico = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
-const STEPS = [['Identity', I.id], ['Mandate', I.wo], ['x402', I.coin], ['Approval', I.user], ['Anchor', I.anchor], ['Execute', I.run]];
-const REASONS = {
-  work_order_out_of_scope: 'Not in the work order', work_order_revoked: 'Work order revoked on chain', work_order_suspended_by_customer: 'Stopped by you (kill switch)',
-  work_order_expired: 'Work order expired', work_order_not_anchored: 'Work order not anchored on chain', work_order_missing_or_malformed: 'No valid work order',
-  revocation_status_stale: 'Chain view stale: failing closed', approval_timeout: 'Nobody approved within 5 minutes', rejected_by_approver: 'Rejected by the engineer',
-  approval_interrupted_by_restart: 'Gateway restarted while waiting', budget_exceeded: 'x402 budget used up', work_order_has_no_budget: 'No x402 budget in the work order',
-  rate_limited: 'Rate limit of the work order reached', agent_key_owner_differs_from_agent_owner: 'Key does not belong to the agent\'s owner', replayed_request: 'Replayed request',
-  audit_anchor_failed: 'Audit anchor not finalized', delegation_scope_wider_than_parent: 'Delegation wider than its parent', delegation_outlives_parent: 'Delegation outlives its parent',
-  delegation_not_allowed: 'Work order does not allow delegation', delegation_too_deep: 'Too many delegation levels', delegation_bad_signature: 'Delegation signature invalid',
-  delegation_wrong_delegator: 'Delegated by an agent without that mandate', delegation_budget_exceeds_parent: 'Delegation budget above what is left',
-};
-const reasonText = (r) => REASONS[r] || (r && r.startsWith('payment_invalid') ? 'Payment invalid' : r && r.startsWith('payment_settle') ? 'Payment not settled' : r && r.startsWith('presentation_invalid') ? 'Approval proof invalid' : r);
 function failStep(r) {
   if (!r) return 5;
   if (/^(payment|budget_exceeded|work_order_has_no_budget)/.test(r)) return 2;
@@ -142,7 +241,6 @@ function failStep(r) {
   if (/^(execution_failed|infrastructure_unreachable)/.test(r)) return 5;
   return 0;
 }
-const LEVEL2 = new Set(['deploy.prod', 'data.delete']);
 
 function groups(state) {
   const anchors = (state.anchors || []).slice().sort((a, b) => a.seq - b.seq);
@@ -160,86 +258,125 @@ function groups(state) {
     const req = f('request'), deny = f('decision', (d) => d.decision === 'deny'), allow = f('decision', (d) => d.decision === 'allow');
     const payReq = f('decision', (d) => d.decision === 'payment_required'), apReq = f('approval_requested'), ap = f('approval');
     const pay = f('payment'), exe = f('execution'), rev = f('revocation');
-    const first = recs[0];
+    const first = recs[0], src = req || deny || first;
     const action = (req && req.data.action) || first.data.action || (rev ? 'kill switch' : first.kind);
-    const src = req || deny || first;
-    const g = { key, at: first.at, seq: first.seq, action, resource: src.data.resource || '', agent: src.data.agent || null,
+    const g = { key, at: first.at, seq: first.seq, action, resource: src.data.resource || '', agent: src.data.agent || null, params: (req && req.data.params) || null,
       runtime: src.data.agentRuntime ? src.data.agentRuntime.model : null, chain: req ? req.data.delegationChain : null,
-      reason: deny ? deny.data.reason : null, rev, payReq: !!payReq && !apReq && !allow && !deny, recs, links: [] };
-    if (rev) { g.kind = 'kill'; const a = anchorFor(rev.seq); if (a) g.links.push(['stop anchored', a.txHash]); g.target = rev.data.workOrderHash; return g; }
-    if (g.payReq) { g.kind = 'payreq'; g.amount = payReq.data.amountMicroCcd; return g; }
+      reason: deny ? deny.data.reason : null, recs, links: [] };
+    if (rev) { g.kind = 'kill'; const a = anchorFor(rev.seq); if (a) g.links.push(['l_stop', a.txHash]); g.target = rev.data.workOrderHash; return g; }
+    if (payReq && !apReq && !allow && !deny) { g.kind = 'payreq'; g.amount = payReq.data.amountMicroCcd; return g; }
     g.kind = 'call';
     const lvl2 = LEVEL2.has(action);
-    const st = STEPS.map(() => ({ s: 'off', n: '' }));
+    const st = [0, 1, 2, 3, 4, 5].map(() => ({ s: 'off', n: '', na: '' }));
+    const set = (i, s, n, na) => (st[i] = { s, n, na: na ?? n });
+    const delegator = g.chain && g.chain.length > 1 ? (state.byHash[g.chain[g.chain.length - 1]] || {}).delegator : null;
     if (deny) {
       const k = failStep(deny.data.reason);
-      for (let i = 0; i < k; i++) st[i] = { s: 'ok', n: '' };
-      if (!lvl2) { if (k > 2) st[2] = { s: 'skip', n: 'not needed' }; if (k > 3) st[3] = { s: 'skip', n: 'not needed' }; }
-      st[k] = { s: 'bad', n: reasonText(deny.data.reason) };
+      for (let i = 0; i < k; i++) set(i, 'ok', '', '');
+      if (!lvl2) { if (k > 2) set(2, 'skip', t('n_notNeeded'), 'not needed'); if (k > 3) set(3, 'skip', t('n_notNeeded'), 'not needed'); }
+      set(k, 'bad', reasonPlain(deny.data.reason), deny.data.reason);
       g.status = 'blocked';
     } else {
-      st[0] = req ? { s: 'ok', n: 'agent #' + req.data.agent + ' signed' } : st[0];
-      st[1] = req ? { s: 'ok', n: g.chain && g.chain.length > 1 ? 'delegated by #' + (state.byHash[g.chain[g.chain.length - 1]] || {}).delegator : 'on chain' } : st[1];
+      if (req) {
+        set(0, 'ok', agentName(req.data.agent) + ' · ' + t('n_verified'), 'agent #' + req.data.agent + ' signed');
+        set(1, 'ok', delegator ? t('n_delegatedBy') + ' ' + agentName(delegator) : t('n_within'), delegator ? 'delegated by #' + delegator : 'on chain');
+      }
       if (lvl2) {
-        st[2] = pay ? { s: 'ok', n: ccd(pay.data.amountMicroCcd) + ' paid' } : apReq || allow ? { s: 'ok', n: 'payment verified' } : { s: 'wait', n: 'paying' };
-        st[3] = ap ? { s: 'ok', n: 'approved in wallet' } : apReq ? { s: 'wait', n: 'waiting for you' } : { s: 'off', n: '' };
-      } else { st[2] = { s: 'skip', n: 'not needed' }; st[3] = { s: 'skip', n: 'not needed' }; }
+        if (pay) set(2, 'ok', t('n_paid') + ' ' + ccd(pay.data.amountMicroCcd), ccd(pay.data.amountMicroCcd) + ' paid');
+        else if (apReq || allow) set(2, 'ok', t('n_payReady'), 'payment verified'); else set(2, 'wait', t('n_paying'), 'paying');
+        if (ap) set(3, 'ok', t('n_approved'), 'approved in wallet'); else if (apReq) set(3, 'wait', t('n_waitingYou'), 'waiting for approval');
+      } else { set(2, 'skip', t('n_notNeeded'), 'not needed'); set(3, 'skip', t('n_notNeeded'), 'not needed'); }
       if (allow) {
         const a = anchorFor(allow.seq);
-        st[4] = a ? { s: 'ok', n: 'seq ' + a.seq } : lvl2 ? { s: 'wait', n: 'anchoring' } : { s: 'skip', n: 'next batch' };
-        st[5] = exe ? (exe.data.ok ? { s: 'ok', n: 'done' } : { s: 'bad', n: exe.data.error || 'failed' }) : { s: 'wait', n: 'running' };
-        if (a) g.links.push(['audit anchor', a.txHash]);
+        if (a) set(4, 'ok', t('n_onChain'), 'seq ' + a.seq); else if (lvl2) set(4, 'wait', t('n_recording'), 'anchoring'); else set(4, 'skip', t('n_nextBatch'), 'next batch');
+        if (exe) exe.data.ok ? set(5, 'ok', t('n_done'), 'done') : set(5, 'bad', exe.data.error || 'failed'); else set(5, 'wait', t('n_running'), 'running');
+        if (a) g.links.push(['l_anchor', a.txHash]);
       }
       g.status = exe ? (exe.data.ok ? 'done' : 'failed') : apReq && !ap ? 'waiting' : 'running';
     }
-    if (apReq) g.links.unshift(['approval request', apReq.data.vraTx]);
-    if (ap && ap.data.vaaTx) g.links.splice(1, 0, ['approval verified', ap.data.vaaTx]);
-    if (pay) g.links.push(['x402 payment', pay.data.txHash]);
+    if (apReq) g.links.unshift(['l_req', apReq.data.vraTx]);
+    if (ap && ap.data.vaaTx) g.links.splice(1, 0, ['l_ver', ap.data.vaaTx]);
+    if (pay) g.links.push(['l_pay', pay.data.txHash]);
     g.steps = st;
     return g;
   }).reverse();
 }
+const chipFor = (st) => ({ done: '<span class="chip c-ok">' + t('st_done') + '</span>', blocked: '<span class="chip c-bad">' + t('st_blocked') + '</span>',
+  waiting: '<span class="chip c-wait">' + t('st_waiting') + '</span>', failed: '<span class="chip c-bad">' + t('st_failed') + '</span>' }[st] || '<span class="chip c-acc">' + t('st_running') + '</span>');
 
-let lastLive = null, theme = null;
-function renderLive(g, state) {
-  if (!g) return;
-  const chip = g.status === 'blocked' ? '<span class="chip c-bad">blocked</span>' : g.status === 'done' ? '<span class="chip c-ok">done</span>' : g.status === 'waiting' ? '<span class="chip c-wait">waiting for approval</span>' : '<span class="chip c-acc">' + esc(g.status) + '</span>';
+/* ---------- live check ---------- */
+let lastLive = null;
+function renderLive(g) {
+  const labels = audit() ? TXT[LANG].stepsAudit : TXT[LANG].stepsPlain;
+  if (!g) { $('#lc').innerHTML = '<p class="label">' + (audit() ? t('liveCheckAudit') : t('liveCheck')) + '</p><div class="lc-empty">' + t('waitingFirst') + '</div>'; return; }
   const fresh = lastLive !== g.key; lastLive = g.key;
-  let html = '<p class="label">Live check</p><div class="lc-head"><div class="lc-title"><b>' + esc(g.action) + '</b> <span class="muted">' + esc(g.resource) + '</span> ' + chip + '</div><div class="muted small">' + (g.agent ? 'agent #' + esc(g.agent) + ' · ' : '') + (g.runtime ? 'via ' + esc(g.runtime) + ' · ' : '') + hhmm(g.at) + '</div></div><div class="pipe">';
+  const title = audit()
+    ? '<b>' + esc(g.action) + '</b> <span class="muted">' + esc(g.resource) + '</span>'
+    : '<span class="who">' + esc(agentName(g.agent)) + '</span> <span class="muted">·</span> ' + esc(phrase(g.action, g.resource, g.params));
+  const sub = audit()
+    ? (g.agent ? 'agent #' + esc(g.agent) + ' · ' : '') + (g.runtime ? 'via ' + esc(g.runtime) + ' · ' : '') + hhmm(g.at)
+    : esc(agentOrg(g.agent)) + ' · ' + hhmm(g.at);
+  let html = '<p class="label">' + (audit() ? t('liveCheckAudit') : t('liveCheck')) + '</p><div class="lc-head"><div class="lc-title' + (audit() ? '' : ' plain') + '">' + title + ' ' + chipFor(g.status) + '</div><div class="muted small">' + sub + '</div></div><div class="pipe">';
   g.steps.forEach((s, i) => {
-    const delay = fresh ? (i * 0.12) + 's' : '0s';
-    if (i) html += '<div class="link ' + (s.s === 'ok' ? 'ok' : s.s === 'bad' ? 'bad' : '') + '" style="animation-delay:' + delay + (fresh ? '' : ';opacity:1') + '"></div>';
-    html += '<div class="node s-' + s.s + '" style="animation-delay:' + delay + (fresh ? '' : ';opacity:1;transform:none') + '"><div class="ring">' + ico(STEPS[i][1]) + '</div><div class="t">' + STEPS[i][0] + '</div><div class="n">' + esc(s.n) + '</div></div>';
+    const delay = fresh ? (i * 0.12) + 's' : '0s', settled = fresh ? '' : ';opacity:1;transform:none';
+    if (i) html += '<div class="link ' + (s.s === 'ok' ? 'ok' : s.s === 'bad' ? 'bad' : '') + '" style="animation-delay:' + delay + settled + '"></div>';
+    html += '<div class="node s-' + s.s + '" style="animation-delay:' + delay + settled + '"><div class="ring">' + ico(ICONS[i]) + '</div><div class="t">' + esc(labels[i]) + '</div><div class="n">' + esc(audit() ? s.na : s.n) + '</div></div>';
   });
   html += '</div>';
-  if (g.status === 'blocked') html += '<div class="lc-reason">Blocked at ' + STEPS[failStep(g.reason)][0].toLowerCase() + ': ' + esc(reasonText(g.reason)) + ' <span class="mono">(' + esc(g.reason) + ')</span></div>';
+  if (g.status === 'blocked') {
+    html += '<div class="lc-reason">' + (audit()
+      ? 'Blocked at ' + esc(TXT.en.stepsAudit[failStep(g.reason)].toLowerCase()) + ': <span class="mono">' + esc(g.reason) + '</span>'
+      : '<b>' + t('blockedAt') + '</b> — ' + esc(reasonPlain(g.reason))) + '</div>';
+  }
   $('#lc').innerHTML = html;
 }
 
+/* ---------- agents ---------- */
+function renderAgents(state) {
+  if (!state.agents.length) { $('#agents').innerHTML = '<div class="muted small">' + t('noAgents') + '</div>'; return; }
+  $('#agents').innerHTML = state.agents.map((a) => {
+    const name = agentName(a.tokenId), lead = a.role === 'lead';
+    const head = audit()
+      ? '<b>' + (lead ? 'DevOps agent' : 'Sub-agent') + '</b>' + (a.runtime ? '<span class="chip c-acc">' + esc(a.runtime) + '</span>' : '')
+      : '<b>' + esc(name) + '</b><span class="chip ' + (lead ? 'c-acc' : 'c-off') + '">' + t(lead ? 'lead' : 'sub') + '</span>';
+    const line = audit()
+      ? (a.calls ? '✓ verified on chain · ' + a.calls + ' calls' : 'registered') + ' · <span class="mono">' + short(a.keyAddress, 6) + esc(a.keyAddress.slice(-4)) + '</span> · <a target="_blank" rel="noopener" href="' + REG + esc(a.tokenId) + '?network=testnet">registry ↗</a>'
+      : esc(agentOrg(a.tokenId)) + ' · <span style="color:var(--ok)">✓ ' + t('verified') + '</span>' + (a.calls ? ' · ' + a.calls + ' ' + t('actions') : '');
+    return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div></div></div>';
+  }).join('');
+}
+
+/* ---------- permissions (work orders and delegations) ---------- */
 function ringSvg(frac, color, size) {
   const r = size / 2 - 4, c = 2 * Math.PI * r;
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="var(--line2)" stroke-width="5"/><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + (Math.max(0.001, frac) * c).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>';
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="var(--line2)" stroke-width="5"/><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + (Math.max(0.001, Math.min(1, frac)) * c).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>';
 }
 function statusChip(w) {
-  if (w.chainStatus === 'stopped' && !w.stoppedVia) return '<span class="chip c-bad">stopped by you</span>';
-  if (w.stoppedVia) return '<span class="chip c-bad">' + (w.chainStatus === 'revoked' ? 'revoked via parent' : w.chainStatus === 'expired' ? 'expired via parent' : 'stopped via parent') + '</span>';
-  if (w.chainStatus === 'revoked') return '<span class="chip c-bad">revoked on chain</span>';
-  if (w.chainStatus === 'expired') return '<span class="chip c-off">expired</span>';
-  if (w.chainStatus === 'active') return '<span class="chip c-ok">active</span>';
+  if (w.chainStatus === 'stopped' && !w.stoppedVia) return '<span class="chip c-bad">' + (audit() ? 'stopped by you' : t('s_stoppedYou')) + '</span>';
+  if (w.stoppedVia) return '<span class="chip c-bad">' + (audit() ? 'stopped via parent' : t('s_stoppedParent')) + '</span>';
+  if (w.chainStatus === 'revoked') return '<span class="chip c-bad">' + (audit() ? 'revoked on chain' : t('s_revoked')) + '</span>';
+  if (w.chainStatus === 'expired') return '<span class="chip c-off">' + (audit() ? 'expired' : t('s_expired')) + '</span>';
+  if (w.chainStatus === 'active') return '<span class="chip c-ok">' + (audit() ? 'active' : t('s_active')) + '</span>';
   return '<span class="chip c-wait">' + esc(w.chainStatus) + '</span>';
 }
 function woCard(w, kids) {
-  const left = w.expiresAt * 1000 - Date.now();
-  const live = w.chainStatus === 'active' && !w.stoppedVia;
-  const isDl = w.kind === 'delegation';
+  const left = w.expiresAt * 1000 - Date.now(), isDl = w.kind === 'delegation', live = w.chainStatus === 'active' && !w.stoppedVia;
   const b = w.budget, frac = b ? Number(b.spentMicroCcd) / Number(b.maxMicroCcd) : 0;
-  let h = '<div class="wo-top"><span class="wo-id">' + esc(w.id) + '</span>' + statusChip(w) + '</div>';
-  h += '<div class="muted small" style="margin-top:3px">' + (isDl ? 'agent #' + esc(w.delegator) + ' → agent #' + esc(w.agent) : 'company A → agent #' + esc(w.agent)) + ' · ' + (left > 0 ? mins(left / 1000) + ' left' : 'expired') + '</div>';
-  if (isDl && w.purpose) h += '<div class="purpose">“' + esc(w.purpose) + '”</div>';
-  if (b) h += '<div class="budget">' + ringSvg(frac, 'var(--acc)', 48) + '<div><div style="font-weight:600">' + ccd(b.spentMicroCcd) + ' of ' + ccd(b.maxMicroCcd) + '</div><div class="muted small">x402 budget used</div></div></div>';
-  h += '<div class="scope">' + w.actions.map((a) => '<span class="chip ' + (a.approval === 'required' ? 'c-wait' : 'c-off') + '">' + esc(a.action) + ' ' + esc(a.resources.map((r) => r.replace(/^svc:/, '')).join(', ')) + (a.maxPerHour ? ' · ' + a.maxPerHour + '/h' : '') + (a.approval === 'required' ? ' · approval' : '') + '</span>').join('') + '</div>';
-  if (!isDl && w.maxDepth) h += '<div class="muted small" style="margin-top:8px">May delegate to sub-agents (' + w.maxDepth + ' level)</div>';
-  if (live) h += '<button class="btn" data-stop="' + esc(w.hash) + '" data-what="' + (isDl ? 'sub-agent #' + esc(w.agent) : 'agent #' + esc(w.agent)) + '" data-kids="' + kids.length + '">' + (isDl ? 'Stop this sub-agent' : 'Stop this agent') + '</button>';
+  const from = isDl ? agentName(w.delegator) : (D.company || 'Company A'), to = agentName(w.agent);
+  let h = '<div class="wo-top">' + (audit() ? '<span class="wo-id">' + esc(w.id) + '</span>' : '<span class="wo-title">' + esc(from) + ' <span class="muted">→</span> ' + esc(to) + '</span>') + statusChip(w) + '</div>';
+  h += '<div class="muted small" style="margin-top:3px">' + (audit()
+    ? (isDl ? 'agent #' + esc(w.delegator) + ' → agent #' + esc(w.agent) : 'company A → agent #' + esc(w.agent)) + ' · ' + (left > 0 ? dur(left / 1000) + ' left' : 'expired')
+    : (left > 0 ? leftTxt(dur(left / 1000)) : t('expired'))) + '</div>';
+  if (isDl && w.purpose) h += '<div class="purpose">' + (audit() ? '' : '<span class="muted">' + t('purpose') + ': </span>') + '“' + esc(w.purpose) + '”</div>';
+  if (b) h += '<div class="budget">' + ringSvg(frac, 'var(--acc)', 48) + '<div><div style="font-weight:600">' + (audit() ? ccd(b.spentMicroCcd) + ' of ' + ccd(b.maxMicroCcd) : t('spent', { a: ccd(b.spentMicroCcd), b: ccd(b.maxMicroCcd) })) + '</div><div class="muted small">' + (audit() ? 'x402 budget used' : t('budget')) + '</div></div></div>';
+  if (audit()) {
+    h += '<div class="scope">' + w.actions.map((a) => '<span class="chip ' + (a.approval === 'required' ? 'c-wait' : 'c-off') + '">' + esc(a.action) + ' ' + esc(a.resources.map((r) => r.replace(/^svc:/, '')).join(', ')) + (a.maxPerHour ? ' · ' + a.maxPerHour + '/h' : '') + (a.approval === 'required' ? ' · approval' : '') + '</span>').join('') + '</div>';
+    if (!isDl && w.maxDepth) h += '<div class="muted small" style="margin-top:8px">May delegate to sub-agents (' + w.maxDepth + ' level)</div>';
+  } else {
+    h += '<ul class="perms">' + w.actions.map((a) => '<li><span class="pv">' + t(PERM[a.action] || a.action) + '</span><span class="muted"> · ' + esc(a.resources.map(svcName).join(', ')) + (a.maxPerHour ? ' · ' + t('perHour', { n: a.maxPerHour }) : '') + '</span>' + (a.approval === 'required' ? ' <span class="chip c-wait">' + t('needsApproval') + '</span>' : '') + '</li>').join('') + '</ul>';
+    if (!isDl && w.maxDepth) h += '<div class="muted small" style="margin-top:8px">↳ ' + t('canDelegate') + '</div>';
+  }
+  if (live) h += '<button class="btn" data-stop="' + esc(w.hash) + '" data-who="' + esc(audit() ? (isDl ? 'sub-agent #' : 'agent #') + w.agent : to) + '" data-kids="' + kids.length + '">' + (audit() ? (isDl ? 'Stop this sub-agent' : 'Stop this agent') : t('stopAgent', { x: to })) + '</button>';
   return h;
 }
 function renderWos(state) {
@@ -247,12 +384,10 @@ function renderWos(state) {
   const kidsOf = (h) => state.workOrders.filter((w) => w.kind === 'delegation' && w.parent === h);
   const tree = (w) => { const k = kidsOf(w.hash); return woCard(w, k) + k.map((c) => '<div class="child' + (c.chainStatus !== 'active' || c.stoppedVia ? ' stopped' : '') + '">' + tree(c) + '</div>').join(''); };
   roots.sort((a, b) => (a.chainStatus === 'active' ? -1 : 1) - (b.chainStatus === 'active' ? -1 : 1) || b.expiresAt - a.expiresAt);
-  $('#wos').innerHTML = roots.length ? roots.slice(0, 3).map((w) => '<section class="card">' + tree(w) + '</section>').join('') : '<div class="card muted small">No work order yet.</div>';
+  $('#wos').innerHTML = roots.length ? roots.slice(0, 3).map((w) => '<section class="card">' + tree(w) + '</section>').join('') : '<div class="card muted small">' + t('noWo') + '</div>';
 }
-function renderAgents(state) {
-  if (!state.agents.length) return;
-  $('#agents').innerHTML = state.agents.map((a) => '<div class="agent"><div class="av ' + (a.role === 'lead' ? 'lead' : 'sub') + '">' + esc(a.tokenId) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + (a.role === 'lead' ? 'DevOps agent' : 'Sub-agent') + '</b>' + (a.runtime ? '<span class="chip c-acc">' + esc(a.runtime) + '</span>' : '') + '</div><div class="muted small">' + (a.calls ? '✓ verified on chain · ' + a.calls + ' calls' : 'registered') + ' · <span class="mono">' + short(a.keyAddress, 6) + esc(a.keyAddress.slice(-4)) + '</span> · <a target="_blank" rel="noopener" href="' + REG + esc(a.tokenId) + '?network=testnet">registry ↗</a></div></div></div>').join('');
-}
+
+/* ---------- pending approvals ---------- */
 let tick;
 function renderPending(state) {
   clearInterval(tick);
@@ -261,87 +396,111 @@ function renderPending(state) {
     $('#pending').innerHTML = state.pendingApprovals.map((p) => {
       const total = Math.max(1, p.expiresAt * 1000 - p.createdAt), left = Math.max(0, p.expiresAt * 1000 - Date.now());
       const mmss = Math.floor(left / 60000) + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
-      const detail = Object.entries(p.params || {}).map(([k, v]) => k + ' ' + v).join(', ');
-      return '<section class="card appr"><div class="appr-row">' + ringSvg(left / total, 'var(--wait)', 56) + '<div style="min-width:0"><div style="font-weight:600;font-size:15px">Waiting for your approval</div><div class="muted small"><span class="mono">' + esc(p.action) + '</span> on ' + esc(p.resource) + (detail ? ' (' + esc(detail) + ')' : '') + ' · agent #' + esc(p.agent) + '</div><div class="small" style="color:var(--wait);margin-top:2px">' + mmss + ' left' + (p.vraTx ? ' · request anchored ' + txl(p.vraTx) : '') + '</div></div></div><a class="btn primary" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="/approvals/' + esc(p.id) + '">Review and approve with your wallet</a></section>';
+      const what = audit()
+        ? '<span class="mono">' + esc(p.action) + '</span> on ' + esc(p.resource) + ' (' + esc(Object.entries(p.params || {}).map(([k, v]) => k + ' ' + v).join(', ')) + ') · agent #' + esc(p.agent)
+        : '<b>' + esc(agentName(p.agent)) + '</b> · ' + esc(phrase(p.action, p.resource, p.params));
+      return '<section class="card appr"><div class="appr-row">' + ringSvg(left / total, 'var(--wait)', 56) + '<div style="min-width:0"><div style="font-weight:600;font-size:15px">' + t('waitTitle') + '</div><div class="small" style="margin-top:2px">' + what + '</div><div class="small" style="color:var(--wait);margin-top:2px">' + mmss + ' ' + t('left') + (p.vraTx ? ' · ' + t('reqRecorded') + ' ' + txl(p.vraTx) : '') + '</div></div></div><a class="btn primary" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="/approvals/' + esc(p.id) + '?lang=' + LANG + '">' + t('approveBtn') + '</a></section>';
     }).join('');
   };
   draw(); tick = setInterval(draw, 1000);
 }
+
+/* ---------- activity ---------- */
 const open = new Set();
-function renderFeed(gs) {
-  if (!gs.length) return;
-  $('#feed').innerHTML = gs.slice(0, 60).map((g) => {
+function renderFeed(gs, state) {
+  const list = audit() ? gs : gs.filter((g) => g.kind !== 'payreq');
+  if (!list.length) { $('#feed').innerHTML = '<div class="empty">' + t('noActivity') + '</div>'; return; }
+  $('#feed').innerHTML = list.slice(0, 60).map((g) => {
     let chip, body;
-    if (g.kind === 'kill') { chip = '<span class="chip c-bad">stopped</span>'; body = '<b>kill switch</b> <span>work order ' + short(g.target, 10) + '</span><div class="small muted" style="margin-top:4px">Every call under it is refused from now on.</div>'; }
-    else if (g.kind === 'payreq') { chip = '<span class="chip c-acc">x402</span>'; body = '<b>' + esc(g.action) + '</b> <span>payment of ' + ccd(g.amount) + ' asked · the agent pays and retries</span>'; }
-    else {
-      chip = g.status === 'blocked' ? '<span class="chip c-bad">blocked</span>' : g.status === 'done' ? '<span class="chip c-ok">done</span>' : g.status === 'waiting' ? '<span class="chip c-wait">waiting</span>' : g.status === 'failed' ? '<span class="chip c-bad">failed</span>' : '<span class="chip c-acc">' + esc(g.status) + '</span>';
-      const who = (g.resource ? esc(g.resource.replace(/^svc:/, '')) + ' · ' : '') + (g.agent ? '#' + esc(g.agent) : '') + (g.runtime ? ' ' + esc(g.runtime) : '');
-      body = '<b>' + esc(g.action) + '</b> <span>' + who + '</span><div class="dots">' + g.steps.map((s) => '<span class="d ' + s.s + '" title="' + esc(s.n) + '"></span>').join('') + (g.status === 'blocked' ? '<span class="why">' + esc(reasonText(g.reason)) + '</span>' : '') + '</div>';
+    if (g.kind === 'kill') {
+      const target = state.byHash[g.target];
+      chip = '<span class="chip c-bad">' + t('st_stopped') + '</span>';
+      body = audit() ? '<b>kill switch</b> <span>work order ' + short(g.target, 10) + '</span>' : '<b class="sent">' + esc(t('killRow', { c: D.customer || 'Customer B', x: target ? agentName(target.agent) : '?' })) + '</b>';
+    } else if (g.kind === 'payreq') {
+      chip = '<span class="chip c-acc">x402</span>';
+      body = '<b>' + esc(g.action) + '</b> <span>payment of ' + ccd(g.amount) + ' asked · the agent pays and retries</span>';
+    } else {
+      chip = chipFor(g.status);
+      body = audit()
+        ? '<b>' + esc(g.action) + '</b> <span>' + (g.resource ? esc(g.resource.replace(/^svc:/, '')) + ' · ' : '') + (g.agent ? '#' + esc(g.agent) : '') + (g.runtime ? ' ' + esc(g.runtime) : '') + '</span>'
+        : '<b class="sent">' + esc(agentName(g.agent)) + '</b> <span class="sentv">' + esc(phrase(g.action, g.resource, g.params)) + '</span>';
+      body += '<div class="dots">' + g.steps.map((s) => '<span class="d ' + s.s + '" title="' + esc(audit() ? s.na : s.n) + '"></span>').join('') + (g.status === 'blocked' ? '<span class="why">' + esc(audit() ? g.reason : reasonPlain(g.reason)) + '</span>' : '') + '</div>';
     }
     let det = '';
     if (open.has(g.key)) {
       const rows = [];
-      if (g.reason) rows.push(['reason', '<span class="mono">' + esc(g.reason) + '</span>']);
-      if (g.chain && g.chain.length > 1) rows.push(['delegation chain', g.chain.map((h) => '<span class="mono">' + short(h, 10) + '</span>').join(' → ')]);
-      g.links.forEach(([k, h]) => h && rows.push([k, txl(h, h.slice(0, 16) + '…')]));
-      rows.push(['audit records', 'seq ' + g.recs.map((r) => r.seq).join(', ')]);
-      det = '<div class="det">' + rows.map(([k, v]) => '<span class="k">' + esc(k) + '</span><span class="v">' + v + '</span>').join('') + '</div>';
+      if (audit()) {
+        if (g.reason) rows.push(['reason', '<span class="mono">' + esc(g.reason) + '</span>']);
+        if (g.chain && g.chain.length > 1) rows.push(['delegation chain', g.chain.map((h) => '<span class="mono">' + short(h, 10) + '</span>').join(' → ')]);
+        g.links.forEach(([k, h]) => h && rows.push([TXT.en[k], txl(h, h.slice(0, 16) + '…')]));
+        rows.push(['audit records', 'seq ' + g.recs.map((r) => r.seq).join(', ')]);
+      } else {
+        if (g.reason) rows.push([t('why'), esc(reasonPlain(g.reason))]);
+        if (g.chain && g.chain.length > 1) rows.push([t('n_delegatedBy'), esc(agentName((state.byHash[g.chain[g.chain.length - 1]] || {}).delegator))]);
+        g.links.forEach(([k, h]) => h && rows.push([t(k), txl(h, 'CCDExplorer')]));
+      }
+      det = '<div class="det">' + (audit() ? '' : '<span class="k" style="grid-column:1/-1;color:var(--fg);font-weight:600">' + t('proof') + '</span>') + rows.map(([k, v]) => '<span class="k">' + esc(k) + '</span><span class="v">' + v + '</span>').join('') + '</div>';
     }
-    return '<div class="row" data-k="' + esc(g.key) + '"><span class="tm">' + hhmm(g.at).slice(0, 8) + '</span><div class="what">' + body + '</div>' + chip + det + '</div>';
+    const proofHint = !audit() && g.links.length && !open.has(g.key) ? '<span class="proof">⛓ ' + t('proof') + '</span>' : '';
+    return '<div class="row" data-k="' + esc(g.key) + '"><span class="tm">' + hhmm(g.at).slice(0, 8) + '</span><div class="what">' + body + proofHint + '</div>' + chip + det + '</div>';
   }).join('');
 }
-function toast(text, kind) {
-  const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.innerHTML = text; $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), 6000);
-}
-let state0 = null;
+
+/* ---------- page ---------- */
+function toast(text, kind) { const el = document.createElement('div'); el.className = 'toast ' + (kind || ''); el.innerHTML = text; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 6000); }
+let S = null;
 function render(state) {
+  S = state;
   state.byHash = Object.fromEntries(state.workOrders.map((w) => [w.hash, w]));
-  $('#aud').textContent = state.audience;
-  $('#height').textContent = state.chain ? 'block ' + Number(state.chain.lastHeight).toLocaleString() : 'no chain';
-  $('#anchor').innerHTML = state.lastAnchor ? 'audit anchored · seq ' + state.lastAnchor.seq + ' ' + txl(state.lastAnchor.txHash, '') : 'audit anchor –';
+  D = Object.assign({ agents: {}, services: {}, company: 'Company A', customer: 'Customer B' }, state.display || {});
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
+  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === VIEW));
+  document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === LANG));
+  $('#aud').textContent = audit() ? state.audience : t('gatewayOf') + ' ' + (D.customer || state.audience);
+  $('#height').textContent = state.chain ? t('block') + ' ' + Number(state.chain.lastHeight).toLocaleString() : t('noChain');
+  $('#anchor').innerHTML = state.lastAnchor ? (audit() ? t('anchoredSeq') + ' ' + state.lastAnchor.seq : '⛓ ' + t('recorded')) + ' ' + txl(state.lastAnchor.txHash, '') : t('noAnchor');
+  $('#livetxt').textContent = $('#live').classList.contains('on') ? t('live') : t('reconnecting');
   const gs = groups(state);
-  renderLive(gs.find((g) => g.kind === 'call'), state);
-  renderAgents(state); renderWos(state); renderPending(state); renderFeed(gs);
-  state0 = state;
+  renderLive(gs.find((g) => g.kind === 'call'));
+  renderAgents(state); renderWos(state); renderPending(state); renderFeed(gs, state);
 }
 async function refresh() { try { render(await (await fetch('/dashboard/state')).json()); } catch (e) { console.error(e); } }
-let timer;
-const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 200); };
+let timer; const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 200); };
 document.addEventListener('click', (e) => {
+  const v = e.target.closest('[data-view]'), l = e.target.closest('[data-lang]');
+  if (v) { VIEW = v.dataset.view; store.set('mg-view', VIEW); lastLive = null; if (S) render(S); return; }
+  if (l) { LANG = l.dataset.lang; store.set('mg-lang', LANG); lastLive = null; if (S) render(S); return; }
   const row = e.target.closest('.row[data-k]');
-  if (row && !e.target.closest('a')) { const k = row.dataset.k; open.has(k) ? open.delete(k) : open.add(k); if (state0) renderFeed(groups(state0)); return; }
+  if (row && !e.target.closest('a')) { const k = row.dataset.k; open.has(k) ? open.delete(k) : open.add(k); if (S) renderFeed(groups(S), S); return; }
   const b = e.target.closest('button[data-stop]'); if (!b) return;
-  const kids = Number(b.dataset.kids);
-  $('#modal').innerHTML = '<div class="overlay"><div class="card modal" role="dialog" aria-modal="true"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stop ' + esc(b.dataset.what) + '?</h3><div class="muted">Every further call under this ' + (b.dataset.what.startsWith('sub') ? 'delegation' : 'work order') + ' is refused at once' + (kids ? ', including the sub-agents it delegated to' : '') + '. The stop is recorded and anchored on Concordium.</div><div class="acts"><button class="btn ghost" id="m-cancel">Cancel</button><button class="btn danger" id="m-ok">Stop now</button></div></div></div>';
+  const who = b.dataset.who, kids = Number(b.dataset.kids);
+  $('#modal').innerHTML = '<div class="overlay"><div class="card modal" role="dialog" aria-modal="true"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>' + esc(t('stopTitle', { x: who })) + '</h3><div class="muted">' + esc(t('stopBody', { x: who, kids: kids ? t('stopKids') : '' })) + '</div><div class="acts"><button class="btn ghost" id="m-cancel">' + t('cancel') + '</button><button class="btn danger" id="m-ok">' + t('stopNow') + '</button></div></div></div>';
   $('#m-cancel').onclick = () => ($('#modal').innerHTML = '');
   $('#m-ok').onclick = async () => {
-    $('#m-ok').textContent = 'Stopping and anchoring…'; $('#m-ok').disabled = true;
+    $('#m-ok').textContent = t('stopping'); $('#m-ok').disabled = true;
     const r = await (await fetch('/dashboard/suspend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workOrderHash: b.dataset.stop }) })).json();
     $('#modal').innerHTML = '';
-    toast(r.ok ? 'Stopped ' + esc(b.dataset.what) + (r.anchorTx ? ' · ' + txl(r.anchorTx, 'anchored') : '') : 'Could not stop: ' + esc(r.error), r.ok ? 'bad' : '');
+    toast(r.ok ? esc(t('stopped', { x: who })) + (r.anchorTx ? ' · ' + txl(r.anchorTx, 'CCDExplorer') : '') : t('couldNot') + esc(r.error), r.ok ? 'bad' : '');
     refresh();
   };
 });
 $('#theme').onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-  document.documentElement.dataset.theme = cur === 'light' ? 'dark' : 'light';
-  try { localStorage.setItem('mg-theme', document.documentElement.dataset.theme); } catch {}
+  document.documentElement.dataset.theme = cur === 'light' ? 'dark' : 'light'; store.set('mg-theme', document.documentElement.dataset.theme);
 };
-try { const t = localStorage.getItem('mg-theme') || new URLSearchParams(location.search).get('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+{ const th = qs.get('theme') || store.get('mg-theme'); if (th) document.documentElement.dataset.theme = th; }
 const es = new EventSource('/dashboard/events');
-es.onopen = () => { $('#live').classList.add('on'); $('#livetxt').textContent = 'Concordium testnet · live'; };
-es.onerror = () => { $('#live').classList.remove('on'); $('#livetxt').textContent = 'reconnecting'; };
+es.onopen = () => { $('#live').classList.add('on'); $('#livetxt').textContent = t('live'); };
+es.onerror = () => { $('#live').classList.remove('on'); $('#livetxt').textContent = t('reconnecting'); };
 es.onmessage = (m) => {
   soon();
   try {
-    const e = JSON.parse(m.data);
-    if (e.type !== 'audit') return;
+    const e = JSON.parse(m.data); if (e.type !== 'audit') return;
     const r = e.record, d = r.data || {};
-    if (r.kind === 'decision' && d.decision === 'deny') toast('<b>Blocked</b> ' + esc(d.action || '') + ': ' + esc(reasonText(d.reason)), 'bad');
-    if (r.kind === 'approval_requested') toast('<b>Approval needed</b> for ' + esc(d.requestId ? 'a held action' : 'an action'), 'wait');
-    if (r.kind === 'execution' && d.ok) toast('Executed', 'ok');
+    if (r.kind === 'decision' && d.decision === 'deny') toast('<b>' + t('toastBlocked') + '</b> · ' + esc(audit() ? (d.action || '') + ': ' + d.reason : agentName(d.agent) + ' — ' + reasonPlain(d.reason)), 'bad');
+    if (r.kind === 'approval_requested') toast('<b>' + t('toastApproval') + '</b>', 'wait');
+    if (r.kind === 'execution' && d.ok) toast(t('toastDone'), 'ok');
   } catch {}
 };
 refresh(); setInterval(refresh, 15000);

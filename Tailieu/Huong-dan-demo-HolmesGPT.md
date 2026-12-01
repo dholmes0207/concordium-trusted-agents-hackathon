@@ -43,7 +43,9 @@ sh demo/holmes/holmes.sh --no-interactive "Service payments is slow. Investigate
 2. Terminal 1: `pnpm demo:up` (thu nhỏ, không cần quay).
 3. Màn hình quay chia đôi:
    - **Trái (~40%)**: terminal HolmesGPT `HOLMES_MODEL=gpt-5.4 sh demo/holmes/holmes.sh`, cỡ chữ 16–18, nền tối.
-   - **Phải (~60%)**: Chrome mở `http://127.0.0.1:7400/dashboard` (giao diện tối mặc định; nút ◐ để đổi), zoom 110–125%.
+   - **Phải (~60%)**: Chrome mở `http://127.0.0.1:7400/dashboard?view=overview&lang=en` (giao diện tối mặc định; nút ◐ để đổi),
+     zoom 110–125%. Chế độ **Overview** (câu đời thường, tên Acme Ops/HolmesGPT/Payments) cho phần lớn video; bấm **Audit** ở cảnh
+     "Proof" để thấy hash, seq và link chain. Nút **EN/VI** đổi ngôn ngữ (trang duyệt theo cùng ngôn ngữ).
 4. Terminal 3 cho `pnpm sub-agent` có thể đặt dưới terminal HolmesGPT hoặc chỉ hiện ở cảnh uỷ quyền.
 5. Câu gõ cho HolmesGPT theo kịch bản `docs/demo-script.md`. Khi ô "Waiting for your approval" sáng lên, bấm
    **Review and approve with your wallet** ngay trên bảng điều khiển.
