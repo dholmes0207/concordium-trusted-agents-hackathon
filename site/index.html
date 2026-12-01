@@ -96,13 +96,13 @@
 
   <section class="card hero" aria-labelledby="agent-name">
     <div>
-      <p class="eyebrow">AI agent · CIS-8004 token <span id="token-id">#1505</span></p>
+      <p class="eyebrow">AI agent · CIS-8004 token <span id="token-id">#1505</span> · <a href="?agent=1505" id="sw-1505">lead agent #1505</a> · <a href="?agent=1558" id="sw-1558">sub-agent #1558</a></p>
       <h1 id="agent-name">Mandate Gate Demo – DevOps Agent</h1>
       <p class="desc" id="agent-desc">Loading the Agent Card…</p>
       <div class="meta">
         <div class="kv"><div class="k">Owner (company A)</div><div class="v" id="owner">…</div></div>
         <div class="kv"><div class="k">Badge</div><div class="v" id="badge">JyP9Y8gnY2peWyyQMsrAk</div></div>
-        <div class="kv"><div class="k">Signing key (CIS-8)</div><div class="v">0xA3198Ee065B9f633aa36030C34310836Bf37c650 · eip155:84532</div></div>
+        <div class="kv"><div class="k">Signing key (CIS-8)</div><div class="v" id="sigkey">0xA3198Ee065B9f633aa36030C34310836Bf37c650 · eip155:84532</div></div>
       </div>
     </div>
     <div class="verdict" id="verdict" role="status" aria-live="polite">
@@ -127,18 +127,15 @@
   <h2>How MandateGate holds it accountable</h2>
   <div class="layers">
     <div class="layer"><b>L1 Identity</b><span>Registered agent, pinned card, request signed by its CIS-8 key.</span><br><span class="st">Live</span></div>
-    <div class="layer"><b>L2 Mandate</b><span>Signed, scoped, revocable work order anchored on chain.</span><br><span class="st next">Building</span></div>
-    <div class="layer"><b>L3 Approval</b><span>A named engineer approves each risky action with Concordium ID.</span><br><span class="st next">Building</span></div>
-    <div class="layer"><b>L4 Audit</b><span>Every decision logged, hash-chained and anchored.</span><br><span class="st next">Building</span></div>
+    <div class="layer"><b>L2 Mandate</b><span>Signed, scoped, revocable work order anchored on chain.</span><br><span class="st">Live</span></div>
+    <div class="layer"><b>L3 Approval</b><span>A named engineer approves each risky action with Concordium ID.</span><br><span class="st">Live</span></div>
+    <div class="layer"><b>L4 Audit</b><span>Every decision logged, hash-chained and anchored.</span><br><span class="st">Live</span></div>
   </div>
 
   <h2>On-chain record</h2>
   <table>
     <thead><tr><th>Step</th><th>Transaction</th><th>What it does</th></tr></thead>
-    <tbody>
-      <tr><td>Register agent</td><td><a class="mono" href="https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65">105b0186…bb65</a></td><td>CIS-8004 <code>register</code>: mints agent #1505 to company A</td></tr>
-      <tr><td>Pin Agent Card</td><td><a class="mono" href="https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba">50eb1942…2eba</a></td><td><code>setAgentURI</code>: card URL and SHA-256 on chain</td></tr>
-      <tr><td>Bind signing key</td><td><a class="mono" href="https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a">d219aef8…d72a</a></td><td>CIS-8 <code>registerExternalKey</code>: EVM key bound to company A</td></tr>
+    <tbody id="txrows">
     </tbody>
   </table>
 
@@ -154,9 +151,26 @@
 
 <script>
 (() => {
-  const TOKEN_ID = 1505;
-  const BADGE = 'JyP9Y8gnY2peWyyQMsrAk';
-  const CARD_URL = 'https://raw.githubusercontent.com/dholmes0207/concordium-trusted-agents-hackathon/main/agent-card/mandate-gate-devops-agent.json';
+  // Two agents of company A: the lead DevOps agent and the payments watcher sub-agent (?agent=1558).
+  const RAW = 'https://raw.githubusercontent.com/dholmes0207/concordium-trusted-agents-hackathon/main/agent-card/';
+  const TX = 'https://ccdexplorer.io/testnet/transaction/';
+  const AGENTS = {
+    1505: { key: '0xA3198Ee065B9f633aa36030C34310836Bf37c650', badge: 'JyP9Y8gnY2peWyyQMsrAk', card: RAW + 'mandate-gate-devops-agent.json', txs: [
+      ['Register agent', '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', 'CIS-8004 <code>register</code>: mints agent #1505 to company A'],
+      ['Pin Agent Card', '50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
+      ['Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A']] },
+    1558: { key: '0x7bd7Bbf443Fdd5360E0C0A170f2C62D0903e470C', badge: 'JyP9UJWGpyTLGwXtu4TKN', card: RAW + 'mandate-gate-payments-watcher.json', txs: [
+      ['Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 <code>register</code>: mints agent #1558 to company A'],
+      ['Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
+      ['Bind signing key', '37121d6358a0c7b5deecdc271c281fd868cedef96d2a1fe006232241b435251c', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A; it signs only under delegations from #1505']] },
+  };
+  const TOKEN_ID = AGENTS[new URLSearchParams(location.search).get('agent')] ? Number(new URLSearchParams(location.search).get('agent')) : 1505;
+  const { badge: BADGE, card: CARD_URL, txs: TXS } = AGENTS[TOKEN_ID];
+  document.getElementById('token-id').textContent = '#' + TOKEN_ID;
+  document.getElementById('badge').textContent = BADGE;
+  document.getElementById('sigkey').textContent = AGENTS[TOKEN_ID].key + ' · eip155:84532';
+  document.getElementById('sw-' + TOKEN_ID).style.fontWeight = '700';
+  document.getElementById('txrows').innerHTML = TXS.map(([step, h, what]) => '<tr><td>' + step + '</td><td><a class="mono" href="' + TX + h + '">' + h.slice(0, 8) + '…' + h.slice(-4) + '</a></td><td>' + what + '</td></tr>').join('');
   const INDEXER = `https://agent-registry-indexer.concordium.com/agents/${TOKEN_ID}?network=testnet`;
   const BADGE_CHECK = `https://agent-registry-mcp.concordium.com/v1/check-badge/${BADGE}?network=testnet`;
   const TRUSTED_REGISTRY = '12802,0';
