@@ -21,7 +21,9 @@ Bấm **Fill random test values** rồi kiểm ngày sinh, hoặc điền tay:
 | Identity expiry | 2036 / December | giữ mặc định |
 | Simulate failed identity issuance | **không tick** | |
 
-Sau đó: **Create test identity** → quay lại ID App → tạo **một account** từ danh tính đó (yêu cầu duyệt cần proof gắn với account).
+Sau đó: **Create test identity** → quay lại ID App (danh tính hiện trong "My Identity"). **Không cần tạo account**: ID App chỉ quản lý
+danh tính; yêu cầu duyệt của MandateGate chấp nhận proof gắn với account (Browser Wallet) hoặc gắn trực tiếp với danh tính (ID App).
+Lưu ý: nếu phiếu giao việc chỉ định người duyệt (`--approver`), chỉ proof gắn với account mới khớp được.
 
 ## Danh tính doanh nghiệp (dự kiến)
 

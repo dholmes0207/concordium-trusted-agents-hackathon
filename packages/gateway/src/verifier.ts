@@ -8,7 +8,8 @@ import type { SerialQueue } from './txqueue.js';
 /**
  * Real L3 backend on Concordium testnet:
  *  - request: Verify & Access V1 with ResourceID = approval digest D, ConnectionID = approval id,
- *    ContextString = the consent sentence; account-credential claim (age ≥ 18) from the allowed IdPs;
+ *    ContextString = the consent sentence; age ≥ 18 from the allowed IdPs, proved either from an account
+ *    credential (Browser Wallet) or directly from an identity credential (Concordium ID App);
  *    anchored as a VRA by the gateway's account.
  *  - verification: VerificationAuditRecordV1.createChecked (presentation matches the anchored request,
  *    ZK proofs valid against the chain), plus explicit checks that ResourceID is D and the credential
@@ -23,7 +24,7 @@ export class SdkApprovalBackend implements ApprovalBackend {
     const ctx = VerificationRequestV1.createSimpleContext(new Uint8Array(Buffer.from(p.subject.nonce, 'hex')), p.id, p.digest, p.consent);
     const { type: _type, ...context } = ctx;
     const claims = VerificationRequestV1.claimsBuilder()
-      .addAccountClaims(this.idpIndexes.map((i) => new IdentityProviderDID('Testnet', i)), (b) => b.addMinimumAge(18))
+      .addAccountOrIdentityClaims(this.idpIndexes.map((i) => new IdentityProviderDID('Testnet', i)), (b) => b.addMinimumAge(18))
       .getClaims();
     const req = await this.queue.run(() =>
       VerificationRequestV1.createAndAnchor(grpc(), { sender: acct.address, signer: acct.signer }, context, claims, { mgate: 'approval' }));
@@ -39,7 +40,12 @@ export class SdkApprovalBackend implements ApprovalBackend {
     const given = (pj.presentationContext?.given ?? []) as Array<{ label: string; context: string }>;
     if (given.find((g) => g.label === 'ResourceID')?.context !== p.digest) throw new Error('resource_id_is_not_the_action_digest');
     const cred = pj.verifiableCredential?.[0];
-    if (!cred || !(cred.type ?? []).includes('ConcordiumAccountBasedCredential')) throw new Error('account_credential_required');
+    const types: string[] = cred?.type ?? [];
+    const kind = types.includes('ConcordiumAccountBasedCredential') ? 'account' : types.includes('ConcordiumIdBasedCredential') ? 'identity' : null;
+    if (!cred || !kind) throw new Error('unsupported_credential_type');
+    // A named approver (salted commitment in the work order) is matched on the stable account credential id;
+    // an identity-based proof carries an ephemeral id, so it cannot satisfy that commitment.
+    if (p.approverCommitment && kind !== 'account') throw new Error('named_approver_needs_account_credential');
 
     const checked = await VerificationAuditRecordV1.createChecked(p.id, req, pres, grpc(), 'Testnet');
     if (checked.type !== 'success') throw checked.error;
