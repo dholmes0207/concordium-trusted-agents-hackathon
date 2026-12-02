@@ -705,7 +705,7 @@ ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
 button{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:transparent;color:var(--fg)}
 #approve{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}#approve-idapp{flex:1;border-color:var(--acc);color:var(--acc)}
 #qrbox{margin-top:16px;text-align:center}#qr{background:#fff;padding:10px;border-radius:12px}#reject{color:var(--bad);border-color:var(--bad)}
-button:disabled{opacity:.45;cursor:default}#warn{color:var(--bad)}#status{min-height:24px}
+button:disabled{opacity:.45;cursor:default}#warn{color:var(--bad)}#status{min-height:24px;overflow-wrap:anywhere}.cred{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);margin-top:4px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:14px}pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--card2);padding:12px;border-radius:8px}
 a{color:var(--acc)}
 </style></head><body><main>

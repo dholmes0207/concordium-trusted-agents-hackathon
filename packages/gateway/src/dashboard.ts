@@ -177,7 +177,7 @@ const TXT = {
     stepsPlain: ['Who is calling', 'Allowed?', 'Paid', 'Approved', 'Recorded', 'Done'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'verified', n_within: 'within its permissions', n_delegatedBy: 'handed over by', n_paid: 'paid', n_payReady: 'payment ready', n_paying: 'paying',
-    n_approved: 'approved in wallet', n_waitingYou: 'waiting for you', n_onChain: 'on Concordium', n_recording: 'recording', n_nextBatch: 'in the next record',
+    n_approved: 'approved', n_approvedIdApp: 'approved with the ID App', n_approvedWallet: 'approved with the wallet', approvedWith: 'Approved with', viaIdApp: 'Concordium ID App', viaWallet: 'Concordium Browser Wallet', n_waitingYou: 'waiting for you', n_onChain: 'on Concordium', n_recording: 'recording', n_nextBatch: 'in the next record',
     n_notNeeded: 'not needed', n_done: 'done', n_running: 'running',
     st_done: 'Done', st_blocked: 'Blocked', st_waiting: 'Waiting for you', st_running: 'Running', st_failed: 'Failed', st_stopped: 'Stopped', st_payment: 'Payment',
     blockedAt: 'Blocked', why: 'Why',
@@ -190,7 +190,7 @@ const TXT = {
     cancel: 'Cancel', stopNow: 'Stop now', stopping: 'Stopping and recording…', stopped: 'Stopped {x}', couldNot: 'Could not stop: ',
     waitTitle: 'Waiting for your approval', approveBtn: 'Review and approve with your wallet', reqRecorded: 'request recorded',
     proof: 'Proof on Concordium', l_req: 'Approval request', l_ver: 'Approval verified', l_pay: 'Payment', l_anchor: 'Audit record', l_stop: 'Stop record',
-    killRow: '{c} stopped the permissions of {x}', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
+    killRow: '{c} stopped the permissions of {x}', onbRow: '{p} confirmed as the operator of its agents', onbBy: 'by a verified person ({v})', onbBiz: 'legal name proved: {n}', st_onb: 'Onboarding', l_onbReq: 'Confirmation request', l_onbVer: 'Confirmation verified', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
     purpose: 'Task',
     c_org: 'Acme Ops', c_verified: '✓ Verified by Concordium · acts only through this gateway', c_place: 'Ask HolmesGPT…', c_send: 'Send', c_working: 'HolmesGPT is working…',
     c_newchat: 'New chat', c_offline: 'Agent console is offline (start it with: sh demo/holmes/holmes.sh --console).',
@@ -208,7 +208,7 @@ const TXT = {
     stepsPlain: ['Ai đang gọi', 'Được phép?', 'Trả phí', 'Người duyệt', 'Ghi lên chain', 'Thực hiện'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'đã xác minh', n_within: 'trong phạm vi được giao', n_delegatedBy: 'được giao lại bởi', n_paid: 'đã trả', n_payReady: 'đã sẵn sàng trả', n_paying: 'đang trả',
-    n_approved: 'đã duyệt bằng ví', n_waitingYou: 'đang chờ bạn', n_onChain: 'đã ghi', n_recording: 'đang ghi', n_nextBatch: 'ghi ở lượt sau',
+    n_approved: 'đã duyệt', n_approvedIdApp: 'đã duyệt bằng ID App', n_approvedWallet: 'đã duyệt bằng ví', approvedWith: 'Duyệt bằng', viaIdApp: 'Concordium ID App', viaWallet: 'ví Concordium (Browser Wallet)', n_waitingYou: 'đang chờ bạn', n_onChain: 'đã ghi', n_recording: 'đang ghi', n_nextBatch: 'ghi ở lượt sau',
     n_notNeeded: 'không cần', n_done: 'xong', n_running: 'đang chạy',
     st_done: 'Xong', st_blocked: 'Bị chặn', st_waiting: 'Chờ bạn duyệt', st_running: 'Đang chạy', st_failed: 'Lỗi', st_stopped: 'Đã dừng', st_payment: 'Thanh toán',
     blockedAt: 'Bị chặn', why: 'Lý do',
@@ -221,7 +221,7 @@ const TXT = {
     cancel: 'Huỷ', stopNow: 'Dừng ngay', stopping: 'Đang dừng và ghi lên chain…', stopped: 'Đã dừng {x}', couldNot: 'Không dừng được: ',
     waitTitle: 'Đang chờ bạn duyệt', approveBtn: 'Xem và duyệt bằng ví', reqRecorded: 'yêu cầu đã ghi',
     proof: 'Bằng chứng trên Concordium', l_req: 'Yêu cầu duyệt', l_ver: 'Đã xác minh duyệt', l_pay: 'Thanh toán', l_anchor: 'Bản ghi audit', l_stop: 'Lệnh dừng',
-    killRow: '{c} đã dừng quyền của {x}', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
+    killRow: '{c} đã dừng quyền của {x}', onbRow: '{p} được xác nhận là đơn vị vận hành các agent', onbBy: 'bởi một người đã xác minh danh tính ({v})', onbBiz: 'đã chứng minh tên pháp lý: {n}', st_onb: 'Tiếp nhận', l_onbReq: 'Yêu cầu xác nhận', l_onbVer: 'Đã xác minh xác nhận', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
     purpose: 'Nhiệm vụ',
     c_org: 'Acme Ops', c_verified: '✓ Đã xác minh bởi Concordium · chỉ hành động qua gateway này', c_place: 'Hỏi HolmesGPT…', c_send: 'Gửi', c_working: 'HolmesGPT đang xử lý…',
     c_newchat: 'Cuộc trò chuyện mới', c_offline: 'Agent console chưa chạy (bật bằng: sh demo/holmes/holmes.sh --console).',
@@ -317,6 +317,8 @@ function groups(state) {
     const g = { key, at: first.at, seq: first.seq, action, resource: src.data.resource || '', agent: src.data.agent || null, params: (req && req.data.params) || null,
       runtime: src.data.agentRuntime ? src.data.agentRuntime.model : null, chain: req ? req.data.delegationChain : null,
       reason: deny ? deny.data.reason : null, recs, links: [] };
+    const onb = f('onboarding');
+    if (onb) { g.kind = 'onb'; g.onb = onb.data; g.links.push(['l_onbReq', onb.data.vraTx]); if (onb.data.vaaTx) g.links.push(['l_onbVer', onb.data.vaaTx]); return g; }
     if (rev) { g.kind = 'kill'; const a = anchorFor(rev.seq); if (a) g.links.push(['l_stop', a.txHash]); g.target = rev.data.workOrderHash; return g; }
     if (payReq && !apReq && !allow && !deny) { g.kind = 'payreq'; g.amount = payReq.data.amountMicroCcd; return g; }
     g.kind = 'call';
@@ -338,7 +340,8 @@ function groups(state) {
       if (lvl2) {
         if (pay) set(2, 'ok', t('n_paid') + ' ' + ccd(pay.data.amountMicroCcd), ccd(pay.data.amountMicroCcd) + ' paid');
         else if (apReq || allow) set(2, 'ok', t('n_payReady'), 'payment verified'); else set(2, 'wait', t('n_paying'), 'paying');
-        if (ap) set(3, 'ok', t('n_approved'), 'approved in wallet'); else if (apReq) set(3, 'wait', t('n_waitingYou'), 'waiting for approval');
+        const viaId = ap && /:encidcred:/.test(String((ap.data.approver || {}).credentialId || ''));
+        if (ap) { g.approvedVia = viaId ? 'idapp' : 'wallet'; set(3, 'ok', t(viaId ? 'n_approvedIdApp' : 'n_approvedWallet'), viaId ? 'approved · ID App (identity credential)' : 'approved · Browser Wallet (account credential)'); } else if (apReq) set(3, 'wait', t('n_waitingYou'), 'waiting for approval');
       } else { set(2, 'skip', t('n_notNeeded'), 'not needed'); set(3, 'skip', t('n_notNeeded'), 'not needed'); }
       if (allow) {
         const a = anchorFor(allow.seq);
@@ -479,6 +482,12 @@ function renderFeed(gs, state) {
       const target = state.byHash[g.target];
       chip = '<span class="chip c-bad">' + t('st_stopped') + '</span>';
       body = audit() ? '<b>kill switch</b> <span>work order ' + short(g.target, 10) + '</span>' : '<b class="sent">' + esc(t('killRow', { c: D.customer || 'Customer B', x: target ? agentName(target.agent) : '?' })) + '</b>';
+    } else if (g.kind === 'onb') {
+      const o = g.onb, v = o.credentialType === 'identity' ? t('viaIdApp') : t('viaWallet');
+      chip = '<span class="chip c-ok">' + t('st_onb') + '</span>';
+      body = audit()
+        ? '<b>onboarding</b> <span>provider ' + esc(o.provider || '') + ' · ' + short(String(o.providerHash || ''), 10) + ' · ' + esc(o.kind) + ' · ' + esc(o.credentialType) + ' credential</span>'
+        : '<b class="sent">' + esc(t('onbRow', { p: o.provider || '?' })) + '</b> <span class="sentv">' + esc(o.kind === 'business' ? t('onbBiz', { n: o.legalName || '' }) : t('onbBy', { v })) + '</span>';
     } else if (g.kind === 'payreq') {
       chip = '<span class="chip c-acc">x402</span>';
       body = '<b>' + esc(g.action) + '</b> <span>payment of ' + ccd(g.amount) + ' asked · the agent pays and retries</span>';
@@ -494,12 +503,14 @@ function renderFeed(gs, state) {
       const rows = [];
       if (audit()) {
         if (g.reason) rows.push(['reason', '<span class="mono">' + esc(g.reason) + '</span>']);
+        if (g.approvedVia) rows.push(['approved with', g.approvedVia === 'idapp' ? 'Concordium ID App · identity credential' : 'Browser Wallet · account credential']);
         if (g.chain && g.chain.length > 1) rows.push(['delegation chain', g.chain.map((h) => '<span class="mono">' + short(h, 10) + '</span>').join(' → ')]);
         g.links.forEach(([k, h]) => h && rows.push([TXT.en[k], txl(h, h.slice(0, 16) + '…')]));
         rows.push(['audit records', 'seq ' + g.recs.map((r) => r.seq).join(', ')]);
       } else {
         if (g.reason) rows.push([t('why'), esc(reasonPlain(g.reason))]);
         if (g.chain && g.chain.length > 1) rows.push([t('n_delegatedBy'), esc(agentName((state.byHash[g.chain[g.chain.length - 1]] || {}).delegator))]);
+        if (g.approvedVia) rows.push([t('approvedWith'), esc(t(g.approvedVia === 'idapp' ? 'viaIdApp' : 'viaWallet'))]);
         g.links.forEach(([k, h]) => h && rows.push([t(k), txl(h, 'CCDExplorer')]));
       }
       det = '<div class="det">' + (audit() ? '' : '<span class="k" style="grid-column:1/-1;color:var(--fg);font-weight:600">' + t('proof') + '</span>') + rows.map(([k, v]) => '<span class="k">' + esc(k) + '</span><span class="v">' + v + '</span>').join('') + '</div>';

@@ -13,22 +13,22 @@ let lang = new URLSearchParams(location.search).get('lang') ?? '';
 try { lang = lang || localStorage.getItem('mg-lang') || 'en'; } catch { lang = lang || 'en'; }
 const VI = lang === 'vi';
 const T = VI ? {
-  kicker: 'Cần bạn duyệt', wants: 'muốn', sub: 'Hành động rủi ro: gateway giữ lại cho tới khi một kỹ sư có danh tính Concordium đồng ý.',
-  facts: ['Chỉ áp dụng cho đúng hành động này, một lần.', 'Ví chỉ chứng minh bạn là người đã xác minh; không chia sẻ dữ liệu cá nhân.', 'Lần duyệt được ghi lên Concordium.'],
-  approve: 'Duyệt bằng ví Concordium', reject: 'Từ chối', tech: 'Chi tiết kỹ thuật', note: 'Ví không hiển thị nội dung hành động, vì vậy hãy đọc kỹ ở trang này.',
+  kicker: 'Cần bạn duyệt', kDone: 'Đã duyệt', kClosed: 'Đã đóng', wants: 'muốn', sub: 'Hành động rủi ro: gateway giữ lại cho tới khi một kỹ sư có danh tính Concordium đồng ý.',
+  facts: ['Chỉ áp dụng cho đúng hành động này, một lần.', 'Ví hoặc ID App chỉ chứng minh bạn là người đã xác minh; không chia sẻ dữ liệu cá nhân.', 'Lần duyệt được ghi lên Concordium.'],
+  approve: 'Duyệt bằng ví Concordium', reject: 'Từ chối', tech: 'Chi tiết kỹ thuật', note: 'Ví và ID App không hiển thị nội dung hành động, vì vậy hãy đọc kỹ ở trang này.',
   waiting: (t: string) => `Đang chờ bạn duyệt (hết hạn lúc ${t}).`, status: (s: string) => `Trạng thái: ${s}`, opening: 'Đang mở ví…', verifying: 'Đang xác minh trên Concordium…',
-  approved: (c: string) => `Đã duyệt. Người duyệt: ${c}`, notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
+  approved: (via: string, idp: string) => `Đã duyệt bằng ${via} · danh tính do ${idp} cấp.`, viaIdApp: 'Concordium ID App', viaWallet: 'ví Concordium (Browser Wallet)', cred: 'Mã bằng chứng', notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
   walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: hãy mở đúng đường link có #salt=…', unknown: 'Không tìm thấy yêu cầu duyệt.',
   vra: 'Yêu cầu đã ghi lên chain', vaa: 'Lần duyệt đã ghi lên chain',
   idapp: 'Duyệt bằng Concordium ID App', wcStart: 'Đang tạo kết nối…', scan: 'Mở Concordium ID App (Testnet) và quét mã này. Ứng dụng sẽ hiện yêu cầu để bạn đồng ý.',
   phone: 'Đã kết nối. Hãy xem điện thoại và đồng ý trong ID App…', wcFail: 'Không kết nối được WalletConnect (kiểm tra walletConnect.projectId và mạng).', noWc: 'Gateway chưa cấu hình WalletConnect (walletConnect.projectId).', declined: 'Bạn đã từ chối trong ID App.',
   a: { 'logs.read': 'đọc log của {s}', 'service.status': 'kiểm tra trạng thái {s}', 'service.restart': 'khởi động lại {s}', 'service.scale': 'đổi số bản chạy của {s} thành {n}', 'deploy.prod': 'triển khai {s} {v}', 'data.delete': 'xoá dữ liệu của {s}' } as Record<string, string>,
 } : {
-  kicker: 'Approval needed', wants: 'wants to', sub: 'A high-risk action: the gateway holds it until an engineer with a Concordium identity agrees.',
-  facts: ['Applies to this exact action, once.', 'Your wallet only proves you are a verified person; no personal data is shared.', 'Your approval is recorded on Concordium.'],
-  approve: 'Approve with Concordium wallet', reject: 'Reject', tech: 'Technical details', note: 'Your wallet does not show what you are approving, so read it here.',
+  kicker: 'Approval needed', kDone: 'Approved', kClosed: 'Closed', wants: 'wants to', sub: 'A high-risk action: the gateway holds it until an engineer with a Concordium identity agrees.',
+  facts: ['Applies to this exact action, once.', 'Your wallet or ID App only proves you are a verified person; no personal data is shared.', 'Your approval is recorded on Concordium.'],
+  approve: 'Approve with Concordium wallet', reject: 'Reject', tech: 'Technical details', note: 'Your wallet and the ID App do not show the action itself, so read it here.',
   waiting: (t: string) => `Waiting for your approval (expires at ${t}).`, status: (s: string) => `Status: ${s}`, opening: 'Opening the wallet…', verifying: 'Verifying on Concordium…',
-  approved: (c: string) => `Approved by ${c}`, notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
+  approved: (via: string, idp: string) => `Approved with the ${via} · identity from ${idp}.`, viaIdApp: 'Concordium ID App', viaWallet: 'Concordium Browser Wallet', cred: 'Credential', notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
   walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: open the link that includes #salt=…', unknown: 'Unknown approval.',
   vra: 'Request recorded on chain', vaa: 'Approval recorded on chain',
   idapp: 'Approve with Concordium ID App', wcStart: 'Creating a connection…', scan: 'Open the Concordium ID App (Testnet) and scan this code. It will show the request for you to approve.',
@@ -36,6 +36,22 @@ const T = VI ? {
   a: { 'logs.read': 'read the logs of {s}', 'service.status': 'check the status of {s}', 'service.restart': 'restart {s}', 'service.scale': 'scale {s} to {n}', 'deploy.prod': 'deploy {s} {v}', 'data.delete': 'delete the data of {s}' } as Record<string, string>,
 };
 document.documentElement.lang = lang;
+
+const IDP: Record<string, string> = { '0': 'Concordium testnet IP', '1': 'Notabene', '3': 'Digital Trust Solutions', '4': 'Global FinReg', '5': 'Dataspike' };
+const shortId = (v: string) => (v.length > 34 ? `${v.slice(0, 26)}…${v.slice(-6)}` : v);
+/** "Approved with the ID App / Browser Wallet · identity from <IdP>", plus the shortened credential id (full id on hover). */
+function showApproved(ap: { credentialId?: string; issuer?: string } | null) {
+  const id = String(ap?.credentialId ?? '');
+  const via = /:encidcred:/.test(id) ? T.viaIdApp : T.viaWallet;
+  const m = /idp:(\d+)/.exec(String(ap?.issuer ?? ''));
+  const st = $('#status');
+  st.textContent = T.approved(via, m ? IDP[m[1]] ?? `IdP ${m[1]}` : '?');
+  if (id) {
+    const small = document.createElement('div');
+    small.className = 'cred'; small.title = id; small.textContent = `${T.cred}: ${shortId(id)}`;
+    st.appendChild(small);
+  }
+}
 
 function headline(d: any): string {
   const disp = d.display ?? {}, agentId = d.subject.agentTokenId, ag = disp.agents?.[agentId];
@@ -57,6 +73,14 @@ async function load() {
   $('#consent').textContent = d.consent;
   $('#fields').textContent = JSON.stringify({ subject: d.subject, params: d.params, digest: d.digest, vraTx: d.vraTx }, null, 2);
   $('#status').textContent = d.status === 'pending' ? T.waiting(new Date(d.subject.expiresAt * 1000).toLocaleTimeString()) : T.status(`${d.status}${d.reason ? ` (${d.reason})` : ''}`);
+  if (d.status === 'approved' && d.approver) showApproved(d.approver);
+  // Once decided, the card says so and the buttons go away.
+  const closed = d.status !== 'pending' && d.status !== 'creating';
+  ($('.btns') as HTMLElement).style.display = closed ? 'none' : '';
+  $('#kicker').textContent = !closed ? T.kicker : d.status === 'approved' ? T.kDone : T.kClosed;
+  $('#kicker').style.color = !closed ? '' : d.status === 'approved' ? 'var(--ok)' : 'var(--bad)';
+  ($('.ask') as HTMLElement).style.borderColor = !closed ? '' : d.status === 'approved' ? 'var(--ok)' : 'var(--line)';
+  if (d.vaaTx) { const a = $('#vaa') as HTMLAnchorElement; a.href = `https://ccdexplorer.io/testnet/transaction/${d.vaaTx}`; a.hidden = false; }
   if (d.vraTx) ($('#vra') as HTMLAnchorElement).href = `https://ccdexplorer.io/testnet/transaction/${d.vraTx}`;
   ($('#approve') as HTMLButtonElement).disabled = d.status !== 'pending';
   ($('#reject') as HTMLButtonElement).disabled = d.status !== 'pending';
@@ -89,7 +113,7 @@ async function submit(json: unknown) {
   });
   const out = await resp.json();
   await load();
-  $('#status').textContent = out.status === 'approved' ? T.approved(out.approver?.credentialId) : T.notApproved(out.reason ?? out.status);
+  if (out.status === 'approved') showApproved(out.approver); else $('#status').textContent = T.notApproved(out.reason ?? out.status);
   if (out.vaaTx) { const a = $('#vaa') as HTMLAnchorElement; a.href = `https://ccdexplorer.io/testnet/transaction/${out.vaaTx}`; a.hidden = false; }
 }
 

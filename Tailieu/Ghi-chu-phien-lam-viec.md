@@ -38,7 +38,11 @@
   `127.0.0.1:7400`, danh tính Alex, "Only this information will be shared: Over 18 Years Old", vuốt Approve → "Verification Approved".
   **ID App cũng không hiện câu mô tả hành động (ContextString)** → trang duyệt vẫn phải hiển thị hành động.
 
-### TODO giao diện (làm sau)
+### ✅ TODO giao diện (đã làm 02/12 tối, mục dưới giữ để tham khảo)
+- Trang duyệt: sau khi duyệt hiện "Approved with the Concordium ID App · identity from Concordium testnet IP" + mã bằng chứng rút gọn (đủ khi rê chuột), nhãn chuyển "Approved" màu xanh, ẩn nút; câu nhắc nói cho cả ví và ID App.
+- Dashboard: bước Approval ghi "approved with the ID App / with the wallet", phần Proof có dòng "Approved with"; bản ghi onboarding hiện thành dòng "Acme Ops confirmed as the operator…" kèm VRA/VAA.
+
+Danh sách gốc:
 - Trang duyệt: dòng "Approved by did:ccd:testnet:encidcred:…" quá dài, tràn khỏi khung → rút gọn (đầu…cuối) + `overflow-wrap:anywhere`,
   ghi rõ loại (account / identity) và nguồn (Browser Wallet / ID App).
 - Trang duyệt: câu "Your wallet does not show what you are approving" → nói đúng cho cả ID App ("Your wallet or ID App…").
