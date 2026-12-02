@@ -2,6 +2,16 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0r. ⏳ ID App (02/12, tối)
+
+- Trang duyệt có nút "Approve with Concordium ID App": WalletConnect (namespace `ccd`, chain testnet `ccd:4221332d34e1694168c2a0c0b3fd0f27`,
+  method `request_verifiable_presentation_v1`, theo mã Proof Explorer và `@concordium/verification-web-ui`), hiện QR, gửi
+  VerificationRequestV1 đã neo, nhận proof, gateway kiểm như luồng Browser Wallet.
+- WalletConnect Project ID (Reown, project "MandateGate", chưa giới hạn domain): `bd9f1533c726b1f3b1f47e4967d722b2` (công khai) trong
+  `gateway.config.live.json` → `walletConnect`. Relay đã chấp nhận (kiểm 02/12).
+- Discord 02/12: Piotr chuyển 3 câu (IdP doanh nghiệp, Human Consent Request, ID App) cho đội kỹ thuật. Encode không đổi.
+- **Còn lại:** bạn chạy thử với ID App thật (danh tính + account testnet trong ID App).
+
 ## 0q. ✅ Overview song ngữ + Agent console (02/12)
 
 - Bảng điều khiển có 2 chế độ: **Overview** (câu đời thường, tên Acme Ops/HolmesGPT/Payments Watcher/Payments, bằng chứng trong

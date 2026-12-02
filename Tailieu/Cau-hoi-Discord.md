@@ -221,5 +221,5 @@ danh tính doanh nghiệp trên testnet (thay cho Global FinReg đòi Veriff). �
 |---|---|---|
 | 1 | IdP doanh nghiệp testnet: có trong Browser Wallet / ID App không; có cấp `legalName` (quốc gia, LEI) chứng minh được bằng V&A V1 từ account credential không | ⏳ Chờ |
 | 2 | "Human Consent Request" (roadmap) dùng được trên testnet trước 9/12 không | ⏳ Chờ (hỏi lần 3) |
-| 3 | Cách gửi yêu cầu V&A V1 từ trang web trên máy tính sang ID App (WalletConnect QR?), có ví dụ testnet không | ⏳ Chờ |
+| 3 | Cách gửi yêu cầu V&A V1 từ trang web trên máy tính sang ID App (WalletConnect QR?), có ví dụ testnet không | ✅ Tự tìm được trong mã nguồn Concordium (02/12): WalletConnect, method `request_verifiable_presentation_v1`, chain `ccd:4221332d34e1694168c2a0c0b3fd0f27`. Piotr 02/12 18:51: "forwarded to the tech team" cho cả 3 câu |
 
