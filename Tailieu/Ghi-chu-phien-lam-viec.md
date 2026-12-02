@@ -2,6 +2,27 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0s. ✅ Danh tính nhà cung cấp Acme Ops: cách A+ (02/12, tối)
+
+- **Đã thử danh tính doanh nghiệp trong ID App:** Business → trang Global FinReg KYB (`concordium-testnet.web.app`, TEST ENVIRONMENT).
+  Bạn đã tự Sign Up: không có công ty sẵn; chỉ có "Create new LEI" (dịch vụ có phí) hoặc KYB tay (giấy tờ, UBO, quét hộ chiếu,
+  ~1 ngày). Không làm tiếp, không dùng giấy tờ thật/giả. Discord chưa có trả lời mới (xem `Cau-hoi-Discord.md` 5.4).
+  → **Cách B** (agent thuộc account tạo từ danh tính doanh nghiệp) không làm được trước hạn → đưa vào path-to-production.
+- **Cách A+ đã làm:** bản ghi nhà cung cấp "Acme Ops (Acme Ops Ltd) vận hành #1505, #1558", **account chủ 3zKuq9… tự ký**
+  (chữ ký message Concordium) và **tự gửi neo `MGATE-PROV`** (gateway-B tài trợ phí).
+  Lệnh: `pnpm --filter @mandate-gate/issuer wo provider --name "Acme Ops" --legal-name "Acme Ops Ltd" --agents 1505,1558 --sponsor`.
+  Tx: `3e6cf0ac8d0529ef9113134d762043a79265be9576f451799d2a1fa42d66c649` (02/12 ~22:10). Bản ghi `.data/providers/current.json`.
+  Kiểm thật trên chain: bản gốc OK; sửa nội dung → hỏng hash + chữ ký + neo.
+- Gateway: `providers.ts` (kiểm chữ ký với khoá account trên chain, neo do chính chủ gửi, hết hạn, rút lại bằng `MGATE-WOREV`);
+  cấu hình live `providers.required: true` → agent không có bản ghi bị chặn `agent_provider_not_attested`.
+- Trang **`/onboarding`** (song ngữ): hiện bản ghi + nút "Xác nhận bằng danh tính đã xác minh (ID App)" (V&A V1, ResourceID = hash
+  bản ghi, tuổi ≥ 18) và "Chứng minh tên doanh nghiệp (ID App)" (reveal `legalName` từ IdP 4, so với "Acme Ops Ltd"; sẵn sàng khi
+  có danh tính doanh nghiệp). Dashboard: thẻ agent hiện "Acme Ops · ✓ owner confirmed on chain" (Audit: link MGATE-PROV).
+- Test: 64 (12 core + 52 gateway, thêm `onboarding.e2e.test.ts` 5 test). Tài liệu: architecture (mục Provider onboarding),
+  concordium-integration, path-to-production, README.
+- **Việc tiếp theo:** chạy live nút "Xác nhận bằng danh tính đã xác minh" với ID App (Alex) trên gateway mới (Ctrl+C `demo:up` cũ,
+  chạy lại) → 1 VRA + 1 VAA; rồi làm TODO giao diện ở 0r; rồi quay video.
+
 ## 0r. ⏳ ID App (02/12, tối)
 
 - Trang duyệt có nút "Approve with Concordium ID App": WalletConnect (namespace `ccd`, chain testnet `ccd:4221332d34e1694168c2a0c0b3fd0f27`,

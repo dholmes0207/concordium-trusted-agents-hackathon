@@ -11,7 +11,7 @@ B's side against Concordium before anything runs.
 | Agent | any MCP client: HolmesGPT (`demo/holmes`, built-in Kubernetes/bash/internet toolsets disabled) or Claude Code (`demo/claude-agent`) | Company A | Investigates and decides; sees only the six tools, never a key |
 | agent-proxy | `packages/agent-proxy` | Company A | Stdio MCP server for the agent. Holds the agent's EVM key (bound to agent #1505 with CIS-8) and signs every call; carries the work order; pays x402 requirements from the agent wallet within budget |
 | Sub-agent "Payments Watcher" | `packages/agent-proxy/src/watcher.ts` (`pnpm sub-agent`) | Company A | Agent #1558: watches one service under a delegation signed by #1505; reads logs and status, restarts within the delegated limit |
-| Issuer CLI | `packages/issuer` | Company A | Builds, anchors and revokes work orders (`MGATE-WO` / `MGATE-WOREV`) |
+| Issuer CLI | `packages/issuer` | Company A | Builds, anchors and revokes work orders (`MGATE-WO` / `MGATE-WOREV`); signs and anchors the provider record (`MGATE-PROV`, `wo provider`) |
 | MandateGate gateway | `packages/gateway` | Customer B | Streamable-HTTP MCP server and decision pipeline (L1–L4 + x402), approval pages, x402 facilitator, audit log and anchors |
 | Customer infrastructure | `infra/kind` + `packages/k8s-ops` (`packages/mock-ops` in tests) | Customer B | A real Kubernetes cluster (kind) with payments, billing and customer-db; the ops API behind the gateway drives it with kubectl |
 | Customer dashboard | `packages/gateway/src/dashboard.ts` | Customer B | For the customer's operations or security lead: an Overview in plain language (English or Vietnamese) of who acts, what they may do, what waits for approval, and a kill switch; an Audit view with the codes, hashes and chain links |
@@ -85,6 +85,28 @@ signed by the agent that holds its parent; each link only narrows (actions, reso
 approval, rate limit, time, x402 budget) and the chain is no deeper than the root allows; no link revoked on
 chain (`MGATE-WOREV`) or stopped by the customer; the sub-agent itself passes L1. Payments by a sub-agent count
 against every link's budget. Revoking or stopping a link stops everything below it, not above it.
+
+## Provider onboarding (who operates the agents)
+
+The registry says which **account** owns an agent; the customer also needs to know which **organisation** stands behind
+that account. Company A's owner account makes a provider record once (`pnpm --filter @mandate-gate/issuer wo provider`):
+"Acme Ops (legal name Acme Ops Ltd) operates agents #1505 and #1558", with an expiry and a nonce.
+
+- **Owner signature:** the owner account signs `MGATE/v1/provider\n<hash>` with its Concordium account keys (message signature).
+- **Anchor from the owner:** the hash goes on chain as `MGATE-PROV` in a RegisterData transaction whose **sender is the owner
+  account** (fees may be sponsored by the gateway; the sender still signs).
+- **Gateway check** (`packages/gateway/src/providers.ts`): schema and hash, signature against the account's keys on chain, the
+  anchor transaction finalized with sender = owner and the same hash, not expired, not withdrawn (the owner withdraws it with
+  `MGATE-WOREV` of its hash, which the mandate index already follows).
+- **L1 policy** (`providers.required`): an agent whose owner has no valid record listing it is refused with
+  `agent_provider_not_attested`, after the registry, badge and CIS-8 checks.
+- **Proofs by people** (`/onboarding`): a Verify & Access V1 request whose **ResourceID is the record's hash**, answered with the
+  Concordium ID App or the Browser Wallet. *Person* mode proves a verified adult confirmed the record; *business* mode asks a
+  business identity to reveal `legalName` and compares it with the record. Both are anchored (VRA/VAA) and written to the audit log.
+
+What it does not prove yet: that the owner account was created from a business identity. On testnet the business identity
+provider (Global FinReg) requires KYB with real company documents, so the demo uses the owner's own signature and anchor plus a
+verified person; the business proof is implemented and waits for a business identity (see path to production).
 
 ## Trust model
 

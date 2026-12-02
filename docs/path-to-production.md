@@ -29,20 +29,20 @@ action, every 5 minutes and at shutdown; Claude Code as the agent; 48 automated 
 | Area | Hackathon | Production |
 |---|---|---|
 | Customer infrastructure | A real local Kubernetes cluster (kind) driven through `k8s-ops` (kubectl: logs, rollout restart, scale, set image with rollback); `mock-ops` remains for tests | Kubernetes API with a least-privilege service account, plus CI/CD and cloud adapters |
-| Company identity | A personal testnet identity plays company A (the business-identity provider required a real ID check, which we did not do) | Company account with a business identity (legal name / LEI) and a check of it at onboarding |
+| Company identity | Provider record: the owner account signs and anchors (`MGATE-PROV`) "Acme Ops operates #1505, #1558"; a verified person confirms it with the ID App. The business-name proof (`legalName` from a business identity) is implemented, but the testnet business identity provider requires KYB with real company documents, so it was not obtained | Agents owned by an account created from the company's business identity, with `legalName`/LEI proved at onboarding and required by the gateway |
 | Approval display | The wallet does not show the request context; the gateway's page shows the action | ID App or wallet support for displaying `ContextString`; approval page served by the provider and cross-checked |
 | Approver binding | Salted commitment to the approver, tested offline; live runs accepted any verified account | Approver lists per customer, rotation, and break-glass rules |
 | Keys | Files in `~/ccd-keys` (mode 600) | HSM / KMS for the gateway and agent keys; separate hot wallet with a small balance for x402 |
 | Dashboard | Customer B's live dashboard with kill switch, served on 127.0.0.1 without login | Single sign-on and roles for the customer's operators |
 | Storage and scale | One gateway process, JSON-lines files | Database, several gateway replicas sharing one transaction queue per account |
 | Chain access | Public testnet gRPC and the hosted Agent Registry MCP | Own node(s) plus the hosted services as fallback; monitoring of chain lag |
-| Agent | Claude Code (HolmesGPT integration in progress) | HolmesGPT and other MCP agents; A2A where needed |
+| Agent | HolmesGPT (main demo) and Claude Code, both unchanged | Other MCP agents; A2A where needed |
 
 ## 3. Mainnet readiness gaps
 
 | Area | Gap | Plan |
 |---|---|---|
-| Identity | Testnet identity provider; personal identity as company A | Real identity providers on mainnet; business identity for providers; customer onboarding of owners |
+| Identity | Testnet identity provider; owner account confirmed by its own signature and anchor, not yet by a business identity | Real identity providers on mainnet; move the agents to an account created from the provider's business identity; require the `legalName`/LEI proof at onboarding |
 | Keys and custody | Plain key files | KMS/HSM signing for gateway sponsorship and anchors; agent key in the provider's KMS; x402 wallet with balance limits |
 | Payments | Test CCD; sponsorship fee observed around 5 test CCD per payment, more than the 0.5 CCD price | Measure real mainnet fees (pegged to EUR cents); price per action from that; consider a stablecoin PLT (EURR/USDR) for prices in euros |
 | Revocation latency | About 15 s after finality | Own node close to the gateway, streaming finalized blocks; optional pre-flight revocation check for level-2 actions |

@@ -8,7 +8,7 @@ import { canonicalJson, sha256, toHex } from './canonical.js';
  * the previous one and a random nonce, so the chain is tamper-evident and short records
  * cannot be guessed from their hash. Anchoring the head hash on chain comes with spike S1.
  */
-export type AuditKind = 'request' | 'decision' | 'approval_requested' | 'approval' | 'execution' | 'revocation' | 'payment' | 'denied_batch';
+export type AuditKind = 'request' | 'decision' | 'approval_requested' | 'approval' | 'execution' | 'revocation' | 'payment' | 'denied_batch' | 'onboarding';
 
 export interface AuditRecord {
   seq: number;

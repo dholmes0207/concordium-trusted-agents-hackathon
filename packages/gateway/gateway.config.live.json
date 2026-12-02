@@ -4,6 +4,7 @@
   "dataDir": "../../.data/gateway",
   "trustedAgents": [],
   "onboardedOwners": ["3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"],
+  "providers": { "files": ["../../.data/providers/current.json"], "required": true },
   "mandates": { "trustedIssuers": ["3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"], "maxStalenessSeconds": 60 },
   "audit": { "intervalSeconds": 300 },
   "approvals": { "holdSeconds": 300 },

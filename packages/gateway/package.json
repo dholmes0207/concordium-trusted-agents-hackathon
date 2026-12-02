@@ -10,6 +10,7 @@
     "./mandates": "./src/mandates.ts",
     "./approvals": "./src/approvals.ts",
     "./verifier": "./src/verifier.ts",
+    "./providers": "./src/providers.ts",
     "./anchorer": "./src/anchorer.ts",
     "./txqueue": "./src/txqueue.ts",
     "./run": "./src/run.ts"

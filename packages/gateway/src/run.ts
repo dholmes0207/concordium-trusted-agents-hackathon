@@ -6,6 +6,7 @@ import { SdkApprovalBackend } from './verifier.js';
 import { SerialQueue } from './txqueue.js';
 import type { AnchorSender } from './anchorer.js';
 import { X402Processor } from './payments.js';
+import { ProviderBook } from './providers.js';
 import { CCD_GRPC, sendAnchor } from '@mandate-gate/core';
 import { join } from 'node:path';
 
@@ -23,12 +24,22 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
   const txq = new SerialQueue();
   const key = cfg.gatewayAccountKey;
   const anchorSender: AnchorSender | undefined = key && cfg.audit ? (a) => txq.run(() => sendAnchor(a, key)) : undefined;
-  const approvals = key && cfg.approvals
-    ? new ApprovalService(new SdkApprovalBackend(key, txq, cfg.approvals.idpIndexes ?? [0]), cfg.approvals.holdSeconds ?? 300, join(cfg.dataDir, 'approvals.jsonl')) : undefined;
+  // One Verify & Access V1 backend for action approvals (L3) and onboarding proofs.
+  const proofs = key ? new SdkApprovalBackend(key, txq, cfg.approvals?.idpIndexes ?? [0], cfg.providers?.businessIdpIndexes ?? [4]) : undefined;
+  const approvals = proofs && cfg.approvals
+    ? new ApprovalService(proofs, cfg.approvals.holdSeconds ?? 300, join(cfg.dataDir, 'approvals.jsonl')) : undefined;
+  // Provider onboarding: records signed by and anchored from the agents' owner; withdrawn with MGATE-WOREV of their hash.
+  const providers = cfg.providers
+    ? new ProviderBook(cfg.providers.files, undefined, join(cfg.dataDir, 'providers.jsonl'), (h) => index?.revocation(h) === 'revoked') : undefined;
 
   const payments = key && cfg.payments ? new X402Processor(cfg.payments, key, txq) : undefined;
-  const gw = new Gateway(cfg, index, verifier, anchorSender, approvals, payments);
+  const gw = new Gateway(cfg, index, verifier, anchorSender, approvals, payments, { providers, proofs });
   gw.onApprovalPending = (p, url) => console.log(`\n⏸  ${p.subject.action} on ${p.subject.resource} is waiting for approval (${cfg.approvals?.holdSeconds ?? 300} s):\n   ${url}\n   ${p.consent}\n`);
+  if (providers) {
+    const list = await providers.refresh().catch((e) => { console.error('provider records not checked:', e.message); return []; });
+    for (const p of list) console.log(`provider ${p.name}: ${p.ok ? 'confirmed by owner account on chain' : 'NOT accepted (' + p.reasons.join(', ') + ')'} · agents ${p.agents.map((a) => '#' + a).join(', ')}`);
+    if (!list.length) console.log('provider records: none found' + (cfg.providers?.required ? ' (agents will be refused: providers.required)' : ''));
+  }
   const server = await gw.listen(port);
   console.log(`MandateGate listening on http://127.0.0.1:${port}/mcp (audience ${cfg.audience})` +
     `${approvals ? ', approvals on' : ''}${anchorSender ? ', audit anchors on' : ''}` +

@@ -136,7 +136,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 <main>
   <section class="card full" id="lc"></section>
   <div class="col">
-    <section class="card"><p class="label" data-t="agents"></p><div id="agents"></div></section>
+    <section class="card"><p class="label" data-t="agents"></p><div id="agents"></div><div class="small" style="margin-top:10px"><a href="/onboarding" id="onb-link" data-t="onbLink"></a></div></section>
     <section><p class="label" style="margin-left:2px" data-t="workOrders"></p><div id="wos" class="col"></div></section>
   </div>
   <div class="col">
@@ -173,6 +173,7 @@ const TXT = {
     agents: 'Agents', workOrders: 'Permissions', activity: 'Activity', liveCheck: 'What is happening now', liveCheckAudit: 'Live check',
     waitingFirst: 'Waiting for the first action by an agent.', noAgents: 'No agent has acted yet.', noWo: 'No permission granted yet.', noActivity: 'No activity yet.',
     lead: 'Lead agent', sub: 'Sub-agent', verified: 'Verified by Concordium', actions: 'actions',
+    ownerConfirmed: 'owner confirmed on chain', personConfirmed: 'confirmed by a verified person', businessProved: 'legal name proved', notOnboarded: 'operator not confirmed', onbLink: 'Who operates these agents →',
     stepsPlain: ['Who is calling', 'Allowed?', 'Paid', 'Approved', 'Recorded', 'Done'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'verified', n_within: 'within its permissions', n_delegatedBy: 'handed over by', n_paid: 'paid', n_payReady: 'payment ready', n_paying: 'paying',
@@ -203,6 +204,7 @@ const TXT = {
     agents: 'Agent', workOrders: 'Quyền được giao', activity: 'Hoạt động', liveCheck: 'Đang diễn ra', liveCheckAudit: 'Kiểm tra trực tiếp',
     waitingFirst: 'Đang chờ hành động đầu tiên của agent.', noAgents: 'Chưa có agent nào hoạt động.', noWo: 'Chưa có quyền nào được giao.', noActivity: 'Chưa có hoạt động.',
     lead: 'Agent chính', sub: 'Agent phụ', verified: 'Đã xác minh bởi Concordium', actions: 'hành động',
+    ownerConfirmed: 'chủ agent đã xác nhận trên chain', personConfirmed: 'người đã xác minh danh tính xác nhận', businessProved: 'đã chứng minh tên pháp lý', notOnboarded: 'chưa xác nhận đơn vị vận hành', onbLink: 'Ai vận hành các agent này →',
     stepsPlain: ['Ai đang gọi', 'Được phép?', 'Trả phí', 'Người duyệt', 'Ghi lên chain', 'Thực hiện'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'đã xác minh', n_within: 'trong phạm vi được giao', n_delegatedBy: 'được giao lại bởi', n_paid: 'đã trả', n_payReady: 'đã sẵn sàng trả', n_paying: 'đang trả',
@@ -239,6 +241,7 @@ const REASON = {
     delegation_not_allowed: 'its parent may not hand work over', delegation_too_deep: 'too many hand-overs', delegation_bad_signature: 'the hand-over was not signed by its parent',
     delegation_wrong_delegator: 'handed over by an agent without those permissions', delegation_budget_exceeds_parent: 'its budget is larger than its parent\'s',
     payment_invalid: 'the payment was invalid', payment_settle: 'the payment did not go through', presentation_invalid: 'the approval proof was invalid',
+    agent_provider_not_attested: 'its owner has not confirmed which organisation operates it',
   },
   vi: {
     work_order_out_of_scope: 'không nằm trong quyền được giao', work_order_revoked: 'quyền đã bị thu hồi', work_order_suspended_by_customer: 'bạn đã dừng agent này',
@@ -250,6 +253,7 @@ const REASON = {
     delegation_not_allowed: 'quyền gốc không cho giao lại', delegation_too_deep: 'giao lại quá nhiều tầng', delegation_bad_signature: 'việc giao lại không có chữ ký hợp lệ',
     delegation_wrong_delegator: 'được giao bởi agent không có quyền đó', delegation_budget_exceeds_parent: 'ngân sách lớn hơn của quyền gốc',
     payment_invalid: 'thanh toán không hợp lệ', payment_settle: 'thanh toán không thực hiện được', presentation_invalid: 'bằng chứng duyệt không hợp lệ',
+    agent_provider_not_attested: 'chủ agent chưa xác nhận tổ chức nào vận hành nó',
   },
 };
 const t = (k, vars = {}) => String(TXT[LANG][k] ?? TXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
@@ -384,14 +388,23 @@ function renderLive(g) {
 /* ---------- agents ---------- */
 function renderAgents(state) {
   if (!state.agents.length) { $('#agents').innerHTML = '<div class="muted small">' + t('noAgents') + '</div>'; return; }
+  const providerFor = (id) => (state.providers || []).find((p) => p.agents.includes(String(id))) || null;
+  $('#onb-link').parentElement.hidden = !(state.providers || []).length;
   $('#agents').innerHTML = state.agents.map((a) => {
     const name = agentName(a.tokenId), lead = a.role === 'lead';
+    const pv = providerFor(a.tokenId);
+    const pvPlain = pv
+      ? (pv.ok
+        ? '<a href="/onboarding">' + esc(pv.name) + '</a> · <span style="color:var(--ok)">✓ ' + t(pv.proofs.some((x) => x.kind === 'business') ? 'businessProved' : pv.proofs.length ? 'personConfirmed' : 'ownerConfirmed') + '</span>'
+        : '<a href="/onboarding">' + esc(pv.name) + '</a> · <span style="color:var(--bad)">✗ ' + t('notOnboarded') + '</span>')
+      : null;
+    const pvAudit = pv ? ' · <a target="_blank" rel="noopener" href="https://ccdexplorer.io/testnet/transaction/' + esc(pv.anchorTx) + '">' + (pv.ok ? '✓ ' : '✗ ') + 'MGATE-PROV ↗</a>' : '';
     const head = audit()
       ? '<b>' + (lead ? 'DevOps agent' : 'Sub-agent') + '</b>' + (a.runtime ? '<span class="chip c-acc">' + esc(a.runtime) + '</span>' : '')
       : '<b>' + esc(name) + '</b><span class="chip ' + (lead ? 'c-acc' : 'c-off') + '">' + t(lead ? 'lead' : 'sub') + '</span>';
     const line = audit()
-      ? (a.calls ? '✓ verified on chain · ' + a.calls + ' calls' : 'registered') + ' · <span class="mono">' + short(a.keyAddress, 6) + esc(a.keyAddress.slice(-4)) + '</span> · <a target="_blank" rel="noopener" href="' + REG + esc(a.tokenId) + '?network=testnet">registry ↗</a>'
-      : esc(agentOrg(a.tokenId)) + ' · <span style="color:var(--ok)">✓ ' + t('verified') + '</span>' + (a.calls ? ' · ' + a.calls + ' ' + t('actions') : '');
+      ? (a.calls ? '✓ verified on chain · ' + a.calls + ' calls' : 'registered') + ' · <span class="mono">' + short(a.keyAddress, 6) + esc(a.keyAddress.slice(-4)) + '</span> · <a target="_blank" rel="noopener" href="' + REG + esc(a.tokenId) + '?network=testnet">registry ↗</a>' + pvAudit
+      : (pvPlain || esc(agentOrg(a.tokenId))) + ' · <span style="color:var(--ok)">✓ ' + t('verified') + '</span>' + (a.calls ? ' · ' + a.calls + ' ' + t('actions') : '');
     return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div></div></div>';
   }).join('');
 }

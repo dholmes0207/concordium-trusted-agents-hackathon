@@ -4,12 +4,18 @@
 //                                              --approver names the engineer who may approve (salted commitment)
 //   pnpm wo revoke <wo-file> [--sponsor]       anchor MGATE-WOREV for an issued work order
 //   pnpm wo show   <wo-file>                   print the order and its hash
+//   pnpm wo provider [--name "Acme Ops"] [--legal-name "Acme Ops Ltd"] [--agents 1505,1558] [--days 365] [--sponsor]
+//                                              onboarding: the owner account signs "these agents are operated by
+//                                              <name>" and anchors MGATE-PROV from itself; written to .data/providers/
 // Orders are written to .data/work-orders/ (not secret, not committed).
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
-import { BlockHash } from '@concordium/web-sdk';
+import { BlockHash, signMessage } from '@concordium/web-sdk';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, grpc, type WorkOrder } from '@mandate-gate/core';
+import {
+  WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, grpc, type WorkOrder,
+  ProviderAttestationSchema, ProviderRecordSchema, providerHash, providerHashBytes, providerSigningMessage,
+} from '@mandate-gate/core';
 
 
 const DIR = resolve(process.env.MGATE_DATA ?? join(import.meta.dirname, '../../../.data/work-orders'));
@@ -76,10 +82,36 @@ if (cmd === 'issue') {
   console.log('revoking   :', wo.id, workOrderHash(wo));
   const r = await sendAnchor({ type: 'MGATE-WOREV', version: 1, hash: workOrderHashBytes(wo) }, 'company-A.export', flag('--sponsor') ? 'gateway-B.export' : undefined);
   console.log('anchored   :', JSON.stringify(r, null, 2));
+} else if (cmd === 'provider') {
+  const owner = loadAccount('company-A.export');
+  const now = Math.floor(Date.now() / 1000);
+  const legal = opt('--legal-name', '');
+  const att = ProviderAttestationSchema.parse({
+    v: 1, kind: 'provider', id: `pv_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}_${randomBytes(3).toString('hex')}`,
+    provider: { name: opt('--name', 'Acme Ops'), ...(legal ? { legalName: legal } : {}) },
+    owner: { network: CCD_TESTNET_CAIP2, account: owner.base58 },
+    agents: opt('--agents', '1505,1558').split(',').map((t) => ({ registry: '<12802,0>', tokenId: t.trim() })),
+    issuedAt: now, expiresAt: now + Number(opt('--days', '365')) * 86400, nonce: randomBytes(16).toString('hex'),
+  });
+  const hash = providerHash(att);
+  // 1) the owner account signs the statement (Concordium account message signature)
+  const sig = await signMessage(owner.address, providerSigningMessage(hash), owner.signer);
+  // 2) and anchors its hash from itself: the sender of MGATE-PROV is the owner account
+  const r = await sendAnchor({ type: 'MGATE-PROV', version: 1, hash: providerHashBytes(att) }, 'company-A.export', flag('--sponsor') ? 'gateway-B.export' : undefined);
+  const rec = ProviderRecordSchema.parse({ attestation: att, hash, ownerSignature: JSON.parse(JSON.stringify(sig)), anchor: { txHash: r.txHash, block: r.block } });
+  const pdir = resolve(DIR, '../providers');
+  mkdirSync(pdir, { recursive: true });
+  const file = join(pdir, `${att.id}.json`);
+  writeFileSync(file, JSON.stringify(rec, null, 2));
+  copyFileSync(file, join(pdir, 'current.json'));
+  console.log('provider   :', att.provider.name, `(agents ${att.agents.map((a) => '#' + a.tokenId).join(', ')}, owner ${owner.base58})`);
+  console.log('hash       :', hash);
+  console.log('record     :', file, '(also current.json)');
+  console.log('anchored   :', JSON.stringify(r, null, 2));
 } else if (cmd === 'show' && arg) {
   const wo = WorkOrderSchema.parse(JSON.parse(readFileSync(arg, 'utf8')));
   console.log(JSON.stringify(wo, null, 2)); console.log('hash:', workOrderHash(wo));
 } else {
-  console.error('usage: pnpm wo issue [--hours 8] [--sponsor] [--approver <credId>] | revoke <file> [--sponsor] | show <file>');
+  console.error('usage: pnpm wo issue [--hours 8] [--sponsor] [--approver <credId>] | revoke <file> [--sponsor] | show <file> | provider [--name N] [--legal-name L] [--agents 1505,1558] [--sponsor]');
   process.exit(1);
 }

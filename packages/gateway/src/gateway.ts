@@ -18,6 +18,10 @@ import { BudgetBook, paymentSignature, type PaymentProcessor, type PaymentsConfi
 import type { PaymentPayload } from '@x402/core/types';
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { DASHBOARD_HTML } from './dashboard.js';
+import { ONBOARDING_PAGE } from './onboarding-page.js';
+import type { ProviderBook } from './providers.js';
+import type { ProofBackend, ProofMode } from './verifier.js';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export interface TrustedAgent { tokenId: string; address: string; owner?: string }
@@ -48,6 +52,11 @@ export interface GatewayConfig {
   walletConnect?: { projectId: string; chainId?: string };
   /** Agent console bridge (demo/holmes/console.py) proxied under /agent/* for the dashboard. */
   agentConsoleUrl?: string;
+  /**
+   * Provider onboarding: records in which an agent owner states which organisation operates its agents
+   * (signed by and anchored from the owner account). `required`: refuse agents not covered by one.
+   */
+  providers?: { files: string[]; required?: boolean; businessIdpIndexes?: number[] };
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
 
@@ -94,9 +103,16 @@ export class Gateway {
   private seenWorkOrders = new Map<string, SeenGrant>();
   private uiLogTimes: number[] = [];
   private suspended = new Set<string>();
+  readonly providers?: ProviderBook;
+  private proofs?: ProofBackend;
+  /** Onboarding proof requests in flight (id → what they are for). */
+  private onboardingReqs = new Map<string, { hash: string; mode: ProofMode; vraTx: string; createdAt: number }>();
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
-    anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor) {
+    anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
+    extra: { providers?: ProviderBook; proofs?: ProofBackend } = {}) {
+    this.providers = extra.providers;
+    this.proofs = extra.proofs;
     this.ledger = new RequestLedger(join(cfg.dataDir, 'requests.jsonl'));
     this.audit = new AuditLog(join(cfg.dataDir, 'audit.jsonl'));
     this.budget = new BudgetBook(join(cfg.dataDir, 'audit.jsonl'));
@@ -207,13 +223,20 @@ export class Gateway {
     // L1: agent identity. With a verifier: on-chain checks (registry, active, card URL and bytes,
     // owner, CIS-8 key binding, onboarded owner), re-checked fresh before level-2 actions.
     // Without one (tests, offline demo): agents pinned in the config.
+    let owner: string | undefined;
     if (this.agentVerifier) {
       const chk = await this.agentVerifier.verify(auth, { fresh: tool.level === 2 });
       if (!chk.ok) return deny(`agent_${chk.reasons[0]}`, { agentChecks: chk.reasons });
+      owner = chk.owner;
     } else {
       const trusted = this.cfg.trustedAgents.find((a) => a.tokenId === r.agent.tokenId);
       if (!trusted) return deny('unknown_agent');
       if (trusted.address.toLowerCase() !== r.agent.key.address.toLowerCase()) return deny('key_not_bound_to_agent');
+      owner = trusted.owner;
+    }
+    // L1 (onboarding policy): the agent's owner has stated, signed and anchored which organisation operates it.
+    if (this.providers && this.cfg.providers?.required) {
+      if (!owner || !(await this.providers.covers(owner, r.agent.tokenId))) return deny('agent_provider_not_attested');
     }
 
     // L2: mandate (negative tests #7 #8 #9 #10 #21).
@@ -387,6 +410,8 @@ export class Gateway {
         };
       }),
       agents: this.dashboardAgents(records),
+      providers: this.providers?.list() ?? [],
+      providerRequired: !!this.cfg.providers?.required,
       display: this.cfg.display ?? {},
       errors: this.readErrors(20).length ? { count: this.readErrors(1000).length, last: this.readErrors(1)[0] } : null,
       pendingApprovals: this.approvals?.list().map((p) => ({ id: p.id, consent: p.consent, action: p.subject.action, resource: p.subject.resource, agent: p.subject.agentTokenId,
@@ -532,6 +557,7 @@ export class Gateway {
     const server = createServer(async (req, res) => {
       if (req.url?.startsWith('/approvals') || req.url === '/approve.js') { await this.approvalRoutes(req, res, max); return; }
       if (req.url?.startsWith('/dashboard')) { await this.dashboardRoutes(req, res); return; }
+      if (req.url?.startsWith('/onboarding')) { await this.onboardingRoutes(req, res, max); return; }
       if (req.url?.startsWith('/agent/')) { this.agentProxy(req, res); return; }
       if (req.url !== '/mcp') { res.writeHead(404).end(); return; }
       if (req.method !== 'POST') { res.writeHead(405).end(); return; }
@@ -550,6 +576,82 @@ export class Gateway {
     // Approval holds last up to the hold time; Node's default 300 s request timeout would cut them.
     server.requestTimeout = 0;
     return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+  }
+
+  /**
+   * Provider onboarding page: shows the provider records (owner signature and anchor checked on chain) and lets
+   * a person add a Verify & Access V1 proof bound to a record's hash with the Concordium ID App or the wallet.
+   */
+  private async onboardingRoutes(req: IncomingMessage, res: import('node:http').ServerResponse, max: number) {
+    const send = (code: number, body: unknown, type = 'application/json') =>
+      res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }).end(type === 'application/json' ? JSON.stringify(body) : String(body));
+    const url = new URL(req.url!, 'http://x');
+    if (url.pathname === '/onboarding' && req.method === 'GET') return send(200, ONBOARDING_PAGE, 'text/html; charset=utf-8');
+    if (url.pathname === '/onboarding.js' && req.method === 'GET') {
+      if (!existsSync(ONBOARD_BUNDLE)) return send(503, '// run: pnpm --filter @mandate-gate/gateway build:web', 'text/javascript');
+      return send(200, readFileSync(ONBOARD_BUNDLE, 'utf8'), 'text/javascript');
+    }
+    if (!this.providers) return send(404, { error: 'onboarding_disabled' });
+    if (url.pathname === '/onboarding/data' && req.method === 'GET') {
+      if (url.searchParams.get('refresh') === '1') await this.providers.refresh();
+      return send(200, { providers: this.providers.list(), required: !!this.cfg.providers?.required, canProve: !!this.proofs, display: this.cfg.display ?? {},
+        walletConnect: this.cfg.walletConnect?.projectId ? { projectId: this.cfg.walletConnect.projectId, chainId: this.cfg.walletConnect.chainId ?? 'ccd:4221332d34e1694168c2a0c0b3fd0f27' } : null });
+    }
+    if (url.pathname === '/onboarding/request' && req.method === 'POST') {
+      if (!this.proofs) return send(404, { error: 'proofs_disabled' });
+      let body: { hash?: string; mode?: string };
+      try { body = (await readJson(req, max)) as typeof body; } catch (e) { return send(413, { error: (e as Error).message }); }
+      const st = this.providers.get(String(body.hash ?? ''));
+      const att = st && this.providers.attestation(st.hash);
+      if (!st || !att) return send(404, { error: 'unknown_provider' });
+      if (!st.ok) return send(409, { error: 'provider_not_valid', reasons: st.reasons });
+      const mode: ProofMode = body.mode === 'business' ? 'business' : 'person';
+      // Each request is an on-chain VRA paid by the gateway: at most 10 per hour.
+      const hourAgo = Date.now() - 3_600_000;
+      if ([...this.onboardingReqs.values()].filter((x) => x.createdAt > hourAgo).length >= 10) return send(429, { error: 'too_many_requests' });
+      const agents = st.agents.map((t) => `#${t}`).join(', ');
+      const context = mode === 'business'
+        ? `Prove the legal name of ${st.name}, which operates agents ${agents} owned by account ${st.owner} (provider record ${st.hash.slice(0, 12)}), for ${this.cfg.audience}.`
+        : `I confirm, as a verified person, that ${st.name} operates agents ${agents} owned by account ${st.owner} (provider record ${st.hash.slice(0, 12)}), for ${this.cfg.audience}.`;
+      const id = `onb_${randomBytes(6).toString('hex')}`;
+      try {
+        const r = await this.proofs.createProof({ id, nonceHex: randomBytes(32).toString('hex'), resourceId: st.hash, context, mode, tag: 'onboarding' });
+        this.onboardingReqs.set(id, { hash: st.hash, mode, vraTx: r.vraTx, createdAt: Date.now() });
+        return send(200, { id, mode, context, request: r.requestJson, vraTx: r.vraTx });
+      } catch (e) {
+        this.logError('onboarding', 'proof request failed: ' + (e as Error).message);
+        return send(502, { error: 'request_failed', message: (e as Error).message });
+      }
+    }
+    if (url.pathname === '/onboarding/presentation' && req.method === 'POST') {
+      if (!this.proofs) return send(404, { error: 'proofs_disabled' });
+      let body: { id?: string; presentation?: unknown };
+      try { body = (await readJson(req, max * 4)) as typeof body; } catch (e) { return send(413, { error: (e as Error).message }); }
+      const pending = this.onboardingReqs.get(String(body.id ?? ''));
+      if (!pending) return send(404, { error: 'unknown_request' });
+      this.onboardingReqs.delete(String(body.id));
+      try {
+        const r = await this.proofs.verifyProof(String(body.id), body.presentation);
+        const att = this.providers.attestation(pending.hash);
+        if (pending.mode === 'business') {
+          const legal = r.revealed.legalName;
+          if (!legal) return send(422, { error: 'legal_name_not_revealed' });
+          if (att?.provider.legalName && legal.trim().toLowerCase() !== att.provider.legalName.trim().toLowerCase()) {
+            return send(422, { error: 'legal_name_differs', revealed: legal, expected: att.provider.legalName });
+          }
+        }
+        const proof = { kind: pending.mode, at: new Date().toISOString(), credentialType: r.credentialType, issuer: r.issuer, vraTx: pending.vraTx,
+          ...(r.vaaTx ? { vaaTx: r.vaaTx } : {}), ...(pending.mode === 'business' ? { legalName: r.revealed.legalName } : {}) };
+        this.providers.addProof(pending.hash, proof);
+        this.audit.append('onboarding', { providerHash: pending.hash, provider: att?.provider.name ?? null, owner: att?.owner.account ?? null, ...proof });
+        return send(200, { ok: true, proof });
+      } catch (e) {
+        const msg = (e as Error)?.message ?? String(e);
+        this.logError('onboarding', 'proof not accepted: ' + msg);
+        return send(422, { error: 'proof_not_accepted', message: msg });
+      }
+    }
+    return send(405, { error: 'method_not_allowed' });
   }
 
   /** L3 approval pages: list, page, data, presentation, reject, and the wallet client bundle. */
@@ -581,6 +683,7 @@ export class Gateway {
 }
 
 const WEB_BUNDLE = fileURLToPath(new URL('../dist-web/approve.js', import.meta.url));
+const ONBOARD_BUNDLE = fileURLToPath(new URL('../dist-web/onboard.js', import.meta.url));
 
 function publicView(p: PendingApproval) {
   return { id: p.id, status: p.status, reason: p.reason ?? null, digest: p.digest, subject: p.subject, params: p.params,

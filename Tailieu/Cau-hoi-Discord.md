@@ -223,3 +223,12 @@ danh tính doanh nghiệp trên testnet (thay cho Global FinReg đòi Veriff). �
 | 2 | "Human Consent Request" (roadmap) dùng được trên testnet trước 9/12 không | ⏳ Chờ (hỏi lần 3) |
 | 3 | Cách gửi yêu cầu V&A V1 từ trang web trên máy tính sang ID App (WalletConnect QR?), có ví dụ testnet không | ✅ Tự tìm được trong mã nguồn Concordium (02/12): WalletConnect, method `request_verifiable_presentation_v1`, chain `ccd:4221332d34e1694168c2a0c0b3fd0f27`. Piotr 02/12 18:51: "forwarded to the tech team" cho cả 3 câu |
 
+Kiểm lại 02/12 ~21:50 VN: chưa có trả lời mới (tin cuối trong #general vẫn là "forwarded to the tech team" 18:51; announcements không có gì mới).
+Thử thực tế: ID App → Add New ID → **Business** mở trang `concordium-testnet.web.app` ("Company Verification & Compliance",
+Global FinReg KYB, nhãn TEST ENVIRONMENT): phải **Sign In**, rồi LEI hoặc nhập tay, tải giấy tờ đăng ký, khai UBO, quét hộ chiếu,
+duyệt tay khoảng 1 ngày. Có "Fast verification path (preview mode)" dùng dữ liệu LEI có sẵn sau khi đăng nhập. Không có dòng
+"Use only fictional information" như form cá nhân → chưa điền gì.
+Sau khi bạn tự Sign Up (email + mật khẩu): Fast path **không có công ty nào sẵn**, chỉ có "Create new LEI" / "Transfer Existing"
+(ngoài đời LEI là dịch vụ trả phí; trang có logo thẻ thanh toán). Standard Process: "Start New Verification" (đồng ý ToS) → giấy tờ,
+UBO, quét hộ chiếu, duyệt tay ~1 ngày. Kết luận: không có đường test bằng dữ liệu giả → làm A+, chờ đội kỹ thuật trả lời.
+

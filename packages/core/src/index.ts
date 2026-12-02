@@ -11,3 +11,4 @@ export * from './workorder.js';
 export * from './approval.js';
 export * from './chain.js';
 export * from './delegation.js';
+export * from './provider.js';

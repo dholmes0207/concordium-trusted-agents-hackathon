@@ -14,7 +14,7 @@
 | 🪪 **Agent Card** | [agent-card/mandate-gate-devops-agent.json](agent-card/mandate-gate-devops-agent.json) (SHA-256 pinned on chain) |
 | 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
 
-> **Status (2 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. 59 automated tests. Next: ID App approvals and a verified business identity for the agent owner.
+> **Status (2 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). 64 automated tests.
 
 ---
 
@@ -72,7 +72,7 @@ Prerequisites: Node.js 22 (`.nvmrc`), pnpm 12. Keys never live in the repository
 
 ```bash
 pnpm install
-pnpm test          # 58 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, fake chain)
+pnpm test          # 64 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, fake chain)
 pnpm typecheck
 ```
 

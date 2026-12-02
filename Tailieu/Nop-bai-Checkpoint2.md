@@ -15,8 +15,10 @@ The agent stays unchanged (we run HolmesGPT, the open-source SRE agent; Claude C
 1. Identity: the agent is registered in the Agent Registry (#1505), carries a valid Verified by Concordium badge, and signs each call with its CIS-8-bound key.
 2. Mandate: its owner (Acme Ops) issued a scoped, time-limited work order, anchored on chain and revocable; the gateway follows revocations block by block and fails closed.
 3. Payment: privileged actions cost 0.5 CCD from the agent's own wallet via x402, within the work order's budget, settled only after approval.
-4. Human approval: deploys are held until a named engineer approves exactly that action with a Concordium ID proof (Verify & Access V1, the action's digest as ResourceID), revealing no personal data.
+4. Human approval: deploys are held until an engineer approves exactly that action with a Concordium ID proof from the ID App or the Browser Wallet (Verify & Access V1, the action's digest as ResourceID), revealing no personal data.
 5. Record: every request, decision, approval, payment and execution is hash-chained and anchored on chain before risky actions run.
+
+The customer also knows who stands behind the agents: the account that owns them signed and anchored on chain "Acme Ops operates agents #1505 and #1558", and a verified person confirmed it with the Concordium ID App; agents without such a record are refused.
 
 Agents can delegate: HolmesGPT hands "watch Payments for 30 minutes, at most 2 restarts" to a registered sub-agent (#1558) with a signed delegation that can only narrow its own mandate; the gateway checks the chain on every call, and stopping the parent stops the child.
 
@@ -49,9 +51,9 @@ Live agent verification page: https://dholmes0207.github.io/concordium-trusted-a
 - Agent Registry (CIS-8004) and Agent Card: agent #1505 and sub-agent #1558, cards pinned by hash; the gateway checks them on every call (hosted Agent Registry MCP).
 - Verified by Concordium badge: part of the identity check; re-run live on our public agent page.
 - CIS-8 external key registry: the agents' EVM signing keys (eip155:84532) bound to their owner; requests and delegations are signed with them.
-- Concordium ID / Verify & Access V1: human approval of each risky action from the Browser Wallet with an account credential; the action digest is the ResourceID, the request (VRA) and the verified result (VAA) are anchored.
+- Concordium ID / Verify & Access V1: human approval of each risky action from the Concordium ID App (WalletConnect, identity credential) or the Browser Wallet (account credential); the action digest is the ResourceID, the request (VRA) and the verified result (VAA) are anchored. Also used at provider onboarding, bound to the provider record (business legalName proof implemented).
 - x402 (@x402/concordium) with sponsored transactions: 0.5 CCD per privileged action from the agent's wallet; the customer's gateway is the facilitator and pays the fees.
-- Register Data anchors: work orders, revocations and the audit log head (EU AI Act Article 12 style record keeping).
+- Register Data anchors: work orders, revocations, the provider record (sent by the agents' owner account) and the audit log head (EU AI Act Article 12 style record keeping).
 - Sponsored transactions: the gateway pays fees for work-order anchors and payments.
 - MCP: agents reach the gateway over MCP without modification.
 ```
@@ -61,7 +63,7 @@ Live agent verification page: https://dholmes0207.github.io/concordium-trusted-a
 ```text
 Full plan: https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/path-to-production.md
 
-Users: managed-service providers whose AI agents operate customer systems, and the customers who must allow it (the customer runs the gateway). Steps to mainnet: keys in KMS/HSM and a small hot wallet for x402; own Concordium nodes for revocation and anchoring; business identities for providers (testnet business IdP now available) and real identity providers for approvers; ID App approvals showing the consent text; Kubernetes API with least-privilege service accounts; database and replicas instead of JSON files; external review of the envelope, digest and anchor formats. Milestones: production-grade gateway (Q1 2027), pilot with one provider and one customer on mainnet (Q2 2027), self-hosted product (H2 2027). Costs per privileged action are a few fee-pegged transactions (approval request, approval record, payment sponsorship, audit anchor).
+Users: managed-service providers whose AI agents operate customer systems, and the customers who must allow it (the customer runs the gateway). Steps to mainnet: keys in KMS/HSM and a small hot wallet for x402; own Concordium nodes for revocation and anchoring; agents owned by an account created from the provider's business identity, with legal name/LEI proved at onboarding and real identity providers for approvers; ID App approvals showing the consent text; Kubernetes API with least-privilege service accounts; database and replicas instead of JSON files; external review of the envelope, digest and anchor formats. Milestones: production-grade gateway (Q1 2027), pilot with one provider and one customer on mainnet (Q2 2027), self-hosted product (H2 2027). Costs per privileged action are a few fee-pegged transactions (approval request, approval record, payment sponsorship, audit anchor).
 ```
 
 ## Slides (tuỳ chọn)

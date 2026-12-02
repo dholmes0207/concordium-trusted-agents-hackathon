@@ -5,7 +5,7 @@ import { Encoder, decode } from 'cbor-x';
  * (CBOR `{hash, type, version}`, observed on testnet in spike S3a).
  * Sent as the payload of a RegisterData transaction (max 256 bytes).
  */
-export type AnchorType = 'MGATE-WO' | 'MGATE-WOREV' | 'MGATE-AUD';
+export type AnchorType = 'MGATE-WO' | 'MGATE-WOREV' | 'MGATE-AUD' | 'MGATE-PROV';
 
 export interface Anchor {
   type: AnchorType;
@@ -31,7 +31,7 @@ export function decodeAnchor(bytes: Uint8Array): Anchor {
   const v = decode(Buffer.from(bytes)) as Record<string, unknown>;
   if (typeof v !== 'object' || v === null) throw new Error('anchor is not a map');
   const type = v.type, version = v.version, hash = v.hash;
-  if (type !== 'MGATE-WO' && type !== 'MGATE-WOREV' && type !== 'MGATE-AUD') throw new Error('unknown anchor type');
+  if (type !== 'MGATE-WO' && type !== 'MGATE-WOREV' && type !== 'MGATE-AUD' && type !== 'MGATE-PROV') throw new Error('unknown anchor type');
   if (version !== 1) throw new Error('unsupported anchor version');
   if (!(hash instanceof Uint8Array) || hash.length !== 32) throw new Error('bad anchor hash');
   const out: Anchor = { type, version: 1, hash: new Uint8Array(hash) };
