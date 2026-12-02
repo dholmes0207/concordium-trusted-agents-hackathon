@@ -1,5 +1,7 @@
 import { detectConcordiumProvider } from '@concordium/browser-wallet-api-helpers';
 import { VerificationRequestV1 } from '@concordium/web-sdk';
+import SignClient from '@walletconnect/sign-client';
+import QRCode from 'qrcode';
 
 // Approval page client: shows the held action in plain words (English or Vietnamese), asks the
 // engineer's Concordium Browser Wallet for a Verify & Access V1 presentation of the anchored request,
@@ -18,6 +20,8 @@ const T = VI ? {
   approved: (c: string) => `Đã duyệt. Người duyệt: ${c}`, notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
   walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: hãy mở đúng đường link có #salt=…', unknown: 'Không tìm thấy yêu cầu duyệt.',
   vra: 'Yêu cầu đã ghi lên chain', vaa: 'Lần duyệt đã ghi lên chain',
+  idapp: 'Duyệt bằng Concordium ID App', wcStart: 'Đang tạo kết nối…', scan: 'Mở Concordium ID App (Testnet) và quét mã này. Ứng dụng sẽ hiện yêu cầu để bạn đồng ý.',
+  phone: 'Đã kết nối. Hãy xem điện thoại và đồng ý trong ID App…', wcFail: 'Không kết nối được WalletConnect (kiểm tra walletConnect.projectId và mạng).', noWc: 'Gateway chưa cấu hình WalletConnect (walletConnect.projectId).', declined: 'Bạn đã từ chối trong ID App.',
   a: { 'logs.read': 'đọc log của {s}', 'service.status': 'kiểm tra trạng thái {s}', 'service.restart': 'khởi động lại {s}', 'service.scale': 'đổi số bản chạy của {s} thành {n}', 'deploy.prod': 'triển khai {s} {v}', 'data.delete': 'xoá dữ liệu của {s}' } as Record<string, string>,
 } : {
   kicker: 'Approval needed', wants: 'wants to', sub: 'A high-risk action: the gateway holds it until an engineer with a Concordium identity agrees.',
@@ -27,6 +31,8 @@ const T = VI ? {
   approved: (c: string) => `Approved by ${c}`, notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
   walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: open the link that includes #salt=…', unknown: 'Unknown approval.',
   vra: 'Request recorded on chain', vaa: 'Approval recorded on chain',
+  idapp: 'Approve with Concordium ID App', wcStart: 'Creating a connection…', scan: 'Open the Concordium ID App (Testnet) and scan this code. It will show the request for you to approve.',
+  phone: 'Connected. Check your phone and approve in the ID App…', wcFail: 'Could not reach WalletConnect (check walletConnect.projectId and the network).', noWc: 'WalletConnect is not configured on the gateway (walletConnect.projectId).', declined: 'You declined in the ID App.',
   a: { 'logs.read': 'read the logs of {s}', 'service.status': 'check the status of {s}', 'service.restart': 'restart {s}', 'service.scale': 'scale {s} to {n}', 'deploy.prod': 'deploy {s} {v}', 'data.delete': 'delete the data of {s}' } as Record<string, string>,
 };
 document.documentElement.lang = lang;
@@ -46,7 +52,7 @@ async function load() {
   const d = await r.json();
   $('#kicker').textContent = T.kicker; $('#headline').textContent = headline(d); $('#sub').textContent = T.sub;
   $('#facts').innerHTML = T.facts.map((f) => `<li>${f}</li>`).join('');
-  $('#approve').textContent = T.approve; $('#reject').textContent = T.reject; $('#techsum').textContent = T.tech; $('#note').textContent = T.note;
+  $('#approve').textContent = T.approve; $('#approve-idapp').textContent = T.idapp; $('#reject').textContent = T.reject; $('#techsum').textContent = T.tech; $('#note').textContent = T.note;
   $('#vra').textContent = T.vra; $('#vaa').textContent = T.vaa;
   $('#consent').textContent = d.consent;
   $('#fields').textContent = JSON.stringify({ subject: d.subject, params: d.params, digest: d.digest, vraTx: d.vraTx }, null, 2);
@@ -54,6 +60,8 @@ async function load() {
   if (d.vraTx) ($('#vra') as HTMLAnchorElement).href = `https://ccdexplorer.io/testnet/transaction/${d.vraTx}`;
   ($('#approve') as HTMLButtonElement).disabled = d.status !== 'pending';
   ($('#reject') as HTMLButtonElement).disabled = d.status !== 'pending';
+  ($('#approve-idapp') as HTMLButtonElement).disabled = d.status !== 'pending';
+  if (!d.walletConnect) ($('#approve-idapp') as HTMLElement).hidden = true;
   if (salt === undefined && d.needsSalt) $('#warn').textContent = T.salt;
   return d;
 }
@@ -67,17 +75,61 @@ async function approve() {
     await provider.connect?.();
     const request = VerificationRequestV1.fromJSON(d.request);
     const pres = await provider.requestVerifiablePresentationV1(request);
-    const json = typeof (pres as any).toJSON === 'function' ? (pres as any).toJSON() : pres;
-    $('#status').textContent = T.verifying;
-    const resp = await fetch(`/approvals/${id}/presentation`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ presentation: json, salt }),
-    });
-    const out = await resp.json();
-    await load();
-    $('#status').textContent = out.status === 'approved' ? T.approved(out.approver?.credentialId) : T.notApproved(out.reason ?? out.status);
-    if (out.vaaTx) { const a = $('#vaa') as HTMLAnchorElement; a.href = `https://ccdexplorer.io/testnet/transaction/${out.vaaTx}`; a.hidden = false; }
+    await submit(typeof (pres as any).toJSON === 'function' ? (pres as any).toJSON() : pres);
   } catch (e) {
     $('#status').textContent = T.walletError + (e instanceof Error ? e.message : String(e ?? 'request declined'));
+  }
+}
+
+/** Sends a presentation (from the Browser Wallet or the ID App) to the gateway, which verifies it on chain. */
+async function submit(json: unknown) {
+  $('#status').textContent = T.verifying;
+  const resp = await fetch(`/approvals/${id}/presentation`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ presentation: json, salt }),
+  });
+  const out = await resp.json();
+  await load();
+  $('#status').textContent = out.status === 'approved' ? T.approved(out.approver?.credentialId) : T.notApproved(out.reason ?? out.status);
+  if (out.vaaTx) { const a = $('#vaa') as HTMLAnchorElement; a.href = `https://ccdexplorer.io/testnet/transaction/${out.vaaTx}`; a.hidden = false; }
+}
+
+// The Concordium ID App speaks WalletConnect: same namespace and methods as Concordium's own verification UI.
+const report = (message: string) => { fetch('/dashboard/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'idapp', message, where: 'approval page', page: location.pathname }) }).catch(() => undefined); };
+const within = <X,>(p: Promise<X>, ms: number, err: string) => Promise.race([p, new Promise<X>((_, rej) => setTimeout(() => rej(new Error(err)), ms))]);
+
+async function approveWithIdApp() {
+  const d = await load();
+  if (!d || d.status !== 'pending') return;
+  if (!d.walletConnect) { $('#status').textContent = T.noWc; return; }
+  const { projectId, chainId } = d.walletConnect;
+  $('#status').textContent = T.wcStart;
+  let client: any; let topic: string | undefined;
+  try {
+    client = await within(SignClient.init({ projectId, metadata: { name: 'MandateGate', description: 'Approve an action held by MandateGate', url: location.origin, icons: [] } }), 15_000, T.wcFail);
+    const { uri, approval } = await within<any>(client.connect({
+      requiredNamespaces: { ccd: {
+        methods: ['sign_and_send_transaction', 'sign_message', 'request_verifiable_presentation_v1', 'request_verifiable_presentation'],
+        chains: [chainId], events: ['session_ping', 'chain_changed', 'accounts_changed', 'account_disconnected', 'session_event'] } },
+    }), 15_000, T.wcFail);
+    if (!uri) throw new Error('no WalletConnect URI');
+    ($('#qr') as HTMLImageElement).src = await QRCode.toDataURL(uri, { width: 240, margin: 1 });
+    $('#qrhint').textContent = T.scan; ($('#qrbox') as HTMLElement).hidden = false;
+    $('#status').textContent = T.scan;
+    const session = await approval();
+    topic = session.topic;
+    ($('#qrbox') as HTMLElement).hidden = true;
+    $('#status').textContent = T.phone;
+    const request = VerificationRequestV1.fromJSON(d.request);
+    const result = await client.request({ topic, chainId, request: { method: 'request_verifiable_presentation_v1', params: request } });
+    const vp = result?.verifiablePresentationJson ?? result;
+    await submit(typeof vp === 'string' ? JSON.parse(vp) : vp);
+  } catch (e) {
+    ($('#qrbox') as HTMLElement).hidden = true;
+    const msg = e instanceof Error ? e.message : String((e as any)?.message ?? e ?? '');
+    $('#status').textContent = /reject|declin|denied|cancel/i.test(msg) ? T.declined : msg === T.wcFail ? T.wcFail : T.walletError + msg;
+    report(msg);
+  } finally {
+    if (client && topic) client.disconnect({ topic, reason: { code: 6000, message: 'done' } }).catch(() => undefined);
   }
 }
 
@@ -88,5 +140,6 @@ async function reject() {
 }
 
 $('#approve').addEventListener('click', approve);
+$('#approve-idapp').addEventListener('click', approveWithIdApp);
 $('#reject').addEventListener('click', reject);
 load();

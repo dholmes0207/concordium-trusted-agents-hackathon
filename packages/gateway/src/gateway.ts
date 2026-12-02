@@ -44,6 +44,8 @@ export interface GatewayConfig {
   /** x402 extension: price per level-2 action, paid by the agent wallet within the work-order budget. */
   payments?: PaymentsConfig;
   /** Dashboard: human names for organisations, agents (by token id) and services. Display only. */
+  /** L3 via the Concordium ID App: WalletConnect project id (public identifier from cloud.reown.com). */
+  walletConnect?: { projectId: string; chainId?: string };
   /** Agent console bridge (demo/holmes/console.py) proxied under /agent/* for the dashboard. */
   agentConsoleUrl?: string;
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
@@ -565,7 +567,8 @@ export class Gateway {
     const p = this.approvals.get(parts[1] ?? '');
     if (!p) return send(404, { error: 'unknown_approval' });
     if (parts.length === 2 && req.method === 'GET') return send(200, APPROVAL_PAGE, 'text/html; charset=utf-8');
-    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, display: this.cfg.display ?? {} });
+    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, display: this.cfg.display ?? {},
+      walletConnect: this.cfg.walletConnect?.projectId ? { projectId: this.cfg.walletConnect.projectId, chainId: this.cfg.walletConnect.chainId ?? 'ccd:4221332d34e1694168c2a0c0b3fd0f27' } : null });
     if (parts[2] === 'reject' && req.method === 'POST') return send(200, publicView(this.approvals.reject(p.id)!));
     if (parts[2] === 'presentation' && req.method === 'POST') {
       let body: { presentation?: unknown; salt?: string };
@@ -597,14 +600,16 @@ h1{font-size:22px;line-height:1.3;margin:6px 0 6px}.muted{color:var(--muted);fon
 ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 button{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:transparent;color:var(--fg)}
-#approve{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}#reject{color:var(--bad);border-color:var(--bad)}
+#approve{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}#approve-idapp{flex:1;border-color:var(--acc);color:var(--acc)}
+#qrbox{margin-top:16px;text-align:center}#qr{background:#fff;padding:10px;border-radius:12px}#reject{color:var(--bad);border-color:var(--bad)}
 button:disabled{opacity:.45;cursor:default}#warn{color:var(--bad)}#status{min-height:24px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:14px}pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--card2);padding:12px;border-radius:8px}
 a{color:var(--acc)}
 </style></head><body><main>
 <div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate</div>
 <section class="card ask"><div class="kicker" id="kicker">Approval needed</div><h1 id="headline">Loading…</h1><div class="muted" id="sub"></div><ul id="facts"></ul>
-<div class="btns"><button id="approve" disabled>Approve with Concordium wallet</button><button id="reject" disabled>Reject</button></div>
+<div class="btns"><button id="approve" disabled>Approve with Concordium wallet</button><button id="approve-idapp" disabled>Approve with Concordium ID App</button><button id="reject" disabled>Reject</button></div>
+<div id="qrbox" hidden><img id="qr" alt="QR code for the Concordium ID App" width="240" height="240"><p class="muted" id="qrhint"></p></div>
 <p id="status" class="muted"></p><p id="warn"></p></section>
 <p class="muted" id="note"></p>
 <p class="muted"><a id="vra" target="_blank" rel="noopener">Anchored request (VRA)</a> · <a id="vaa" target="_blank" rel="noopener" hidden>Audit anchor (VAA)</a></p>
