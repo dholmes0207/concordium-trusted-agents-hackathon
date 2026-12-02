@@ -20,8 +20,9 @@
   có danh tính doanh nghiệp). Dashboard: thẻ agent hiện "Acme Ops · ✓ owner confirmed on chain" (Audit: link MGATE-PROV).
 - Test: 64 (12 core + 52 gateway, thêm `onboarding.e2e.test.ts` 5 test). Tài liệu: architecture (mục Provider onboarding),
   concordium-integration, path-to-production, README.
-- **Việc tiếp theo:** chạy live nút "Xác nhận bằng danh tính đã xác minh" với ID App (Alex) trên gateway mới (Ctrl+C `demo:up` cũ,
-  chạy lại) → 1 VRA + 1 VAA; rồi làm TODO giao diện ở 0r; rồi quay video.
+- ✅ **Live 02/12 22:24 giờ VN:** trên `/onboarding`, Alex (ID App, IdP 0) xác nhận bản ghi Acme Ops: VRA `2bac341b…`, VAA `402ac4af…`,
+  audit seq 369 `onboarding`. Trang hiện "Verified person confirmed this · Concordium ID App · identity from Concordium testnet IP".
+- **Việc tiếp theo:** TODO giao diện ở 0r; rồi quay video (thêm cảnh `/onboarding` vào kịch bản nếu còn thời lượng).
 
 ## 0r. ⏳ ID App (02/12, tối)
 

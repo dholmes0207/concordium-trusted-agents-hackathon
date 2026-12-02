@@ -74,7 +74,7 @@
   sender on chain, and with `providers.required` refuses agents not covered (`agent_provider_not_attested`). On `/onboarding` a person
   adds a Verify & Access V1 proof bound to the record's hash (ResourceID) with the ID App: a verified adult, or a business identity's
   `legalName` (implemented; business identities on testnet need KYB with real documents, so not obtained).
-- **Evidence:** provider record Acme Ops [3e6cf0ac…](https://ccdexplorer.io/testnet/transaction/3e6cf0ac8d0529ef9113134d762043a79265be9576f451799d2a1fa42d66c649) (sender = owner account `3zKuq9…`, fee sponsored by the gateway).
+- **Evidence:** provider record Acme Ops [3e6cf0ac…](https://ccdexplorer.io/testnet/transaction/3e6cf0ac8d0529ef9113134d762043a79265be9576f451799d2a1fa42d66c649) (sender = owner account `3zKuq9…`, fee sponsored by the gateway). · verified person confirmed it with the ID App (identity credential from Concordium testnet IP, age ≥ 18): VRA [2bac341b…](https://ccdexplorer.io/testnet/transaction/2bac341bd7f6012352bc0a7e25bd877de52fa592ebdcdf63783b4fd975bc1f4e) · VAA [402ac4af…](https://ccdexplorer.io/testnet/transaction/402ac4af39b99d713396e99fa130a79151a8627987296cbb4e0e0bc3ad4ecd64)
 
 ### Concordium ID: Verify & Access V1 (human approval)
 - **Statement requested:** an **account-based** credential from the testnet identity provider, age ≥ 18
@@ -128,6 +128,7 @@ None of our own: MandateGate uses Concordium's deployed Agent Registry (`<12802,
 | Agent Card pinned | [50eb1942…](https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba) |
 | Sub-agent #1558 registered / card pinned / key bound | [86a49947…](https://ccdexplorer.io/testnet/transaction/86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533) · [d4b97fa8…](https://ccdexplorer.io/testnet/transaction/d4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da) · [37121d63…](https://ccdexplorer.io/testnet/transaction/37121d6358a0c7b5deecdc271c281fd868cedef96d2a1fe006232241b435251c) |
 | Provider record Acme Ops (`MGATE-PROV`, sent by the owner account) | [3e6cf0ac…](https://ccdexplorer.io/testnet/transaction/3e6cf0ac8d0529ef9113134d762043a79265be9576f451799d2a1fa42d66c649) |
+| Onboarding proof by a verified person (ID App, ResourceID = provider record hash) | [2bac341b…](https://ccdexplorer.io/testnet/transaction/2bac341bd7f6012352bc0a7e25bd877de52fa592ebdcdf63783b4fd975bc1f4e) (VRA) · [402ac4af…](https://ccdexplorer.io/testnet/transaction/402ac4af39b99d713396e99fa130a79151a8627987296cbb4e0e0bc3ad4ecd64) (VAA) |
 | CIS-8 key binding | [d219aef8…](https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a) |
 | Work order (sponsored) | [ffd8f75f…](https://ccdexplorer.io/testnet/transaction/ffd8f75ffddebc1719a0d551dc53e1053532b8572c8e74c1687b35b46bd19030) |
 | Work order revocation | [aa1cac7f…](https://ccdexplorer.io/testnet/transaction/aa1cac7f1a2eb1802faedfef223ad35be2c990dba284a978ab33516cbe2c4ab9) |
