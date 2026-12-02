@@ -10,7 +10,17 @@
 - WalletConnect Project ID (Reown, project "MandateGate", chưa giới hạn domain): `bd9f1533c726b1f3b1f47e4967d722b2` (công khai) trong
   `gateway.config.live.json` → `walletConnect`. Relay đã chấp nhận (kiểm 02/12).
 - Discord 02/12: Piotr chuyển 3 câu (IdP doanh nghiệp, Human Consent Request, ID App) cho đội kỹ thuật. Encode không đổi.
-- **Còn lại:** bạn chạy thử với ID App thật (danh tính + account testnet trong ID App).
+- ✅ **Duyệt bằng ID App chạy thật (02/12, 21:33 giờ VN):** danh tính testnet "Alex" (IdP 0, dữ liệu giả, không cần account; gateway
+  nhận proof gắn danh tính `ConcordiumIdBasedCredential`, id dạng `did:ccd:testnet:encidcred:…`). Audit seq 365 approval (VAA
+  `4cd94e6c…3db6`) → 366 thanh toán → 367 allow → 368 deploy chạy. ID App hiện: "Private verification with MandateGate", nguồn
+  `127.0.0.1:7400`, danh tính Alex, "Only this information will be shared: Over 18 Years Old", vuốt Approve → "Verification Approved".
+  **ID App cũng không hiện câu mô tả hành động (ContextString)** → trang duyệt vẫn phải hiển thị hành động.
+
+### TODO giao diện (làm sau)
+- Trang duyệt: dòng "Approved by did:ccd:testnet:encidcred:…" quá dài, tràn khỏi khung → rút gọn (đầu…cuối) + `overflow-wrap:anywhere`,
+  ghi rõ loại (account / identity) và nguồn (Browser Wallet / ID App).
+- Trang duyệt: câu "Your wallet does not show what you are approving" → nói đúng cho cả ID App ("Your wallet or ID App…").
+- Bảng điều khiển: hiện "approved with ID App" / "with Browser Wallet" ở bước Approval và trong Proof.
 
 ## 0q. ✅ Overview song ngữ + Agent console (02/12)
 
