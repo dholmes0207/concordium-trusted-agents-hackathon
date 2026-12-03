@@ -219,9 +219,10 @@ danh tính doanh nghiệp trên testnet (thay cho Global FinReg đòi Veriff). �
 
 | # | Câu hỏi | Trạng thái |
 |---|---|---|
-| 1 | IdP doanh nghiệp testnet: có trong Browser Wallet / ID App không; có cấp `legalName` (quốc gia, LEI) chứng minh được bằng V&A V1 từ account credential không | ⏳ Chờ |
-| 2 | "Human Consent Request" (roadmap) dùng được trên testnet trước 9/12 không | ⏳ Chờ (hỏi lần 3) |
+| 1 | IdP doanh nghiệp testnet: có trong Browser Wallet / ID App không; có cấp `legalName` (quốc gia, LEI) chứng minh được bằng V&A V1 từ account credential không | ✅ Piotr 03/12 16:02: có ở cả Browser Wallet và ID App (testnet + mainnet); nhà cấp là **Global FinReg**; thuộc tính `legalName`, `legalCountry`, `businessNumber`, thêm `lei`, `registrationAuth` nếu có; chứng minh được bằng V&A V1. Danh sách: docs.concordium.com/en/mainnet/technical-reference/id-attributes-reference.html. (Vẫn phải qua KYB của Global FinReg → không đổi kết luận A+.) |
+| 2 | "Human Consent Request" (roadmap) dùng được trên testnet trước 9/12 không | ✅ Piotr 03/12: đang thử nghiệm, cố phát hành kịp 9/12; nếu không thì dùng Verify & Access (đúng cách mình đang làm). Trang thử của bên thứ ba có cả hai luồng: ccd-ui-sdk.netlify.app/consent/ |
 | 3 | Cách gửi yêu cầu V&A V1 từ trang web trên máy tính sang ID App (WalletConnect QR?), có ví dụ testnet không | ✅ Tự tìm được trong mã nguồn Concordium (02/12): WalletConnect, method `request_verifiable_presentation_v1`, chain `ccd:4221332d34e1694168c2a0c0b3fd0f27`. Piotr 02/12 18:51: "forwarded to the tech team" cho cả 3 câu |
+| | (tiếp câu 3) | ✅ Piotr 03/12: WalletConnect QR là cách khuyến nghị (đúng như mình làm); trên điện thoại dùng **deep link**. Tài liệu: verify-and-access/how-it-works, integrate-verification-flow, tutorial ui-integration (testnet) |
 
 Kiểm lại 02/12 ~21:50 VN: chưa có trả lời mới (tin cuối trong #general vẫn là "forwarded to the tech team" 18:51; announcements không có gì mới).
 Thử thực tế: ID App → Add New ID → **Business** mở trang `concordium-testnet.web.app` ("Company Verification & Compliance",
