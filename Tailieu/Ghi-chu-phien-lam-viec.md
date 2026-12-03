@@ -22,6 +22,11 @@
   concordium-integration, path-to-production, README.
 - ✅ **Live 02/12 22:24 giờ VN:** trên `/onboarding`, Alex (ID App, IdP 0) xác nhận bản ghi Acme Ops: VRA `2bac341b…`, VAA `402ac4af…`,
   audit seq 369 `onboarding`. Trang hiện "Verified person confirmed this · Concordium ID App · identity from Concordium testnet IP".
+- ✅ **Deep link ID App (03/12):** khi trang duyệt / onboarding mở trên điện thoại, cạnh QR có nút "Open in Concordium ID App"
+  (iOS `concordiumidapp://wc?uri=<encodeURIComponent(wc:…)>`, Android `intent://wc?uri=…#Intent;scheme=concordiumidapp;package=com.idwallet.app;end`,
+  theo mã `@concordium/verification-web-ui` 0.2.1; testnet = mainnet). `?mobile=1` để ép giao diện điện thoại trên máy tính.
+  Điện thoại muốn mở trang phải tới được gateway: chạy với `MGATE_LISTEN_HOST=<IP LAN>` (mặc định 127.0.0.1; dashboard không có
+  đăng nhập nên chỉ dùng trong mạng tin cậy). Chưa thử trên điện thoại thật.
 - **Việc tiếp theo:** TODO giao diện ở 0r; rồi quay video (thêm cảnh `/onboarding` vào kịch bản nếu còn thời lượng).
 
 ## 0r. ⏳ ID App (02/12, tối)

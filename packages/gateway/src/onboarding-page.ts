@@ -23,7 +23,7 @@ h2{font-size:15px;margin:22px 0 8px}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 button.act{font:inherit;font-weight:600;padding:11px 16px;border-radius:10px;border:1px solid var(--acc);cursor:pointer;background:transparent;color:var(--acc);flex:1;min-width:200px}
 button.act.primary{background:var(--acc);color:#fff}button:disabled{opacity:.45;cursor:default}
-.qrbox{margin-top:16px;text-align:center}.qrbox img{background:#fff;padding:10px;border-radius:12px;max-width:100%}
+.qrbox{margin-top:16px;text-align:center}.openapp[hidden]{display:none}.openapp{display:block;margin:0 0 14px;padding:13px 18px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}.qrbox img{background:#fff;padding:10px;border-radius:12px;max-width:100%}
 .status{min-height:22px;margin-top:10px;font-size:14px}.status.bad{color:var(--bad)}.status.ok{color:var(--ok)}
 ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
 a{color:var(--acc)}code{font-size:12px}

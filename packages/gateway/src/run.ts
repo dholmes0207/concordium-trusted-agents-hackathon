@@ -40,7 +40,11 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
     for (const p of list) console.log(`provider ${p.name}: ${p.ok ? 'confirmed by owner account on chain' : 'NOT accepted (' + p.reasons.join(', ') + ')'} · agents ${p.agents.map((a) => '#' + a).join(', ')}`);
     if (!list.length) console.log('provider records: none found' + (cfg.providers?.required ? ' (agents will be refused: providers.required)' : ''));
   }
-  const server = await gw.listen(port);
+  // Default: this computer only. MGATE_LISTEN_HOST (e.g. the LAN address) lets a phone on the same network open the
+  // approval and onboarding pages, so the ID App can be opened by deep link; the dashboard has no login, so only on a trusted network.
+  const host = process.env.MGATE_LISTEN_HOST ?? '127.0.0.1';
+  if (host !== '127.0.0.1') console.warn(`⚠  listening on ${host}: anyone on this network can open the dashboard (and its kill switch). Use only on a trusted network.`);
+  const server = await gw.listen(port, host);
   console.log(`MandateGate listening on http://127.0.0.1:${port}/mcp (audience ${cfg.audience})` +
     `${approvals ? ', approvals on' : ''}${anchorSender ? ', audit anchors on' : ''}` +
     `${payments ? `, x402 ${Number(cfg.payments!.priceMicroCcd) / 1e6} CCD per level-2 action` : ''}`);

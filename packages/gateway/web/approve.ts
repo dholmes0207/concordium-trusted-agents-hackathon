@@ -2,6 +2,7 @@ import { detectConcordiumProvider } from '@concordium/browser-wallet-api-helpers
 import { VerificationRequestV1 } from '@concordium/web-sdk';
 import SignClient from '@walletconnect/sign-client';
 import QRCode from 'qrcode';
+import { idAppLink, isMobile } from './idapp-link.js';
 
 // Approval page client: shows the held action in plain words (English or Vietnamese), asks the
 // engineer's Concordium Browser Wallet for a Verify & Access V1 presentation of the anchored request,
@@ -20,6 +21,7 @@ const T = VI ? {
   approved: (via: string, idp: string) => `Đã duyệt bằng ${via} · danh tính do ${idp} cấp.`, viaIdApp: 'Concordium ID App', viaWallet: 'ví Concordium (Browser Wallet)', cred: 'Mã bằng chứng', notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
   walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: hãy mở đúng đường link có #salt=…', unknown: 'Không tìm thấy yêu cầu duyệt.',
   vra: 'Yêu cầu đã ghi lên chain', vaa: 'Lần duyệt đã ghi lên chain',
+  openApp: 'Mở bằng Concordium ID App', phoneHint: 'Trên điện thoại này: bấm nút trên để mở ID App. Ở máy khác: quét mã QR.',
   idapp: 'Duyệt bằng Concordium ID App', wcStart: 'Đang tạo kết nối…', scan: 'Mở Concordium ID App (Testnet) và quét mã này. Ứng dụng sẽ hiện yêu cầu để bạn đồng ý.',
   phone: 'Đã kết nối. Hãy xem điện thoại và đồng ý trong ID App…', wcFail: 'Không kết nối được WalletConnect (kiểm tra walletConnect.projectId và mạng).', noWc: 'Gateway chưa cấu hình WalletConnect (walletConnect.projectId).', declined: 'Bạn đã từ chối trong ID App.',
   a: { 'logs.read': 'đọc log của {s}', 'service.status': 'kiểm tra trạng thái {s}', 'service.restart': 'khởi động lại {s}', 'service.scale': 'đổi số bản chạy của {s} thành {n}', 'deploy.prod': 'triển khai {s} {v}', 'data.delete': 'xoá dữ liệu của {s}' } as Record<string, string>,
@@ -31,6 +33,7 @@ const T = VI ? {
   approved: (via: string, idp: string) => `Approved with the ${via} · identity from ${idp}.`, viaIdApp: 'Concordium ID App', viaWallet: 'Concordium Browser Wallet', cred: 'Credential', notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
   walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: open the link that includes #salt=…', unknown: 'Unknown approval.',
   vra: 'Request recorded on chain', vaa: 'Approval recorded on chain',
+  openApp: 'Open in Concordium ID App', phoneHint: 'On this phone: tap the button above to open the ID App. On another device: scan the QR code.',
   idapp: 'Approve with Concordium ID App', wcStart: 'Creating a connection…', scan: 'Open the Concordium ID App (Testnet) and scan this code. It will show the request for you to approve.',
   phone: 'Connected. Check your phone and approve in the ID App…', wcFail: 'Could not reach WalletConnect (check walletConnect.projectId and the network).', noWc: 'WalletConnect is not configured on the gateway (walletConnect.projectId).', declined: 'You declined in the ID App.',
   a: { 'logs.read': 'read the logs of {s}', 'service.status': 'check the status of {s}', 'service.restart': 'restart {s}', 'service.scale': 'scale {s} to {n}', 'deploy.prod': 'deploy {s} {v}', 'data.delete': 'delete the data of {s}' } as Record<string, string>,
@@ -139,6 +142,12 @@ async function approveWithIdApp() {
     ($('#qr') as HTMLImageElement).src = await QRCode.toDataURL(uri, { width: 240, margin: 1 });
     $('#qrhint').textContent = T.scan; ($('#qrbox') as HTMLElement).hidden = false;
     $('#status').textContent = T.scan;
+    // Same phone: a deep link opens the ID App directly with this WalletConnect pairing.
+    if (isMobile()) {
+      const a = $('#openapp') as HTMLAnchorElement;
+      a.href = idAppLink(uri); a.textContent = T.openApp; a.hidden = false;
+      $('#qrhint').textContent = T.phoneHint; $('#status').textContent = T.phoneHint;
+    }
     const session = await approval();
     topic = session.topic;
     ($('#qrbox') as HTMLElement).hidden = true;

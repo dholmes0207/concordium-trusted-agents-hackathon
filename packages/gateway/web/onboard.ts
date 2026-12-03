@@ -2,6 +2,7 @@ import { detectConcordiumProvider } from '@concordium/browser-wallet-api-helpers
 import { VerificationRequestV1 } from '@concordium/web-sdk';
 import SignClient from '@walletconnect/sign-client';
 import QRCode from 'qrcode';
+import { idAppLink, isMobile } from './idapp-link.js';
 
 // Provider onboarding page: shows who operates the agents (provider records signed by and anchored from the
 // owner account, checked on chain by the gateway) and lets a person add a Verify & Access V1 proof bound to
@@ -25,6 +26,7 @@ const TT = {
     person: 'Verified person confirmed this', business: 'Business legal name proved', via: (t: string, i: string) => `${t === 'identity' ? 'Concordium ID App' : 'Browser Wallet'} · identity from ${i}`,
     btnPerson: 'Confirm as a verified person (ID App)', btnBusiness: 'Prove the business name (ID App)', btnWallet: 'Use Browser Wallet instead',
     businessNote: 'Proving the business name needs a business identity (on testnet: KYB with Global FinReg). The button works as soon as the ID App holds one.',
+    openApp: 'Open in Concordium ID App', phoneHint: 'On this phone: tap the button above. On another device: scan the QR code.',
     creating: 'Recording the request on Concordium…', wcStart: 'Creating a connection…', scan: 'Open the Concordium ID App (Testnet) and scan this code.', phone: 'Connected. Check your phone and agree in the ID App…',
     verifying: 'Verifying on Concordium…', done: 'Proof accepted and recorded on chain.', fail: 'Not accepted: ', noWc: 'WalletConnect is not configured on the gateway.', noWallet: 'Concordium Browser Wallet not found.',
     whyTitle: 'What this proves', why: [
@@ -43,6 +45,7 @@ const TT = {
     person: 'Một người đã xác minh danh tính xác nhận', business: 'Đã chứng minh tên pháp lý doanh nghiệp', via: (t: string, i: string) => `${t === 'identity' ? 'Concordium ID App' : 'Browser Wallet'} · danh tính do ${i} cấp`,
     btnPerson: 'Xác nhận bằng danh tính đã xác minh (ID App)', btnBusiness: 'Chứng minh tên doanh nghiệp (ID App)', btnWallet: 'Dùng Browser Wallet',
     businessNote: 'Chứng minh tên doanh nghiệp cần danh tính doanh nghiệp (trên testnet: KYB với Global FinReg). Nút này dùng được ngay khi ID App có danh tính đó.',
+    openApp: 'Mở bằng Concordium ID App', phoneHint: 'Trên điện thoại này: bấm nút trên. Ở máy khác: quét mã QR.',
     creating: 'Đang ghi yêu cầu lên Concordium…', wcStart: 'Đang tạo kết nối…', scan: 'Mở Concordium ID App (Testnet) và quét mã này.', phone: 'Đã kết nối. Hãy xem điện thoại và đồng ý trong ID App…',
     verifying: 'Đang xác minh trên Concordium…', done: 'Đã chấp nhận và ghi lên chain.', fail: 'Không được chấp nhận: ', noWc: 'Gateway chưa cấu hình WalletConnect.', noWallet: 'Không tìm thấy Concordium Browser Wallet.',
     whyTitle: 'Điều này chứng minh gì', why: [
@@ -84,7 +87,7 @@ function render() {
       ${data.canProve && p.ok ? `<div class="btns"><button class="act primary" data-mode="person" data-via="idapp">${esc(T.btnPerson)}</button><button class="act" data-mode="business" data-via="idapp">${esc(T.btnBusiness)}</button></div>
       <div class="btns" style="margin-top:8px"><button class="act" style="flex:0 1 auto;min-width:0;border-color:var(--line);color:var(--muted)" data-mode="person" data-via="wallet">${esc(T.btnWallet)}</button></div>
       <p class="muted">${esc(T.businessNote)}</p>
-      <div class="qrbox" hidden><img alt="QR code for the Concordium ID App" width="260" height="260"><p class="muted">${esc(T.scan)}</p></div><p class="status"></p>` : ''}
+      <div class="qrbox" hidden><a class="openapp" hidden></a><img alt="QR code for the Concordium ID App" width="260" height="260"><p class="muted">${esc(T.scan)}</p></div><p class="status"></p>` : ''}
     </section>`;
   }).join('') : `<p class="muted">-</p>`;
   for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-mode]')) {
@@ -129,6 +132,11 @@ async function prove(card: HTMLElement, mode: 'person' | 'business', via: 'idapp
         chains: [chainId], events: ['session_ping', 'chain_changed', 'accounts_changed', 'account_disconnected', 'session_event'] } } }), 15_000, 'WalletConnect timeout');
       ($('img', qrbox) as HTMLImageElement).src = await QRCode.toDataURL(uri, { width: 260, margin: 1 });
       qrbox.hidden = false; say(T.scan);
+      if (isMobile()) {
+        const a = $('.openapp', qrbox) as HTMLAnchorElement;
+        a.href = idAppLink(uri); a.textContent = T.openApp; a.hidden = false;
+        ($('p', qrbox) as HTMLElement).textContent = T.phoneHint; say(T.phoneHint);
+      }
       const session = await approval();
       topic = session.topic; qrbox.hidden = true; say(T.phone);
       const result = await client.request({ topic, chainId, request: { method: 'request_verifiable_presentation_v1', params: request } });
