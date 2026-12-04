@@ -14,13 +14,15 @@ MandateGate lets a company's AI DevOps agent work on a customer's infrastructure
 The agent stays unchanged (we run HolmesGPT, the open-source SRE agent; Claude Code works too). Every tool call goes through the customer's gateway, which checks on Concordium testnet, before anything runs:
 1. Identity: the agent is registered in the Agent Registry (#1505), carries a valid Verified by Concordium badge, and signs each call with its CIS-8-bound key.
 2. Mandate: its owner (Acme Ops) issued a scoped, time-limited work order, anchored on chain and revocable; the gateway follows revocations block by block and fails closed.
-3. Payment: privileged actions cost 0.5 CCD from the agent's own wallet via x402, within the work order's budget, settled only after approval.
-4. Human approval: deploys are held until an engineer approves exactly that action with a Concordium ID proof from the ID App or the Browser Wallet (Verify & Access V1, the action's digest as ResourceID), revealing no personal data.
+3. Payment as a stake: privileged actions cost 0.5 CCD from the agent's own wallet via x402, within the work order's budget, settled only after approval. After the action the gateway checks the outcome on the customer's systems (right version, replicas ready, clean logs) and records it: healthy, the stake goes back to the agent; not healthy, the customer keeps it.
+4. Human approval: deploys are held until the engineer named in the work order approves exactly that action with a Concordium ID proof from the ID App or the Browser Wallet (Verify & Access V1, the action's digest as ResourceID). The approval page recomputes that digest in the browser, so what the engineer reads is what they sign. Only age and, for a named engineer, first and last name are disclosed, to the customer's gateway only.
 5. Record: every request, decision, approval, payment and execution is hash-chained and anchored on chain before risky actions run.
 
 The customer also knows who stands behind the agents: the account that owns them signed and anchored on chain "Acme Ops operates agents #1505 and #1558", and a verified person confirmed it with the Concordium ID App; agents without such a record are refused.
 
 Agents can delegate: HolmesGPT hands "watch Payments for 30 minutes, at most 2 restarts" to a registered sub-agent (#1558) with a signed delegation that can only narrow its own mandate; the gateway checks the chain on every call, and stopping the parent stops the child.
+
+Each agent builds a track record (actions, refusals, approvals, healthy outcomes) that traces back to anchored records.
 
 The customer sees it all live on a dashboard (plain English or Vietnamese, with an audit view), approves from it, chats with HolmesGPT in an Agent console, and can stop any agent with a kill switch whose stop is anchored on chain. Customer B's systems are a real Kubernetes cluster (kind).
 ```

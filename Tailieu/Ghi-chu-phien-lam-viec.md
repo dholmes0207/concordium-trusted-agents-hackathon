@@ -2,6 +2,27 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0t. ✅ Đánh giá kiểu giám khảo + cải thiện tự làm (05/12)
+
+Bản đánh giá và thứ tự làm: `Tailieu/Danh-gia-giam-khao.md`. Đã làm và push (CI xanh):
+- **A. Người duyệt được chỉ định bằng tên (ID App):** `wo issue --approver-name "First Last"` (hoặc `APPROVER_NAME="First Last" pnpm demo:prep`).
+  Phiếu chỉ có cam kết có muối (`method: id-name`); ID App tiết lộ họ tên cho gateway (không lên chain, audit chỉ ghi `named: true`);
+  người khác → `approver_not_named_in_work_order`. Trang duyệt có ô **Approver code** (salt in ra khi phát hành phiếu).
+- **C. README:** câu "No proof on Concordium, no action", mục "Why Concordium, and not just an API gateway?", bảng deploy từng bước,
+  sơ đồ `docs/img/mandategate-flow.svg`. **E.** CI đã có sẵn; thêm typecheck code trình duyệt + build bundle.
+- **Trang duyệt tự kiểm digest** (what you see is what you sign): tính lại D trong trình duyệt, so với ResourceID của VRA; lệch thì khoá nút.
+- **Kiểm kết quả + cọc:** ~30 s sau deploy, gateway kiểm version/replica/log qua ops API, ghi `outcome` (có neo). Healthy + `outcomes.refundStake`
+  → hoàn 0,5 CCD cho ví agent (transfer, memo `MGATE stake refund …`). Live config: kiểm **bật**, hoàn cọc **tắt** chờ bạn duyệt.
+- **Hồ sơ thành tích** trên thẻ agent (dashboard). **Bảng phí đo thật** trong path-to-production (~2.270 NRG/hành động rủi ro).
+- **Sửa lỗi:** dashboard tự báo lỗi thành vòng lặp khi gateway tắt (176k lỗi console) → đã chặn.
+- Test: 74 (12 core + 62 gateway). Bản nháp nộp bài đã thêm cọc, người duyệt theo tên, tự kiểm digest, hồ sơ thành tích.
+
+### Việc cần bạn (thử ngày mai)
+1. Xem lại tên trong danh tính Alex (ID App → danh tính → thông tin): họ và tên đúng như lúc tạo.
+2. `APPROVER_NAME="<Tên> <Họ>" pnpm demo:prep` rồi `pnpm demo:up`; deploy → trang duyệt nhập Approver code (in ra lúc phát hành) → ID App
+   sẽ hỏi chia sẻ họ tên + trên 18 → duyệt. Thử thêm 1 lần sai mã để thấy bị từ chối.
+3. Nếu đồng ý hoàn cọc: đặt `"refundStake": true` trong `gateway.config.live.json` → sau deploy ~30 s thấy "stake returned" và giao dịch hoàn tiền.
+
 ## 0s. ✅ Danh tính nhà cung cấp Acme Ops: cách A+ (02/12, tối)
 
 - **Đã thử danh tính doanh nghiệp trong ID App:** Business → trang Global FinReg KYB (`concordium-testnet.web.app`, TEST ENVIRONMENT).
