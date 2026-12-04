@@ -2,6 +2,9 @@
 
 > **Concordium Trusted Agents Hackathon 2026** (Encode Club × Concordium): *Add trust and accountability to the AI agents you already have.*
 >
+>
+> **No proof on Concordium, no action.** MandateGate is the customer-side checkpoint for AI agents that operate someone else's systems.
+>
 > MandateGate lets a company's AI DevOps agent act on a customer's infrastructure without the customer trusting it blindly: every tool call goes through the customer's gateway, which checks on Concordium who the agent is, who authorised it to do what, and which named engineer approved each risky action, and anchors the record on chain.
 
 ![CI](https://github.com/dholmes0207/concordium-trusted-agents-hackathon/actions/workflows/ci.yml/badge.svg)
@@ -14,7 +17,7 @@
 | 🪪 **Agent Card** | [agent-card/mandate-gate-devops-agent.json](agent-card/mandate-gate-devops-agent.json) (SHA-256 pinned on chain) |
 | 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
 
-> **Status (2 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). 64 automated tests.
+> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). 65 automated tests.
 
 ---
 
@@ -29,12 +32,35 @@ MandateGate moves the checks to the customer's side and anchors them on Concordi
 | Layer | Check | Concordium |
 |---|---|---|
 | **L1 Agent identity** | The agent is registered, active, its Agent Card is unchanged, and each request is signed by its key | Agent Registry (CIS-8004), Verified by Concordium badge, CIS-8 key binding (EVM key, `eip155:84532`) |
+| **L1 Operator** | The account that owns the agents has signed and anchored which organisation operates them; a verified person confirmed it | Register Data anchor sent by the owner account, account message signature, Verify & Access V1 |
 | **L2 Mandate** | The agent's owner issued a signed, scoped, revocable work order | Register Data anchors; revocation watched on chain, fail-closed |
 | **L3 Human approval** | A named engineer approved this exact high-risk action | Concordium ID / Verify & Access V1 (Browser Wallet, ID App) |
 | **L4 Audit** | Every request, decision, approval and execution is logged and anchored | Hash-chained log, Register Data anchors, sponsored transactions |
 | *(Extension)* Payments | The agent pays per privileged action within its work-order budget | x402 (`@x402/concordium`) |
 
+### Why Concordium, and not just an API gateway?
+An API gateway or an approval button inside the provider's tooling asks the customer to trust the provider's configuration.
+MandateGate asks for **proofs the customer can check itself**, across two companies that share no login system:
+
+- **Who is acting** is not a name in a config file: it is a registered agent whose card, owner and signing key are checked on chain on every call.
+- **Who allowed it** is the owner's own anchored work order, and **withdrawing** it is a public on-chain fact the gateway follows block by block (fail closed).
+- **Who approved the risky step** is a zero-knowledge proof from a government-verified identity, bound to the digest of *that exact action*, from the engineer's own phone (ID App), with no personal data shared beyond what the customer asked for.
+- **What happened** is a hash-chained log whose head is anchored before every risky action runs, so neither side can rewrite it later (EU AI Act Article 12 style).
+- **Paying** for privileged actions uses the same chain (x402), within a budget written into the mandate.
+
+### A deploy, step by step (what the demo shows)
+| Step | What the customer sees | Proof on Concordium |
+|---|---|---|
+| 1 | HolmesGPT (Acme Ops) reads Payments logs: pool exhausted | Agent #1505 checked: registry, badge, CIS-8 key, operator record |
+| 2 | It asks to deploy Payments v2.2.1 | Work order anchored by Acme Ops, not revoked, in scope |
+| 3 | 0.5 CCD paid from the agent's wallet | x402 payment, sponsored by the gateway |
+| 4 | The named on-call engineer scans a QR code and approves in the ID App | Verify & Access request (VRA) and verified result (VAA), ResourceID = action digest |
+| 5 | Deploy runs; the dashboard shows six green steps | Audit head anchored *before* execution |
+| 6 | The customer presses **Stop this agent now** | The stop is anchored; the agent and its sub-agent are refused from then on |
+
 ## 2. How it works
+
+![MandateGate: an unchanged agent calls the customer's gateway, which checks every call on Concordium](docs/img/mandategate-flow.svg)
 
 ```text
 Any MCP agent (HolmesGPT, Claude Code)
