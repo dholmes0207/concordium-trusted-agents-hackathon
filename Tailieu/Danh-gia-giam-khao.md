@@ -52,7 +52,7 @@ Gom thanh toán (một lần settle cho nhiều hành động trong cùng phiế
 | # | Việc | Rủi ro cho demo hiện tại | Trạng thái |
 |---|---|---|---|
 | 1 | Hướng 3: trang duyệt tự kiểm digest | Thấp (chỉ phía trang) | ✅ 05/12: khớp 6/6 lần duyệt thật; sai lệch thì khoá nút duyệt; 3 test |
-| 2 | Hướng chính: kiểm kết quả sau deploy + hoàn/giữ cọc (bật bằng cấu hình, mặc định tắt) | Trung bình → để tắt, bạn bật khi test | ⏳ |
+| 2 | Hướng chính: kiểm kết quả sau deploy + hoàn/giữ cọc (bật bằng cấu hình, mặc định tắt) | Trung bình → để tắt, bạn bật khi test | ✅ 05/12 code + 5 test (chain giả). Live: kiểm kết quả **bật** (`outcomes.checkAfterSeconds: 30`), hoàn cọc **tắt** (`refundStake: false`) chờ bạn duyệt vì nó chuyển test CCD từ gateway-B sang ví agent |
 | 3 | Hướng 2: hồ sơ thành tích trên dashboard / trang agent | Thấp | ⏳ |
 | 4 | Hướng 4: bảng kinh tế phí trong path-to-production | Không | ⏳ |
 

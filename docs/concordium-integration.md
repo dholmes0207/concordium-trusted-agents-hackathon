@@ -108,6 +108,12 @@
   acting as facilitator, verifies it (9 rules) before the approval hold, and settles it (B co-signs as
   sponsor, pays the fee, waits for finality) only after approval, just before execution. The budget per
   work order (10 CCD by default) is enforced by both the gateway and the proxy; a payment cannot be reused.
+- **Pay and get paid: the payment is a stake.** About 30 s after a deploy, the gateway checks the result on the customer's
+  systems (deployed version running, all replicas ready, no errors in the latest logs) and writes the verdict to the audit
+  log (`outcome`, anchored with it). Healthy: with `outcomes.refundStake` the stake goes back to the agent's wallet as a
+  transfer with memo `MGATE stake refund <request>`; not healthy: the customer keeps it. The agent's track record of
+  outcomes is therefore part of the anchored record. On mainnet this maps to Protocol-Level Locks (agent-to-agent
+  settlement, Workshop 4): the stake would be locked on chain and released by the outcome instead of paid and refunded.
 - **Evidence:** [payment in the Claude Code run](https://ccdexplorer.io/testnet/transaction/0f1a6ba92cc538fa1d9861d0777ecbe6f8354395006232e2fda84fe42d541425) ·
   [smoke test](https://ccdexplorer.io/testnet/transaction/ec5f414e40bf801bd8f833464ba1c247a108a2547292c95e87eafe2474e32cb4)
 

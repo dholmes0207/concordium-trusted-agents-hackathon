@@ -190,7 +190,7 @@ const TXT = {
     cancel: 'Cancel', stopNow: 'Stop now', stopping: 'Stopping and recording…', stopped: 'Stopped {x}', couldNot: 'Could not stop: ',
     waitTitle: 'Waiting for your approval', approveBtn: 'Review and approve with your wallet', reqRecorded: 'request recorded',
     proof: 'Proof on Concordium', l_req: 'Approval request', l_ver: 'Approval verified', l_pay: 'Payment', l_anchor: 'Audit record', l_stop: 'Stop record',
-    killRow: '{c} stopped the permissions of {x}', onbRow: '{p} confirmed as the operator of its agents', onbBy: 'by a verified person ({v})', onbBiz: 'legal name proved: {n}', st_onb: 'Onboarding', l_onbReq: 'Confirmation request', l_onbVer: 'Confirmation verified', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
+    killRow: '{c} stopped the permissions of {x}', ocOk: 'Healthy afterwards', ocBad: 'Not healthy afterwards', ocReturned: '{a} stake returned to the agent', ocKept: '{a} stake kept by {c}', l_refund: 'Stake returned', outcome: 'Outcome', onbRow: '{p} confirmed as the operator of its agents', onbBy: 'by a verified person ({v})', onbBiz: 'legal name proved: {n}', st_onb: 'Onboarding', l_onbReq: 'Confirmation request', l_onbVer: 'Confirmation verified', payRow: '{x} paid {a} to act', toastBlocked: 'Blocked', toastApproval: 'Approval needed', toastDone: 'Done',
     purpose: 'Task',
     c_org: 'Acme Ops', c_verified: '✓ Verified by Concordium · acts only through this gateway', c_place: 'Ask HolmesGPT…', c_send: 'Send', c_working: 'HolmesGPT is working…',
     c_newchat: 'New chat', c_offline: 'Agent console is offline (start it with: sh demo/holmes/holmes.sh --console).',
@@ -221,7 +221,7 @@ const TXT = {
     cancel: 'Huỷ', stopNow: 'Dừng ngay', stopping: 'Đang dừng và ghi lên chain…', stopped: 'Đã dừng {x}', couldNot: 'Không dừng được: ',
     waitTitle: 'Đang chờ bạn duyệt', approveBtn: 'Xem và duyệt bằng ví', reqRecorded: 'yêu cầu đã ghi',
     proof: 'Bằng chứng trên Concordium', l_req: 'Yêu cầu duyệt', l_ver: 'Đã xác minh duyệt', l_pay: 'Thanh toán', l_anchor: 'Bản ghi audit', l_stop: 'Lệnh dừng',
-    killRow: '{c} đã dừng quyền của {x}', onbRow: '{p} được xác nhận là đơn vị vận hành các agent', onbBy: 'bởi một người đã xác minh danh tính ({v})', onbBiz: 'đã chứng minh tên pháp lý: {n}', st_onb: 'Tiếp nhận', l_onbReq: 'Yêu cầu xác nhận', l_onbVer: 'Đã xác minh xác nhận', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
+    killRow: '{c} đã dừng quyền của {x}', ocOk: 'Sau đó chạy ổn', ocBad: 'Sau đó KHÔNG ổn', ocReturned: 'đã hoàn {a} tiền cọc cho agent', ocKept: '{c} giữ {a} tiền cọc', l_refund: 'Hoàn cọc', outcome: 'Kết quả', onbRow: '{p} được xác nhận là đơn vị vận hành các agent', onbBy: 'bởi một người đã xác minh danh tính ({v})', onbBiz: 'đã chứng minh tên pháp lý: {n}', st_onb: 'Tiếp nhận', l_onbReq: 'Yêu cầu xác nhận', l_onbVer: 'Đã xác minh xác nhận', payRow: '{x} trả {a} để thực hiện', toastBlocked: 'Bị chặn', toastApproval: 'Cần duyệt', toastDone: 'Đã xong',
     purpose: 'Nhiệm vụ',
     c_org: 'Acme Ops', c_verified: '✓ Đã xác minh bởi Concordium · chỉ hành động qua gateway này', c_place: 'Hỏi HolmesGPT…', c_send: 'Gửi', c_working: 'HolmesGPT đang xử lý…',
     c_newchat: 'Cuộc trò chuyện mới', c_offline: 'Agent console chưa chạy (bật bằng: sh demo/holmes/holmes.sh --console).',
@@ -353,6 +353,8 @@ function groups(state) {
     }
     if (apReq) g.links.unshift(['l_req', apReq.data.vraTx]);
     if (ap && ap.data.vaaTx) g.links.splice(1, 0, ['l_ver', ap.data.vaaTx]);
+    const oc = f('outcome');
+    if (oc) { g.outcome = oc.data; if (oc.data.refundTx) g.links.push(['l_refund', oc.data.refundTx]); }
     if (pay) g.links.push(['l_pay', pay.data.txHash]);
     g.steps = st;
     return g;
@@ -496,6 +498,13 @@ function renderFeed(gs, state) {
       body = audit()
         ? '<b>' + esc(g.action) + '</b> <span>' + (g.resource ? esc(g.resource.replace(/^svc:/, '')) + ' · ' : '') + (g.agent ? '#' + esc(g.agent) : '') + (g.runtime ? ' ' + esc(g.runtime) : '') + '</span>'
         : '<b class="sent">' + esc(agentName(g.agent)) + '</b> <span class="sentv">' + esc(phrase(g.action, g.resource, g.params)) + '</span>';
+      if (g.outcome) {
+        const o = g.outcome, amt = o.stakeMicroCcd ? ccd(o.stakeMicroCcd) : '';
+        const stakeTxt = o.stake === 'returned' ? t('ocReturned', { a: amt }) : o.stake === 'kept' || o.stake === 'refund_failed' ? t('ocKept', { a: amt, c: D.customer || 'Customer B' }) : '';
+        body += '<div class="small" style="margin-top:4px;color:' + (o.healthy ? 'var(--ok)' : 'var(--bad)') + '">' + (o.healthy ? '✓ ' : '✗ ') +
+          (audit() ? 'outcome ' + (o.healthy ? 'healthy' : 'unhealthy') + ' · version ' + esc(o.observed && o.observed.version || '?') + ' · ready ' + esc(o.observed && o.observed.ready || '?') + ' · stake ' + esc(o.stake)
+            : esc(t(o.healthy ? 'ocOk' : 'ocBad')) + (stakeTxt ? ' · ' + esc(stakeTxt) : '')) + '</div>';
+      }
       body += '<div class="dots">' + g.steps.map((s) => '<span class="d ' + s.s + '" title="' + esc(audit() ? s.na : s.n) + '"></span>').join('') + (g.status === 'blocked' ? '<span class="why">' + esc(audit() ? g.reason : reasonPlain(g.reason)) + '</span>' : '') + '</div>';
     }
     let det = '';
@@ -577,6 +586,7 @@ es.onmessage = (m) => {
     const r = e.record, d = r.data || {};
     if (r.kind === 'decision' && d.decision === 'deny') toast('<b>' + t('toastBlocked') + '</b> · ' + esc(audit() ? (d.action || '') + ': ' + d.reason : agentName(d.agent) + ' — ' + reasonPlain(d.reason)), 'bad');
     if (r.kind === 'approval_requested') toast('<b>' + t('toastApproval') + '</b>', 'wait');
+    if (r.kind === 'outcome') toast('<b>' + t('outcome') + '</b> · ' + esc(t(r.data.healthy ? 'ocOk' : 'ocBad')), r.data.healthy ? 'ok' : 'bad');
     if (r.kind === 'execution' && d.ok) toast(t('toastDone'), 'ok');
   } catch {}
 };

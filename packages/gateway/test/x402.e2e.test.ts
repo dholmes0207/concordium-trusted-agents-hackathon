@@ -86,13 +86,20 @@ const approvals = () => new ApprovalService({
   async verifyPresentation(p, pres) { if ((pres as { resourceId?: string }).resourceId !== p.digest) throw new Error('bad'); return { credentialId: 'did:ccd:testnet:cred:aa', issuer: 'did:ccd:testnet:idp:0' }; },
 }, 3);
 
+const refunds: Array<{ to: string; micro: bigint; memo: string }> = [];
+const outcomes: Array<Record<string, unknown>> = [];
+let gateway: Gateway;
+
 before(async () => {
   ops = await startMockOps(OPS_PORT);
   dataDir = mkdtempSync(join(tmpdir(), 'mgate-x402-'));
-  gw = await new Gateway({
+  gateway = new Gateway({
     audience: 'mgate:customer-b', mockOpsUrl: `http://127.0.0.1:${OPS_PORT}`, dataDir,
     trustedAgents: [{ tokenId: '42', address: agentAddr }], mandates: { trustedIssuers: [ISSUER] },
-  }, index, undefined, undefined, approvals(), processor).listen(GW_PORT);
+    outcomes: { checkAfterSeconds: 0, refundStake: true },
+  }, index, undefined, undefined, approvals(), processor, { refunder: async (to, micro, memo) => { refunds.push({ to, micro, memo }); return { txHash: 'refund_' + refunds.length }; } });
+  gateway.onOutcome = (o) => outcomes.push(o);
+  gw = await gateway.listen(GW_PORT);
 });
 after(() => { clearInterval(tick); gw.close(); ops.close(); });
 
@@ -166,4 +173,24 @@ test('proxy stop rule: refuses to pay past the budget or its local cap', async (
   assert.equal(await payFor({ ...base, payer }, { accepts: [REQ], budget: { maxMicroCcd: '1000000', spentMicroCcd: '800000' } }, 0n), 'budget_exceeded');
   assert.equal(await payFor({ ...base, payer, maxSpendMicroCcd: 1_000_000n }, { accepts: [REQ] }, 600_000n), 'local_spend_cap_reached');
   assert.equal(await payFor(base, { accepts: [REQ] }, 0n), 'no_payer_configured');
+});
+
+test('outcome check: a healthy deploy is recorded and the agent\'s stake goes back to its wallet', async () => {
+  const before = outcomes.length;
+  const wo = makeWo(); anchorWo(wo);
+  const out = call(wo, payment());
+  await settle('approve');
+  assert.equal((await out).status, 'ok');
+  for (let i = 0; i < 100 && outcomes.length === before; i++) await new Promise((r) => setTimeout(r, 50));
+  const o = outcomes.at(-1)!;
+  assert.equal(o.healthy, true);
+  assert.deepEqual(o.checks, { version: true, ready: true, logsClean: true });
+  assert.equal(o.stake, 'returned');
+  assert.equal(o.stakeMicroCcd, '500000');
+  const r = refunds.at(-1)!;
+  assert.equal(r.micro, 500000n);
+  assert.match(r.memo, /^MGATE stake refund /);
+  const recs = readFileSync(join(dataDir, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(recs.at(-1).kind, 'outcome');
+  assert.equal(recs.at(-1).data.refundTx, 'refund_' + refunds.length);
 });

@@ -20,6 +20,7 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { DASHBOARD_HTML } from './dashboard.js';
 import { ONBOARDING_PAGE } from './onboarding-page.js';
 import type { ProviderBook } from './providers.js';
+import { checkDeployOutcome, type OutcomesConfig, type StakeRefunder } from './outcomes.js';
 import type { ProofBackend } from './verifier.js';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,8 @@ export interface GatewayConfig {
    * (signed by and anchored from the owner account). `required`: refuse agents not covered by one.
    */
   providers?: { files: string[]; required?: boolean; businessIdpIndexes?: number[] };
+  /** Outcome check after privileged actions; the x402 payment acts as a stake, returned when the outcome is healthy. */
+  outcomes?: OutcomesConfig;
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
 
@@ -104,14 +107,18 @@ export class Gateway {
   private uiLogTimes: number[] = [];
   private suspended = new Set<string>();
   readonly providers?: ProviderBook;
+  private refunder?: StakeRefunder;
+  /** Called after an outcome has been recorded (tests, demo output). */
+  onOutcome?: (rec: Record<string, unknown>) => void;
   private proofs?: ProofBackend;
   /** Onboarding proof requests in flight (id → what they are for). */
   private onboardingReqs = new Map<string, { hash: string; mode: 'person' | 'business'; vraTx: string; createdAt: number }>();
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
     anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
-    extra: { providers?: ProviderBook; proofs?: ProofBackend } = {}) {
+    extra: { providers?: ProviderBook; proofs?: ProofBackend; refunder?: StakeRefunder } = {}) {
     this.providers = extra.providers;
+    this.refunder = extra.refunder;
     this.proofs = extra.proofs;
     this.ledger = new RequestLedger(join(cfg.dataDir, 'requests.jsonl'));
     this.audit = new AuditLog(join(cfg.dataDir, 'audit.jsonl'));
@@ -288,6 +295,7 @@ export class Gateway {
     };
 
     let approvalId: string | undefined;
+    let stake: { payer: string; amountMicroCcd: string } | undefined;
     if (m.needsApproval) {
       if (!this.approvals) {
         if (pay) this.budget.release(pay.sig);
@@ -317,6 +325,7 @@ export class Gateway {
       const st = await this.payments.settle(pay.payload, pay.req).catch((e) => ({ ok: false as const, reason: (e as Error).message }));
       if (!st.ok) return failPaid(`payment_settle_failed: ${st.reason}`);
       for (const c of m.chain) this.budget.add(c.hash, BigInt(pay.req.amount));
+      stake = { payer: String(st.payer || pay.payer), amountMicroCcd: String(pay.req.amount) };
       this.audit.append('payment', { requestId: r.requestId, workOrderHash: m.woHash, chain: m.chain.map((c) => c.hash), payer: st.payer || pay.payer, payTo: pay.req.payTo,
         amountMicroCcd: pay.req.amount, txHash: st.txHash, signature: pay.sig, spentMicroCcd: String(this.budget.spentOf(m.woHash!)) });
     }
@@ -337,6 +346,9 @@ export class Gateway {
       const body = (await resp.json()) as { ok: boolean; result?: unknown; error?: string };
       this.ledger.finish(r.requestId, body.ok ? 'done' : 'failed');
       const rec = this.audit.append('execution', { requestId: r.requestId, ok: body.ok, error: body.error ?? null });
+      if (body.ok && this.cfg.outcomes && (this.cfg.outcomes.actions ?? ['deploy.prod']).includes(tool.action)) {
+        this.scheduleOutcome({ requestId: r.requestId, action: tool.action, resource: r.resource, params, workOrderHash: m.woHash, stake });
+      }
       return body.ok ? { status: 'ok', result: body.result, auditSeq: rec.seq } : { status: 'denied', reason: `execution_failed: ${body.error}`, auditSeq: rec.seq };
     } catch (e) {
       this.ledger.finish(r.requestId, 'failed');
@@ -344,6 +356,49 @@ export class Gateway {
       const rec = this.audit.append('execution', { requestId: r.requestId, ok: false, error: 'infrastructure_unreachable' });
       return { status: 'denied', reason: 'infrastructure_unreachable', auditSeq: rec.seq };
     }
+  }
+
+  /** Calls the customer's ops API (also used for outcome checks). */
+  private async ops(action: string, params: Record<string, unknown>) {
+    const resp = await fetch(`${this.cfg.mockOpsUrl}/ops/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) });
+    return (await resp.json()) as { ok: boolean; result?: any; error?: string };
+  }
+
+  /**
+   * After a privileged action: wait, check the result on the customer's systems, record the verdict (anchored with
+   * the audit log) and, if healthy and enabled, send the agent's stake back. Unhealthy: the customer keeps the stake.
+   */
+  private scheduleOutcome(x: { requestId: string; action: string; resource: string; params: Record<string, unknown>; workOrderHash: string | null; stake?: { payer: string; amountMicroCcd: string } }) {
+    const cfg = this.cfg.outcomes!;
+    const after = Math.max(0, cfg.checkAfterSeconds ?? 30) * 1000;
+    setTimeout(async () => {
+      try {
+        const service = String(x.params.service ?? x.resource.replace(/^svc:/, ''));
+        const version = String(x.params.version ?? '');
+        const v = await checkDeployOutcome((a, p) => this.ops(a, p), service, version, cfg.logLines ?? 5);
+        // Kept by the customer unless the outcome is healthy and refunds are on.
+        let stakeState: 'none' | 'returned' | 'kept' | 'refund_failed' | 'refunds_off' = !x.stake ? 'none' : v.healthy ? 'refunds_off' : 'kept';
+        let refundTx: string | null = null;
+        if (x.stake && v.healthy && cfg.refundStake && this.refunder) {
+          try {
+            refundTx = (await this.refunder(x.stake.payer, BigInt(x.stake.amountMicroCcd), `MGATE stake refund ${x.requestId}`)).txHash;
+            stakeState = 'returned';
+          } catch (e) {
+            stakeState = 'refund_failed';
+            this.logError('outcome', 'stake refund failed: ' + (e as Error).message, { requestId: x.requestId });
+          }
+        }
+        const rec = this.audit.append('outcome', {
+          requestId: x.requestId, action: x.action, resource: x.resource, version: version || null, workOrderHash: x.workOrderHash,
+          healthy: v.healthy, checks: v.checks, observed: v.observed, checkedAfterSeconds: after / 1000,
+          stake: stakeState, stakeMicroCcd: x.stake?.amountMicroCcd ?? null, stakeTo: x.stake?.payer ?? null, refundTx,
+        });
+        if (this.anchorer) this.anchorer.anchorNow().catch((e: Error) => this.logError('anchor', 'outcome anchor: ' + e.message));
+        this.onOutcome?.(rec.data);
+      } catch (e) {
+        this.logError('outcome', 'outcome check failed: ' + (e as Error).message, { requestId: x.requestId });
+      }
+    }, after);
   }
 
   /** Shows a work order on the dashboard before the agent's first call (it is still checked per request). */

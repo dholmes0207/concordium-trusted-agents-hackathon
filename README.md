@@ -36,7 +36,7 @@ MandateGate moves the checks to the customer's side and anchors them on Concordi
 | **L2 Mandate** | The agent's owner issued a signed, scoped, revocable work order | Register Data anchors; revocation watched on chain, fail-closed |
 | **L3 Human approval** | A named engineer approved this exact high-risk action | Concordium ID / Verify & Access V1 (Browser Wallet, ID App) |
 | **L4 Audit** | Every request, decision, approval and execution is logged and anchored | Hash-chained log, Register Data anchors, sponsored transactions |
-| *(Extension)* Payments | The agent pays per privileged action within its work-order budget | x402 (`@x402/concordium`) |
+| *(Extension)* Payments | The agent stakes a payment per privileged action, within its work-order budget; after the action the gateway checks the outcome on the customer's systems and returns the stake if it was healthy | x402 (`@x402/concordium`), CCD transfer with memo |
 
 ### Why Concordium, and not just an API gateway?
 An API gateway or an approval button inside the provider's tooling asks the customer to trust the provider's configuration.

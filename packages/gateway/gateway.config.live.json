@@ -10,6 +10,7 @@
   "approvals": { "holdSeconds": 300 },
   "gatewayAccountKey": "gateway-B.export",
   "payments": { "priceMicroCcd": "500000", "payTo": "2zmbEkwHcYCMz6369NicRQmu1bpxGS33KRM2PE4QAxUfQLWch8", "maxTimeoutSeconds": 540 },
+  "outcomes": { "checkAfterSeconds": 30, "refundStake": false },
   "agentConsoleUrl": "http://127.0.0.1:7410",
   "walletConnect": { "projectId": "bd9f1533c726b1f3b1f47e4967d722b2" },
   "display": {

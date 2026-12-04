@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  AccountAddress, DataBlob, Transaction, TransactionExpiry, buildAccountSigner, parseWallet,
+  AccountAddress, CcdAmount, DataBlob, Transaction, TransactionExpiry, buildAccountSigner, parseWallet,
 } from '@concordium/web-sdk';
+import { Encoder } from 'cbor-x';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import { KEYS_DIR, CCD_GRPC } from './config.js';
 import { encodeAnchor, decodeAnchor, type Anchor } from './anchor.js';
@@ -63,4 +64,23 @@ export async function sendRegisterData(bytes: Uint8Array, senderKey: string, spo
     txHash: hash.toString(), block: outcome.blockHash.toString(), sender: sender.base58, sponsor: sponsorB58, costCcd: cost,
     explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}`,
   } };
+}
+
+/**
+ * Sends `microCcd` from `senderKey` to `to` as a transfer with a short CBOR text memo (shown on CCDExplorer),
+ * e.g. "MGATE stake refund <requestId>". Waits for finalization.
+ */
+export async function sendTransfer(to: string, microCcd: bigint, senderKey: string, memo: string): Promise<{ txHash: string; block: string; explorer: string }> {
+  const c = grpc();
+  const sender = loadAccount(senderKey);
+  const memoBytes = new Uint8Array(new Encoder().encode(memo.slice(0, 200)));
+  const blob = new DataBlob(memoBytes.buffer.slice(memoBytes.byteOffset, memoBytes.byteOffset + memoBytes.byteLength) as ArrayBuffer);
+  const { nonce } = await c.getNextAccountNonce(sender.address);
+  const tx = Transaction.transfer({ amount: CcdAmount.fromMicroCcd(microCcd), toAddress: AccountAddress.fromBase58(to) }, blob)
+    .addMetadata({ sender: sender.address, nonce, expiry: TransactionExpiry.futureMinutes(5) }).build();
+  const hash = await c.sendTransaction(await Transaction.signAndFinalize(tx, sender.signer));
+  const outcome = await c.waitForTransactionFinalization(hash);
+  const s = outcome.summary as any;
+  if (s.transactionType !== 'transferWithMemo') throw new Error(`transfer failed: ${JSON.stringify(s.rejectReason ?? s).slice(0, 300)}`);
+  return { txHash: hash.toString(), block: outcome.blockHash.toString(), explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}` };
 }
