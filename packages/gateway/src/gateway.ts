@@ -704,13 +704,14 @@ ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 button{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:transparent;color:var(--fg)}
 #approve{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}#approve-idapp{flex:1;border-color:var(--acc);color:var(--acc)}
-#qrbox{margin-top:16px;text-align:center}.openapp[hidden]{display:none}.openapp{display:block;margin:0 0 14px;padding:13px 18px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}#qr{background:#fff;padding:10px;border-radius:12px}#reject{color:var(--bad);border-color:var(--bad)}
+#qrbox{margin-top:16px;text-align:center}.dok{color:var(--ok);font-size:13px;margin:10px 0 0}.dbad{color:var(--bad);font-weight:700;margin:10px 0 0}.openapp[hidden]{display:none}.openapp{display:block;margin:0 0 14px;padding:13px 18px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}#qr{background:#fff;padding:10px;border-radius:12px}#reject{color:var(--bad);border-color:var(--bad)}
 button:disabled{opacity:.45;cursor:default}#warn{color:var(--bad)}#status{min-height:24px;overflow-wrap:anywhere}.cred{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);margin-top:4px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:14px}pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--card2);padding:12px;border-radius:8px}
 a{color:var(--acc)}
 </style></head><body><main>
 <div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate</div>
 <section class="card ask"><div class="kicker" id="kicker">Approval needed</div><h1 id="headline">Loading…</h1><div class="muted" id="sub"></div><ul id="facts"></ul>
+<p id="dcheck"></p>
 <div class="btns"><button id="approve" disabled>Approve with Concordium wallet</button><button id="approve-idapp" disabled>Approve with Concordium ID App</button><button id="reject" disabled>Reject</button></div>
 <div id="qrbox" hidden><a id="openapp" class="openapp" hidden>Open in Concordium ID App</a><img id="qr" alt="QR code for the Concordium ID App" width="240" height="240"><p class="muted" id="qrhint"></p></div>
 <div id="saltbox" hidden style="margin-top:12px"><label class="muted"><span id="saltlabel">Approver code</span><br><input id="saltin" autocomplete="off" spellcheck="false" style="font:14px ui-monospace,monospace;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--fg)"></label></div>

@@ -3,6 +3,7 @@ import { VerificationRequestV1 } from '@concordium/web-sdk';
 import SignClient from '@walletconnect/sign-client';
 import QRCode from 'qrcode';
 import { idAppLink, isMobile } from './idapp-link.js';
+import { checkApprovalDigest } from './digest-check.js';
 
 // Approval page client: shows the held action in plain words (English or Vietnamese), asks the
 // engineer's Concordium Browser Wallet for a Verify & Access V1 presentation of the anchored request,
@@ -20,6 +21,7 @@ const T = VI ? {
   waiting: (t: string) => `Đang chờ bạn duyệt (hết hạn lúc ${t}).`, status: (s: string) => `Trạng thái: ${s}`, opening: 'Đang mở ví…', verifying: 'Đang xác minh trên Concordium…',
   approved: (via: string, idp: string) => `Đã duyệt bằng ${via} · danh tính do ${idp} cấp.`, viaIdApp: 'Concordium ID App', viaWallet: 'ví Concordium (Browser Wallet)', cred: 'Mã bằng chứng', notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
   walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: nhập mã người duyệt mà Acme Ops đã gửi bạn (hoặc mở link có #salt=…).', saltLabel: 'Mã người duyệt', unknown: 'Không tìm thấy yêu cầu duyệt.',
+  dOk: (d: string) => `✓ Trình duyệt của bạn đã tự kiểm: nội dung trên khớp với yêu cầu đã ghi lên Concordium (D ${d}…).`, dBad: '✗ Nội dung hiển thị KHÔNG khớp với yêu cầu đã ghi lên chain. Đừng duyệt.',
   namedNote: 'Chỉ kỹ sư được chỉ định trong phiếu giao việc mới duyệt được. ID App sẽ chia sẻ họ và tên của bạn với gateway của khách hàng để đối chiếu; tên không được ghi lên chain.',
   vra: 'Yêu cầu đã ghi lên chain', vaa: 'Lần duyệt đã ghi lên chain',
   openApp: 'Mở bằng Concordium ID App', phoneHint: 'Trên điện thoại này: bấm nút trên để mở ID App. Ở máy khác: quét mã QR.',
@@ -33,6 +35,7 @@ const T = VI ? {
   waiting: (t: string) => `Waiting for your approval (expires at ${t}).`, status: (s: string) => `Status: ${s}`, opening: 'Opening the wallet…', verifying: 'Verifying on Concordium…',
   approved: (via: string, idp: string) => `Approved with the ${via} · identity from ${idp}.`, viaIdApp: 'Concordium ID App', viaWallet: 'Concordium Browser Wallet', cred: 'Credential', notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
   walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: enter the approver code your provider gave you (or open the link that includes #salt=…).', saltLabel: 'Approver code', unknown: 'Unknown approval.',
+  dOk: (d: string) => `✓ Checked in your browser: what you see matches the request recorded on Concordium (D ${d}…).`, dBad: '✗ What is shown does NOT match the request recorded on chain. Do not approve.',
   namedNote: 'Only the engineer named in the work order can approve. The ID App shares your first and last name with the customer\'s gateway to check this; your name is not written on chain.',
   vra: 'Request recorded on chain', vaa: 'Approval recorded on chain',
   openApp: 'Open in Concordium ID App', phoneHint: 'On this phone: tap the button above to open the ID App. On another device: scan the QR code.',
@@ -87,9 +90,17 @@ async function load() {
   ($('.ask') as HTMLElement).style.borderColor = !closed ? '' : d.status === 'approved' ? 'var(--ok)' : 'var(--line)';
   if (d.vaaTx) { const a = $('#vaa') as HTMLAnchorElement; a.href = `https://ccdexplorer.io/testnet/transaction/${d.vaaTx}`; a.hidden = false; }
   if (d.vraTx) ($('#vra') as HTMLAnchorElement).href = `https://ccdexplorer.io/testnet/transaction/${d.vraTx}`;
-  ($('#approve') as HTMLButtonElement).disabled = d.status !== 'pending';
+  // What you see is what you sign: recompute D from the shown fields and compare with the anchored request.
+  const chk = d.request ? checkApprovalDigest(d.subject, d.params, d.request) : null;
+  if (chk) {
+    $('#dcheck').textContent = chk.ok ? T.dOk(chk.digest.slice(0, 12)) : T.dBad;
+    $('#dcheck').className = chk.ok ? 'dok' : 'dbad';
+    if (!chk.ok) report(`approval digest check failed: ${chk.why}`);
+  }
+  const blocked = !!chk && !chk.ok;
+  ($('#approve') as HTMLButtonElement).disabled = d.status !== 'pending' || blocked;
   ($('#reject') as HTMLButtonElement).disabled = d.status !== 'pending';
-  ($('#approve-idapp') as HTMLButtonElement).disabled = d.status !== 'pending';
+  ($('#approve-idapp') as HTMLButtonElement).disabled = d.status !== 'pending' || blocked;
   if (!d.walletConnect) ($('#approve-idapp') as HTMLElement).hidden = true;
   if (salt === undefined && d.needsSalt && d.status === 'pending') {
     $('#warn').textContent = T.salt;

@@ -135,6 +135,7 @@ ID App the commitment is to first and last name, revealed to the customer's gate
 | Customer wants it stopped now | Kill switch on the dashboard: work order suspended at the gateway immediately, recorded and anchored |
 | Gateway cannot see the chain | Chain view older than 60 s → every request denied |
 | Approval reused for another action | ResourceID = digest of audience, agent, work order, request, action, resource, params, nonce, expiry; bound into the VRA anchor (spike S3a) |
+| Approval page shows a different action than the one signed | The page recomputes the approval digest D in the browser from the fields it shows and compares it with the ResourceID of the anchored request (VRA); on a mismatch the approve buttons stay disabled |
 | Wrong person approves | Salted commitment in the work order to the approver's account credential (wallet) or to their first and last name (ID App, revealed to the gateway only); anyone else is refused |
 | Nobody answers | 5-minute hold, then denied; held approvals are closed on restart |
 | Over-spending | Budget per work order (gateway and proxy), payment replay refused, settle after approval |

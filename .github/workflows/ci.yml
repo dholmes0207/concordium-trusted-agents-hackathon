@@ -39,5 +39,8 @@ jobs:
       - name: Unit and end-to-end tests (offline; no testnet access needed)
         run: pnpm test
 
+      - name: Typecheck the browser code (approval and onboarding pages)
+        run: pnpm --filter @mandate-gate/gateway exec tsc -p tsconfig.web.json
+
       - name: Build the approval and onboarding page bundles (wallet, ID App deep link, WalletConnect)
         run: pnpm --filter @mandate-gate/gateway build:web
