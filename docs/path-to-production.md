@@ -63,9 +63,22 @@ action, every 5 minutes and at shutdown; Claude Code as the agent; 48 automated 
 
 - **Revenue:** licence or subscription for the gateway per customer environment; optional hosted
   verification and dashboard; the x402 price per privileged action can be kept by the customer or the operator.
-- **On-chain costs per level-2 action:** about four transactions paid by the gateway (VRA, VAA, payment
-  sponsorship, audit anchor) plus one per work order. Concordium fees are pegged to EUR cents, so the cost
-  per action is predictable; level-0/1 actions add nothing beyond periodic anchors.
+- **On-chain costs per level-2 action**, measured on testnet from our own transactions (energy is what the protocol
+  charges; mainnet converts energy to CCD at a rate pegged to the euro, so the euro cost per action is stable):
+
+  | Transaction (who pays) | Energy (NRG), measured | Test CCD, measured | Needed on mainnet? |
+  |---|---|---|---|
+  | Approval request, VRA (gateway) | 547–549 | 4.48–4.57 | Yes: binds the approval to the action |
+  | Approval verified, VAA (gateway) | 547–549 | 4.48–4.58 | Yes: the accountable record of who approved |
+  | x402 payment, sponsored (gateway as sponsor) | 635 | ≈ 5.2 | Batch: one settlement per work order or per day |
+  | Audit anchor before execution (gateway) | 524–535 | 4.38–4.44 | Yes, but one anchor can cover a burst of actions |
+  | Stake refund after a healthy outcome (gateway) | ≈ 600 (transfer with memo) | ≈ 5 | Replace with Protocol-Level Locks (lock and release) |
+  | Work order / revocation / provider record (company A, often sponsored) | 531–664 | 4.25 or sponsored | Once per work order |
+
+  Today about **2,270 NRG per privileged action** (four transactions), more than the 0.5 CCD price, which is why the
+  price is a stake rather than revenue. With batched settlement and one anchor per burst the floor is the two proofs
+  (VRA, VAA) plus a shared anchor, about **1,100–1,650 NRG**; level-0/1 actions add nothing beyond periodic anchors.
+  Agent registration and key binding are one-off (2,100–2,800 NRG each).
 
 ## 6. Risks
 
