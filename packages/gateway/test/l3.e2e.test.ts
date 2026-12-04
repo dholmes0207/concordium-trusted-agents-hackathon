@@ -7,7 +7,7 @@ import type { Server } from 'node:http';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { startMockOps } from '@mandate-gate/mock-ops';
 import { signedCall, connectGateway, type ProxyConfig } from '@mandate-gate/agent-proxy';
-import { toolByName, encodeAnchor, workOrderHashBytes, toHex, approverCommitment, verifyAuditFile, type WorkOrder } from '@mandate-gate/core';
+import { toolByName, encodeAnchor, workOrderHashBytes, toHex, approverCommitment, approverName, verifyAuditFile, type WorkOrder } from '@mandate-gate/core';
 import { Gateway } from '../src/gateway.js';
 import { MandateIndex } from '../src/mandates.js';
 import { ApprovalService, type ApprovalBackend } from '../src/approvals.js';
@@ -43,9 +43,9 @@ const tick = setInterval(() => index.ingest({ height: height++, hash: 'h' + heig
 const backend: ApprovalBackend = {
   async createRequest(p) { return { requestJson: { resourceId: p.digest }, vraTx: 'vra_' + p.id }; },
   async verifyPresentation(p, pres) {
-    const x = pres as { resourceId?: string; cred?: string };
+    const x = pres as { resourceId?: string; cred?: string; names?: Record<string, string> };
     if (x.resourceId !== p.digest) throw new Error('resource_id_is_not_the_action_digest');
-    return { credentialId: x.cred ?? ENGINEER, issuer: 'did:ccd:testnet:idp:0', vaaTx: 'vaa_' + p.id };
+    return { credentialId: x.cred ?? ENGINEER, issuer: 'did:ccd:testnet:idp:0', vaaTx: 'vaa_' + p.id, revealed: x.names };
   },
 };
 let anchorFails = false; const anchored: number[] = [];
@@ -146,6 +146,28 @@ test('work order names the approver: wrong engineer, missing salt, right enginee
   out = call(wo, 'deploy_prod', deploy); p = await pending();
   await post(`/approvals/${p.id}/presentation`, { presentation: { resourceId: p.digest }, salt: SALT });
   assert.equal((await out).status, 'ok');
+});
+
+test('named approver by name (ID App): other person, name not revealed, right person (case and spacing ignored)', async () => {
+  const wo = makeWo({ approval: { scheme: 'mgate/approver/v1', method: 'id-name',
+    approverCommitment: approverCommitment([{ type: 'id-name', value: approverName('Alex', 'Tester') }], SALT) } });
+  block('MGATE-WO', wo);
+  const idCred = 'did:ccd:testnet:encidcred:' + 'ef'.repeat(40);
+  let out = call(wo, 'deploy_prod', deploy); let p = await pending();
+  const data = await (await fetch(`${BASE}/approvals/${p.id}/data`)).json();
+  assert.equal(data.approverMethod, 'id-name');
+  await post(`/approvals/${p.id}/presentation`, { presentation: { resourceId: p.digest, cred: idCred, names: { firstName: 'Mallory', lastName: 'Tester' } }, salt: SALT });
+  assert.equal((await out).reason, 'approver_not_named_in_work_order');
+  out = call(wo, 'deploy_prod', deploy); p = await pending();
+  await post(`/approvals/${p.id}/presentation`, { presentation: { resourceId: p.digest, cred: idCred }, salt: SALT });
+  assert.equal((await out).reason, 'approver_name_not_revealed');
+  out = call(wo, 'deploy_prod', deploy); p = await pending();
+  await post(`/approvals/${p.id}/presentation`, { presentation: { resourceId: p.digest, cred: idCred, names: { firstName: ' alex ', lastName: 'TESTER' } }, salt: SALT });
+  assert.equal((await out).status, 'ok');
+  // The audit log says the approver was the named one, without storing the name.
+  const audit = readFileSync(join(dataDir, 'audit.jsonl'), 'utf8');
+  assert.match(audit, /"named":true/);
+  assert.doesNotMatch(audit, /tester/i);
 });
 
 test('work order revoked while the action is held', async () => {

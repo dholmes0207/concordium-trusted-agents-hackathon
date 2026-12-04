@@ -33,6 +33,10 @@ export function consentText(s: ApprovalSubject, params: Record<string, unknown>)
  * identifier is the account credential DID from the presentation; for the ID App route it is
  * the revealed first and last name. The salt keeps the identity hidden until opened.
  */
+/** Canonical form of a revealed name for the `id-name` commitment: NFC, trimmed, single spaces, lower case. */
+export const approverName = (first: string, last: string) =>
+  `${first} ${last}`.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
 export function approverCommitment(ids: Array<{ type: 'account-cred' | 'id-name'; value: string }>, saltHex: string): string {
   return toHex(sha256(`mgate/approver/v1\n${canonicalJson({ ids })}\n${saltHex}`));
 }

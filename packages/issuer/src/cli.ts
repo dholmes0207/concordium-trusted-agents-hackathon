@@ -1,7 +1,9 @@
 // Company A's work-order tool.
-//   pnpm wo issue  [--hours 8] [--sponsor] [--approver <credId|did>] [--budget-micro-ccd 10000000] [--delegation-depth 1]
+//   pnpm wo issue  [--hours 8] [--sponsor] [--approver <credId|did> | --approver-name "First Last"] [--budget-micro-ccd 10000000] [--delegation-depth 1]
 //                                              build a work order for agent 1505, anchor MGATE-WO;
-//                                              --approver names the engineer who may approve (salted commitment)
+//                                              --approver names the engineer who may approve (salted commitment), by account
+//                                              credential (Browser Wallet); --approver-name by first and last name, which the
+//                                              proof reveals to the customer's gateway only (works with the Concordium ID App)
 //   pnpm wo revoke <wo-file> [--sponsor]       anchor MGATE-WOREV for an issued work order
 //   pnpm wo show   <wo-file>                   print the order and its hash
 //   pnpm wo provider [--name "Acme Ops"] [--legal-name "Acme Ops Ltd"] [--agents 1505,1558] [--days 365] [--sponsor]
@@ -13,7 +15,7 @@ import { BlockHash, signMessage } from '@concordium/web-sdk';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import {
-  WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, grpc, type WorkOrder,
+  WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, approverName, grpc, type WorkOrder,
   ProviderAttestationSchema, ProviderRecordSchema, providerHash, providerHashBytes, providerSigningMessage,
 } from '@mandate-gate/core';
 
@@ -30,7 +32,7 @@ const opt = (n: string, d: string) => { const i = process.argv.indexOf(n); retur
 /** The approver's account credential as it appears in a V&A V1 presentation (credentialSubject.id). */
 const credDid = (v: string) => (v.startsWith('did:') ? v : `did:ccd:testnet:cred:${v}`);
 
-function demoOrder(hours: number, commitment?: string): WorkOrder {
+function demoOrder(hours: number, commitment?: string, method?: 'account-cred' | 'id-name'): WorkOrder {
   const now = Math.floor(Date.now() / 1000);
   return {
     v: 1,
@@ -50,16 +52,24 @@ function demoOrder(hours: number, commitment?: string): WorkOrder {
     budget: { maxSpendMicroCcd: opt('--budget-micro-ccd', '10000000') }, // x402: 10 CCD per work order (D4)
     // The agent may hand narrower parts of this order to company A's sub-agents (0 = not allowed).
     ...(Number(opt('--delegation-depth', '1')) > 0 ? { delegation: { maxDepth: Number(opt('--delegation-depth', '1')) } } : {}),
-    ...(commitment ? { approval: { scheme: 'mgate/approver/v1' as const, approverCommitment: commitment } } : {}),
+    ...(commitment ? { approval: { scheme: 'mgate/approver/v1' as const, approverCommitment: commitment, ...(method === 'id-name' ? { method } : {}) } } : {}),
     nonce: randomBytes(16).toString('hex'),
   };
 }
 
 if (cmd === 'issue') {
-  const approver = opt('--approver', '');
-  const salt = approver ? randomBytes(16).toString('hex') : '';
-  const commitment = approver ? approverCommitment([{ type: 'account-cred', value: credDid(approver) }], salt) : undefined;
-  const wo = WorkOrderSchema.parse(demoOrder(Number(opt('--hours', '8')), commitment));
+  const approver = opt('--approver', ''), approverFull = opt('--approver-name', '');
+  if (approver && approverFull) { console.error('use either --approver or --approver-name'); process.exit(1); }
+  const named = !!(approver || approverFull);
+  const salt = named ? randomBytes(16).toString('hex') : '';
+  let commitment: string | undefined;
+  if (approver) commitment = approverCommitment([{ type: 'account-cred', value: credDid(approver) }], salt);
+  if (approverFull) {
+    const parts = approverFull.trim().split(/\s+/);
+    if (parts.length < 2) { console.error('--approver-name needs first and last name, as on the identity'); process.exit(1); }
+    commitment = approverCommitment([{ type: 'id-name', value: approverName(parts[0], parts.slice(1).join(' ')) }], salt);
+  }
+  const wo = WorkOrderSchema.parse(demoOrder(Number(opt('--hours', '8')), commitment, approverFull ? 'id-name' : approver ? 'account-cred' : undefined));
   mkdirSync(DIR, { recursive: true });
   const file = join(DIR, `${wo.id}.json`);
   writeFileSync(file, JSON.stringify(wo, null, 2));
@@ -67,6 +77,7 @@ if (cmd === 'issue') {
     // The salt opens the commitment: company A gives it to the named engineer (approval link #salt=…).
     writeFileSync(join(DIR, `${wo.id}.approver-salt`), salt + '\n', { mode: 0o600 });
     console.log('approver   : commitment in work order, salt in', join(DIR, `${wo.id}.approver-salt`));
+    console.log('             give the engineer this approver code (enter it on the approval page):', salt);
   }
   console.log('work order :', file);
   console.log('hash       :', workOrderHash(wo));

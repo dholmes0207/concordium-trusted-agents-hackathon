@@ -8,7 +8,7 @@ import { idAppLink, isMobile } from './idapp-link.js';
 // engineer's Concordium Browser Wallet for a Verify & Access V1 presentation of the anchored request,
 // and posts it back to the gateway. The wallet does not display the context, so this page does.
 const id = location.pathname.split('/').filter(Boolean).pop()!;
-const salt = new URLSearchParams(location.hash.slice(1)).get('salt') ?? undefined;
+let salt = new URLSearchParams(location.hash.slice(1)).get('salt') ?? undefined;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 let lang = new URLSearchParams(location.search).get('lang') ?? '';
 try { lang = lang || localStorage.getItem('mg-lang') || 'en'; } catch { lang = lang || 'en'; }
@@ -19,7 +19,8 @@ const T = VI ? {
   approve: 'Duyệt bằng ví Concordium', reject: 'Từ chối', tech: 'Chi tiết kỹ thuật', note: 'Ví và ID App không hiển thị nội dung hành động, vì vậy hãy đọc kỹ ở trang này.',
   waiting: (t: string) => `Đang chờ bạn duyệt (hết hạn lúc ${t}).`, status: (s: string) => `Trạng thái: ${s}`, opening: 'Đang mở ví…', verifying: 'Đang xác minh trên Concordium…',
   approved: (via: string, idp: string) => `Đã duyệt bằng ${via} · danh tính do ${idp} cấp.`, viaIdApp: 'Concordium ID App', viaWallet: 'ví Concordium (Browser Wallet)', cred: 'Mã bằng chứng', notApproved: (r: string) => `Không được duyệt: ${r}`, noWallet: 'Không tìm thấy Concordium Browser Wallet. Hãy cài, chuyển sang Testnet rồi tải lại trang.',
-  walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: hãy mở đúng đường link có #salt=…', unknown: 'Không tìm thấy yêu cầu duyệt.',
+  walletError: 'Lỗi ví: ', salt: 'Quyền này chỉ định một người duyệt cụ thể: nhập mã người duyệt mà Acme Ops đã gửi bạn (hoặc mở link có #salt=…).', saltLabel: 'Mã người duyệt', unknown: 'Không tìm thấy yêu cầu duyệt.',
+  namedNote: 'Chỉ kỹ sư được chỉ định trong phiếu giao việc mới duyệt được. ID App sẽ chia sẻ họ và tên của bạn với gateway của khách hàng để đối chiếu; tên không được ghi lên chain.',
   vra: 'Yêu cầu đã ghi lên chain', vaa: 'Lần duyệt đã ghi lên chain',
   openApp: 'Mở bằng Concordium ID App', phoneHint: 'Trên điện thoại này: bấm nút trên để mở ID App. Ở máy khác: quét mã QR.',
   idapp: 'Duyệt bằng Concordium ID App', wcStart: 'Đang tạo kết nối…', scan: 'Mở Concordium ID App (Testnet) và quét mã này. Ứng dụng sẽ hiện yêu cầu để bạn đồng ý.',
@@ -31,7 +32,8 @@ const T = VI ? {
   approve: 'Approve with Concordium wallet', reject: 'Reject', tech: 'Technical details', note: 'Your wallet and the ID App do not show the action itself, so read it here.',
   waiting: (t: string) => `Waiting for your approval (expires at ${t}).`, status: (s: string) => `Status: ${s}`, opening: 'Opening the wallet…', verifying: 'Verifying on Concordium…',
   approved: (via: string, idp: string) => `Approved with the ${via} · identity from ${idp}.`, viaIdApp: 'Concordium ID App', viaWallet: 'Concordium Browser Wallet', cred: 'Credential', notApproved: (r: string) => `Not approved: ${r}`, noWallet: 'Concordium Browser Wallet not found. Install it, switch it to Testnet, and reload this page.',
-  walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: open the link that includes #salt=…', unknown: 'Unknown approval.',
+  walletError: 'Wallet error: ', salt: 'These permissions name a specific approver: enter the approver code your provider gave you (or open the link that includes #salt=…).', saltLabel: 'Approver code', unknown: 'Unknown approval.',
+  namedNote: 'Only the engineer named in the work order can approve. The ID App shares your first and last name with the customer\'s gateway to check this; your name is not written on chain.',
   vra: 'Request recorded on chain', vaa: 'Approval recorded on chain',
   openApp: 'Open in Concordium ID App', phoneHint: 'On this phone: tap the button above to open the ID App. On another device: scan the QR code.',
   idapp: 'Approve with Concordium ID App', wcStart: 'Creating a connection…', scan: 'Open the Concordium ID App (Testnet) and scan this code. It will show the request for you to approve.',
@@ -89,7 +91,11 @@ async function load() {
   ($('#reject') as HTMLButtonElement).disabled = d.status !== 'pending';
   ($('#approve-idapp') as HTMLButtonElement).disabled = d.status !== 'pending';
   if (!d.walletConnect) ($('#approve-idapp') as HTMLElement).hidden = true;
-  if (salt === undefined && d.needsSalt) $('#warn').textContent = T.salt;
+  if (salt === undefined && d.needsSalt && d.status === 'pending') {
+    $('#warn').textContent = T.salt;
+    ($('#saltbox') as HTMLElement).hidden = false; $('#saltlabel').textContent = T.saltLabel;
+  }
+  if (d.approverMethod === 'id-name' && d.status === 'pending') $('#note').textContent = `${T.note} ${T.namedNote}`;
   return d;
 }
 
@@ -112,7 +118,7 @@ async function approve() {
 async function submit(json: unknown) {
   $('#status').textContent = T.verifying;
   const resp = await fetch(`/approvals/${id}/presentation`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ presentation: json, salt }),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ presentation: json, salt: salt ?? (($('#saltin') as HTMLInputElement).value.trim() || undefined) }),
   });
   const out = await resp.json();
   await load();

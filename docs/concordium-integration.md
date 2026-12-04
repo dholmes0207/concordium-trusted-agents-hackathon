@@ -87,6 +87,12 @@
 - **Why minimal disclosure matters here:** the provider's engineers approve actions on the customer's
   systems; the customer needs accountability (a stable credential id, verified issuer, optionally matched
   to a salted commitment in the work order) without collecting names or documents.
+- **Named approver with the ID App:** a work order can name the engineer by a salted commitment to their first and
+  last name (`wo issue --approver-name "First Last"`, `method: id-name`). The request then asks the identity to reveal
+  `firstName` and `lastName` besides age ≥ 18; the names reach only the customer's gateway, which opens the commitment
+  with the approver code (salt) and refuses anyone else (`approver_not_named_in_work_order`). The names are not anchored
+  and not kept in the audit log (it records `named: true`). With the Browser Wallet the commitment can instead be to the
+  account credential (`--approver`).
 - **Evidence (live, Browser Wallet):** first run [VRA](https://ccdexplorer.io/testnet/transaction/0ac27871fda1d2b975d3a98dfbe2e83937cfe32ae18c7b41599dbd3cd7633227) →
   [VAA](https://ccdexplorer.io/testnet/transaction/ad4768043e829c66ef2c2c269fab3cb011eb3fa7dc5c789f573e193c452b241d) →
   [audit anchor](https://ccdexplorer.io/testnet/transaction/29908ace3784c9af96670eb11cf7a4ed8c24dc9f6b7a5ed355c2c0bd636bf37d) → deploy;

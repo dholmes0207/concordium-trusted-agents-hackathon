@@ -118,7 +118,8 @@ each payment (sponsored CCD transfer), and the audit head (`MGATE-AUD {hash, seq
 **Off chain, and why:** work-order contents (the hash is enough to bind them; scopes and resources
 are business data), the audit records (may contain operational details; the hash chain plus anchors
 make them tamper evident), and the engineer's identity (the proof reveals only an account credential
-id and the issuer; a work order can commit to the approver with a salted hash instead of naming them).
+id and the issuer; a work order can commit to the approver with a salted hash instead of naming them; with the
+ID App the commitment is to first and last name, revealed to the customer's gateway only and never stored or anchored).
 
 **Threats covered, with tests** (`packages/gateway/test/*.ts`, 58 tests in total with `packages/core`):
 
@@ -134,7 +135,7 @@ id and the issuer; a work order can commit to the approver with a salted hash in
 | Customer wants it stopped now | Kill switch on the dashboard: work order suspended at the gateway immediately, recorded and anchored |
 | Gateway cannot see the chain | Chain view older than 60 s → every request denied |
 | Approval reused for another action | ResourceID = digest of audience, agent, work order, request, action, resource, params, nonce, expiry; bound into the VRA anchor (spike S3a) |
-| Wrong person approves | Optional salted commitment to the approver's account credential in the work order |
+| Wrong person approves | Salted commitment in the work order to the approver's account credential (wallet) or to their first and last name (ID App, revealed to the gateway only); anyone else is refused |
 | Nobody answers | 5-minute hold, then denied; held approvals are closed on restart |
 | Over-spending | Budget per work order (gateway and proxy), payment replay refused, settle after approval |
 | Records edited afterwards | Hash-chained audit log, head anchored before every level-2 action; `verify-audit` checks it against chain |

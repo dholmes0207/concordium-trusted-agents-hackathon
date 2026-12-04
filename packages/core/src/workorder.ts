@@ -25,6 +25,12 @@ export const WorkOrderSchema = z.object({
   approval: z.object({
     scheme: z.literal('mgate/approver/v1'),
     approverCommitment: z.string().regex(/^[0-9a-f]{64}$/),
+    /**
+     * How the named engineer is recognised (absent = account-cred): `account-cred` matches the account credential
+     * of a Browser Wallet proof; `id-name` asks the proof (ID App or wallet) to reveal first and last name to this
+     * gateway only, and matches them. Either way only a salted commitment is in the work order and on chain.
+     */
+    method: z.enum(['account-cred', 'id-name']).optional(),
   }).optional(),
   budget: z.object({ maxSpendMicroCcd: z.string().regex(/^\d+$/) }).optional(),
   /** Multi-level delegation: how many levels of sub-agents the agent may hand work to (absent = none). */

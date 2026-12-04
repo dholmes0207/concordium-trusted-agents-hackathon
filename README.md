@@ -85,7 +85,9 @@ GATEWAY_CONFIG=gateway.config.json pnpm gateway           # MandateGate on 127.0
 pnpm --filter spike-s0-agent-key keygen                   # creates ~/ccd-keys/agent-evm.json
 ```
 
-Company A issues a work order (anchored on testnet; `--approver <credId>` names the engineer who may approve):
+Company A issues a work order (anchored on testnet). To name the only engineer who may approve, add
+`--approver-name "First Last"` (as on their Concordium identity; works with the ID App) or `--approver <credId>`
+(Browser Wallet account credential); the engineer enters the printed approver code on the approval page:
 
 ```bash
 pnpm --filter @mandate-gate/issuer wo issue --hours 3 --sponsor

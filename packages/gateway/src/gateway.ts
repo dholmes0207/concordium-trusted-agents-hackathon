@@ -20,7 +20,7 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { DASHBOARD_HTML } from './dashboard.js';
 import { ONBOARDING_PAGE } from './onboarding-page.js';
 import type { ProviderBook } from './providers.js';
-import type { ProofBackend, ProofMode } from './verifier.js';
+import type { ProofBackend } from './verifier.js';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -106,7 +106,7 @@ export class Gateway {
   readonly providers?: ProviderBook;
   private proofs?: ProofBackend;
   /** Onboarding proof requests in flight (id → what they are for). */
-  private onboardingReqs = new Map<string, { hash: string; mode: ProofMode; vraTx: string; createdAt: number }>();
+  private onboardingReqs = new Map<string, { hash: string; mode: 'person' | 'business'; vraTx: string; createdAt: number }>();
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
     anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
@@ -299,7 +299,7 @@ export class Gateway {
       const p = await this.approvals.create({
         audience: this.cfg.audience, agentTokenId: r.agent.tokenId, workOrderHash: m.woHash ?? '',
         requestHash: rh, action: r.action, resource: r.resource, paramsHash: r.paramsHash,
-      }, params, m.wo?.approval?.approverCommitment);
+      }, params, m.wo?.approval?.approverCommitment, m.wo?.approval?.method ?? 'account-cred');
       approvalId = p.id;
       this.audit.append('approval_requested', { requestId: r.requestId, approvalId: p.id, digest: p.digest, vraTx: p.vraTx ?? null, status: p.status, reason: p.reason ?? null });
       if (p.status === 'pending') this.onApprovalPending?.(p, `${this.baseUrl}/approvals/${p.id}`);
@@ -605,7 +605,7 @@ export class Gateway {
       const att = st && this.providers.attestation(st.hash);
       if (!st || !att) return send(404, { error: 'unknown_provider' });
       if (!st.ok) return send(409, { error: 'provider_not_valid', reasons: st.reasons });
-      const mode: ProofMode = body.mode === 'business' ? 'business' : 'person';
+      const mode: 'person' | 'business' = body.mode === 'business' ? 'business' : 'person';
       // Each request is an on-chain VRA paid by the gateway: at most 10 per hour.
       const hourAgo = Date.now() - 3_600_000;
       if ([...this.onboardingReqs.values()].filter((x) => x.createdAt > hourAgo).length >= 10) return send(429, { error: 'too_many_requests' });
@@ -669,7 +669,7 @@ export class Gateway {
     const p = this.approvals.get(parts[1] ?? '');
     if (!p) return send(404, { error: 'unknown_approval' });
     if (parts.length === 2 && req.method === 'GET') return send(200, APPROVAL_PAGE, 'text/html; charset=utf-8');
-    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, display: this.cfg.display ?? {},
+    if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, approverMethod: p.approverCommitment ? p.approverMethod ?? 'account-cred' : null, display: this.cfg.display ?? {},
       walletConnect: this.cfg.walletConnect?.projectId ? { projectId: this.cfg.walletConnect.projectId, chainId: this.cfg.walletConnect.chainId ?? 'ccd:4221332d34e1694168c2a0c0b3fd0f27' } : null });
     if (parts[2] === 'reject' && req.method === 'POST') return send(200, publicView(this.approvals.reject(p.id)!));
     if (parts[2] === 'presentation' && req.method === 'POST') {
@@ -713,6 +713,7 @@ a{color:var(--acc)}
 <section class="card ask"><div class="kicker" id="kicker">Approval needed</div><h1 id="headline">Loading…</h1><div class="muted" id="sub"></div><ul id="facts"></ul>
 <div class="btns"><button id="approve" disabled>Approve with Concordium wallet</button><button id="approve-idapp" disabled>Approve with Concordium ID App</button><button id="reject" disabled>Reject</button></div>
 <div id="qrbox" hidden><a id="openapp" class="openapp" hidden>Open in Concordium ID App</a><img id="qr" alt="QR code for the Concordium ID App" width="240" height="240"><p class="muted" id="qrhint"></p></div>
+<div id="saltbox" hidden style="margin-top:12px"><label class="muted"><span id="saltlabel">Approver code</span><br><input id="saltin" autocomplete="off" spellcheck="false" style="font:14px ui-monospace,monospace;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--fg)"></label></div>
 <p id="status" class="muted"></p><p id="warn"></p></section>
 <p class="muted" id="note"></p>
 <p class="muted"><a id="vra" target="_blank" rel="noopener">Anchored request (VRA)</a> · <a id="vaa" target="_blank" rel="noopener" hidden>Audit anchor (VAA)</a></p>

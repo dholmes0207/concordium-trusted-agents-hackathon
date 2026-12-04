@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import {
-  approvalDigest, consentText, approverCommitment, type ApprovalSubject,
+  approvalDigest, consentText, approverCommitment, approverName, type ApprovalSubject,
 } from '@mandate-gate/core';
 
 /**
@@ -18,11 +18,13 @@ export interface PendingApproval {
   params: Record<string, unknown>;
   consent: string;
   approverCommitment?: string;
+  /** How the named approver is matched (see WorkOrder.approval.method). */
+  approverMethod?: 'account-cred' | 'id-name';
   requestJson?: unknown; // V&A V1 request, set once anchored
   vraTx?: string;
   status: 'creating' | 'pending' | 'approved' | 'rejected' | 'expired' | 'failed';
   reason?: string;
-  approver?: { credentialId: string; issuer: string };
+  approver?: { credentialId: string; issuer: string; named?: boolean };
   vaaTx?: string;
   createdAt: number;
 }
@@ -32,7 +34,7 @@ export interface ApprovalBackend {
   /** Builds the V&A V1 request for this approval and anchors it (VRA). */
   createRequest(p: PendingApproval): Promise<{ requestJson: unknown; vraTx: string }>;
   /** Verifies a presentation against the request and the chain. Returns the approver's credential. */
-  verifyPresentation(p: PendingApproval, presentationJson: unknown): Promise<{ credentialId: string; issuer: string; vaaTx?: string }>;
+  verifyPresentation(p: PendingApproval, presentationJson: unknown): Promise<{ credentialId: string; issuer: string; vaaTx?: string; revealed?: Record<string, string> }>;
 }
 
 export class ApprovalService {
@@ -65,11 +67,13 @@ export class ApprovalService {
   get(id: string) { return this.items.get(id); }
   list() { return [...this.items.values()].filter((p) => p.status === 'pending'); }
 
-  async create(subject: Omit<ApprovalSubject, 'nonce' | 'expiresAt'>, params: Record<string, unknown>, approverCommitmentHex?: string): Promise<PendingApproval> {
+  async create(subject: Omit<ApprovalSubject, 'nonce' | 'expiresAt'>, params: Record<string, unknown>, approverCommitmentHex?: string,
+    approverMethod: 'account-cred' | 'id-name' = 'account-cred'): Promise<PendingApproval> {
     const full: ApprovalSubject = { ...subject, nonce: randomBytes(32).toString('hex'), expiresAt: Math.floor(Date.now() / 1000) + this.holdSeconds };
     const p: PendingApproval = {
       id: `ap_${randomBytes(8).toString('hex')}`, digest: approvalDigest(full), subject: full, params,
-      consent: consentText(full, params), approverCommitment: approverCommitmentHex, status: 'creating', createdAt: Date.now(),
+      consent: consentText(full, params), approverCommitment: approverCommitmentHex,
+      ...(approverCommitmentHex ? { approverMethod } : {}), status: 'creating', createdAt: Date.now(),
     };
     this.items.set(p.id, p);
     try {
@@ -107,10 +111,18 @@ export class ApprovalService {
     // AB3: the approver must be the engineer company A named in the work order.
     if (p.approverCommitment) {
       if (!salt || !/^[0-9a-f]{32,64}$/.test(salt)) return this.settle(p, 'rejected', 'approver_salt_missing');
-      const c = approverCommitment([{ type: 'account-cred', value: who.credentialId }], salt);
+      let c: string;
+      if (p.approverMethod === 'id-name') {
+        // The proof revealed first and last name to this gateway only (not anchored, not in the audit log).
+        const first = who.revealed?.firstName, last = who.revealed?.lastName;
+        if (!first || !last) return this.settle(p, 'rejected', 'approver_name_not_revealed');
+        c = approverCommitment([{ type: 'id-name', value: approverName(first, last) }], salt);
+      } else {
+        c = approverCommitment([{ type: 'account-cred', value: who.credentialId }], salt);
+      }
       if (c !== p.approverCommitment) return this.settle(p, 'rejected', 'approver_not_named_in_work_order');
     }
-    p.approver = { credentialId: who.credentialId, issuer: who.issuer };
+    p.approver = { credentialId: who.credentialId, issuer: who.issuer, named: !!p.approverCommitment };
     p.vaaTx = who.vaaTx;
     return this.settle(p, 'approved');
   }

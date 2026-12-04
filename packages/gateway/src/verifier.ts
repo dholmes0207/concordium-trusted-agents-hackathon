@@ -6,7 +6,7 @@ import type { ApprovalBackend, PendingApproval } from './approvals.js';
 import type { SerialQueue } from './txqueue.js';
 
 /** What a person is asked to prove: a verified adult (approvals, representatives) or a business's legal name. */
-export type ProofMode = 'person' | 'business';
+export type ProofMode = 'person' | 'named-person' | 'business';
 
 export interface ProofRequestSpec {
   id: string; // ConnectionID
@@ -52,7 +52,12 @@ export class SdkApprovalBackend implements ApprovalBackend, ProofBackend {
     const { type: _type, ...context } = ctx;
     const idps = (spec.mode === 'business' ? this.businessIdpIndexes : this.idpIndexes).map((i) => new IdentityProviderDID('Testnet', i));
     const claims = VerificationRequestV1.claimsBuilder()
-      .addAccountOrIdentityClaims(idps, (b) => { if (spec.mode === 'business') b.revealAttribute('legalName'); else b.addMinimumAge(18); })
+      .addAccountOrIdentityClaims(idps, (b) => {
+        if (spec.mode === 'business') { b.revealAttribute('legalName'); return; }
+        b.addMinimumAge(18);
+        // A named approver: first and last name are revealed to this gateway (to match the work order's commitment).
+        if (spec.mode === 'named-person') b.revealAttribute('firstName').revealAttribute('lastName');
+      })
       .getClaims();
     const req = await this.queue.run(() =>
       VerificationRequestV1.createAndAnchor(grpc(), { sender: acct.address, signer: acct.signer }, context, claims, { mgate: spec.tag }));
@@ -90,11 +95,13 @@ export class SdkApprovalBackend implements ApprovalBackend, ProofBackend {
 
   // L3 approvals (ApprovalBackend): person mode bound to the approval digest.
   createRequest(p: PendingApproval) {
-    return this.createProof({ id: p.id, nonceHex: p.subject.nonce, resourceId: p.digest, context: p.consent, mode: 'person', tag: 'approval' });
+    const named = !!p.approverCommitment && p.approverMethod === 'id-name';
+    return this.createProof({ id: p.id, nonceHex: p.subject.nonce, resourceId: p.digest, context: p.consent, mode: named ? 'named-person' : 'person', tag: 'approval' });
   }
   async verifyPresentation(p: PendingApproval, presentationJson: unknown) {
-    const r = await this.verifyProof(p.id, presentationJson, { requireAccount: !!p.approverCommitment });
-    return { credentialId: r.credentialId, issuer: r.issuer, vaaTx: r.vaaTx };
+    // account-cred commitments need the stable account credential id; id-name works with the ID App too.
+    const r = await this.verifyProof(p.id, presentationJson, { requireAccount: !!p.approverCommitment && p.approverMethod !== 'id-name' });
+    return { credentialId: r.credentialId, issuer: r.issuer, vaaTx: r.vaaTx, revealed: r.revealed };
   }
 }
 
