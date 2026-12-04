@@ -148,7 +148,14 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 <div id="modal"></div><div class="toasts" id="toasts"></div>
 <script>
 /* Error reporting: browser errors go to the gateway's error log (.data/gateway/errors.jsonl), see /dashboard/errors. */
-const report = (kind, message, extra) => { try { fetch('/dashboard/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ kind, message: String(message).slice(0, 500), page: location.pathname + location.search }, extra || {})) }); } catch {} };
+// Error reporting: never throws, never reports its own failures (the gateway may be down), at most 10 per minute.
+let reportTimes = [];
+const report = (kind, message, extra) => {
+  const now = Date.now(); reportTimes = reportTimes.filter((x) => now - x < 60000);
+  if (reportTimes.length >= 10) return;
+  reportTimes.push(now);
+  try { fetch('/dashboard/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ kind, message: String(message).slice(0, 500), page: location.pathname + location.search }, extra || {})) }).catch(() => undefined); } catch {}
+};
 window.addEventListener('error', (e) => report('js', e.message, { where: (e.filename || '') + ':' + e.lineno + ':' + e.colno, stack: e.error && e.error.stack }));
 window.addEventListener('unhandledrejection', (e) => report('promise', e.reason && e.reason.message || e.reason, { stack: e.reason && e.reason.stack }));
 const TX = 'https://ccdexplorer.io/testnet/transaction/';
@@ -173,7 +180,7 @@ const TXT = {
     agents: 'Agents', workOrders: 'Permissions', activity: 'Activity', liveCheck: 'What is happening now', liveCheckAudit: 'Live check',
     waitingFirst: 'Waiting for the first action by an agent.', noAgents: 'No agent has acted yet.', noWo: 'No permission granted yet.', noActivity: 'No activity yet.',
     lead: 'Lead agent', sub: 'Sub-agent', verified: 'Verified by Concordium', actions: 'actions',
-    ownerConfirmed: 'owner confirmed on chain', personConfirmed: 'confirmed by a verified person', businessProved: 'legal name proved', notOnboarded: 'operator not confirmed', onbLink: 'Who operates these agents →',
+    ownerConfirmed: 'owner confirmed on chain', tr: '{n} actions · {r} refused · {ap} approved · {h}/{o} healthy after', trNoOutcome: '{n} actions · {r} refused · {ap} approved', personConfirmed: 'confirmed by a verified person', businessProved: 'legal name proved', notOnboarded: 'operator not confirmed', onbLink: 'Who operates these agents →',
     stepsPlain: ['Who is calling', 'Allowed?', 'Paid', 'Approved', 'Recorded', 'Done'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'verified', n_within: 'within its permissions', n_delegatedBy: 'handed over by', n_paid: 'paid', n_payReady: 'payment ready', n_paying: 'paying',
@@ -204,7 +211,7 @@ const TXT = {
     agents: 'Agent', workOrders: 'Quyền được giao', activity: 'Hoạt động', liveCheck: 'Đang diễn ra', liveCheckAudit: 'Kiểm tra trực tiếp',
     waitingFirst: 'Đang chờ hành động đầu tiên của agent.', noAgents: 'Chưa có agent nào hoạt động.', noWo: 'Chưa có quyền nào được giao.', noActivity: 'Chưa có hoạt động.',
     lead: 'Agent chính', sub: 'Agent phụ', verified: 'Đã xác minh bởi Concordium', actions: 'hành động',
-    ownerConfirmed: 'chủ agent đã xác nhận trên chain', personConfirmed: 'người đã xác minh danh tính xác nhận', businessProved: 'đã chứng minh tên pháp lý', notOnboarded: 'chưa xác nhận đơn vị vận hành', onbLink: 'Ai vận hành các agent này →',
+    ownerConfirmed: 'chủ agent đã xác nhận trên chain', tr: '{n} hành động · {r} bị chặn · {ap} được duyệt · {h}/{o} ổn sau đó', trNoOutcome: '{n} hành động · {r} bị chặn · {ap} được duyệt', personConfirmed: 'người đã xác minh danh tính xác nhận', businessProved: 'đã chứng minh tên pháp lý', notOnboarded: 'chưa xác nhận đơn vị vận hành', onbLink: 'Ai vận hành các agent này →',
     stepsPlain: ['Ai đang gọi', 'Được phép?', 'Trả phí', 'Người duyệt', 'Ghi lên chain', 'Thực hiện'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'đã xác minh', n_within: 'trong phạm vi được giao', n_delegatedBy: 'được giao lại bởi', n_paid: 'đã trả', n_payReady: 'đã sẵn sàng trả', n_paying: 'đang trả',
@@ -410,7 +417,10 @@ function renderAgents(state) {
     const line = audit()
       ? (a.calls ? '✓ verified on chain · ' + a.calls + ' calls' : 'registered') + ' · <span class="mono">' + short(a.keyAddress, 6) + esc(a.keyAddress.slice(-4)) + '</span> · <a target="_blank" rel="noopener" href="' + REG + esc(a.tokenId) + '?network=testnet">registry ↗</a>' + pvAudit
       : (pvPlain || esc(agentOrg(a.tokenId))) + ' · <span style="color:var(--ok)">✓ ' + t('verified') + '</span>' + (a.calls ? ' · ' + a.calls + ' ' + t('actions') : '');
-    return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div></div></div>';
+    const tr = (state.trackRecord || {})[a.tokenId];
+    const trLine = tr ? '<div class="muted small" title="' + esc(audit() ? 'from the audit log; every record is anchored on chain' : '') + '">' +
+      esc(t((tr.healthy + tr.unhealthy) ? 'tr' : 'trNoOutcome', { n: tr.actions, r: tr.refused, ap: tr.approved, h: tr.healthy, o: tr.healthy + tr.unhealthy })) + '</div>' : '';
+    return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div>' + trLine + '</div></div>';
   }).join('');
 }
 

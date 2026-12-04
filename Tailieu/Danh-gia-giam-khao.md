@@ -53,7 +53,12 @@ Gom thanh toán (một lần settle cho nhiều hành động trong cùng phiế
 |---|---|---|---|
 | 1 | Hướng 3: trang duyệt tự kiểm digest | Thấp (chỉ phía trang) | ✅ 05/12: khớp 6/6 lần duyệt thật; sai lệch thì khoá nút duyệt; 3 test |
 | 2 | Hướng chính: kiểm kết quả sau deploy + hoàn/giữ cọc (bật bằng cấu hình, mặc định tắt) | Trung bình → để tắt, bạn bật khi test | ✅ 05/12 code + 5 test (chain giả). Live: kiểm kết quả **bật** (`outcomes.checkAfterSeconds: 30`), hoàn cọc **tắt** (`refundStake: false`) chờ bạn duyệt vì nó chuyển test CCD từ gateway-B sang ví agent |
-| 3 | Hướng 2: hồ sơ thành tích trên dashboard / trang agent | Thấp | ⏳ |
+| 3 | Hướng 2: hồ sơ thành tích trên dashboard / trang agent | Thấp | ✅ 05/12 trên dashboard (thẻ agent: hành động, bị chặn, được duyệt, ổn sau đó), tính từ toàn bộ audit log. Chia sẻ giữa các khách hàng: để path-to-production |
 | 4 | Hướng 4: bảng kinh tế phí trong path-to-production | Không | ⏳ |
 
 Các bước cần ví, ID App hoặc chuyển CCD thật sẽ để bạn chạy thử ngày mai; mình chỉ test bằng chain giả.
+
+## 5. Lỗi phát hiện khi tự kiểm (05/12)
+- **Dashboard tự báo lỗi thành vòng lặp khi gateway tắt** (hơn 176.000 lỗi trong console, tốn CPU): `report()` dùng `fetch` không bắt
+  lỗi bất đồng bộ → `unhandledrejection` → lại `report()`. Đã sửa (bắt lỗi, không tự báo lỗi của chính nó, tối đa 10 lần/phút);
+  kiểm lại: 18 giây gateway tắt → 0 lỗi chưa xử lý.

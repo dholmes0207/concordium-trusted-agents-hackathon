@@ -465,6 +465,7 @@ export class Gateway {
         };
       }),
       agents: this.dashboardAgents(records),
+      trackRecord: this.trackRecord(),
       providers: this.providers?.list() ?? [],
       providerRequired: !!this.cfg.providers?.required,
       display: this.cfg.display ?? {},
@@ -501,6 +502,30 @@ export class Gateway {
       g = this.seenWorkOrders.get(g.d.parent);
     }
     return { chainStatus: mine, suspended: this.suspended.has(hash), stoppedVia: null };
+  }
+
+  /**
+   * Each agent's track record over the whole audit log: actions run, actions refused, approved privileged actions,
+   * and how those turned out (outcome checks). Every number can be traced to audit records anchored on chain.
+   */
+  trackRecord(): Record<string, { actions: number; refused: number; approved: number; healthy: number; unhealthy: number; stakeKept: number }> {
+    const file = join(this.cfg.dataDir, 'audit.jsonl');
+    const out: Record<string, { actions: number; refused: number; approved: number; healthy: number; unhealthy: number; stakeKept: number }> = {};
+    if (!existsSync(file)) return out;
+    const agentOf = new Map<string, string>();
+    const row = (a: string) => (out[a] ??= { actions: 0, refused: 0, approved: 0, healthy: 0, unhealthy: 0, stakeKept: 0 });
+    for (const l of readFileSync(file, 'utf8').split('\n')) {
+      if (!l.trim()) continue;
+      const { kind, data: d } = JSON.parse(l) as { kind: string; data: Record<string, any> };
+      if (kind === 'request' && d.agent) { agentOf.set(d.requestId, String(d.agent)); }
+      const a = d.agent ? String(d.agent) : d.requestId ? agentOf.get(d.requestId) : undefined;
+      if (!a) continue;
+      if (kind === 'execution' && d.ok) row(a).actions++;
+      if (kind === 'decision' && d.decision === 'deny' && d.agent) row(a).refused++;
+      if (kind === 'approval') row(a).approved++;
+      if (kind === 'outcome') { if (d.healthy) row(a).healthy++; else row(a).unhealthy++; if (d.stake === 'kept') row(a).stakeKept++; }
+    }
+    return out;
   }
 
   /** Agents seen in work orders and requests, with their role and last runtime (for the identity cards). */

@@ -194,3 +194,10 @@ test('outcome check: a healthy deploy is recorded and the agent\'s stake goes ba
   assert.equal(recs.at(-1).kind, 'outcome');
   assert.equal(recs.at(-1).data.refundTx, 'refund_' + refunds.length);
 });
+
+test('track record: actions, approvals and outcomes per agent, from the audit log', async () => {
+  const tr = gateway.trackRecord()['42'];
+  assert.ok(tr.actions >= 1 && tr.approved >= 1, JSON.stringify(tr));
+  assert.ok(tr.healthy >= 1, 'the healthy outcome above is counted');
+  assert.equal(gateway.dashboardState().trackRecord['42'].healthy, tr.healthy);
+});
