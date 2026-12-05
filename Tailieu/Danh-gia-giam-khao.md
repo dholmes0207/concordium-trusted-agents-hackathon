@@ -58,6 +58,23 @@ Gom thanh toán (một lần settle cho nhiều hành động trong cùng phiế
 
 Các bước cần ví, ID App hoặc chuyển CCD thật sẽ để bạn chạy thử ngày mai; mình chỉ test bằng chain giả.
 
+## 4b. Chấm lại sau cải thiện (05/12, cùng vai giám khảo khó tính)
+
+| Tiêu chí | Trước | Bây giờ | Nếu test live + video gọn | Vì sao |
+|---|---|---|---|---|
+| Depth of integration | 9 | 9 | 9,5 | Thêm: ID App chia sẻ họ tên (named-person proof), transfer có memo để hoàn cọc, hồ sơ nhà cung cấp có neo. Vốn đã sâu nên tăng ít. Lên 9,5 khi video có cảnh ID App duyệt theo tên thật. |
+| Credible path to production | 7 | 8 | 8 | Có bảng phí đo thật và cách giảm, có lộ trình cọc → Protocol-Level Locks. Còn trừ điểm: phí vẫn lớn hơn khoản cọc (mới ghi tài liệu, chưa giải), danh tính doanh nghiệp vẫn A+, cọc hoàn từ tài khoản gateway chứ chưa khoá on-chain. |
+| It works | 8 | 8 | 8,5–9 | Tính năng mới mới chạy với chain giả (74 test). Giám khảo chỉ tính cái thấy chạy thật. Rủi ro: thêm tính năng làm video rối hơn. |
+| Usefulness | 6,5 | 7,5 | 8 | Câu "ai trả ai, vì sao" đã có lời đáp: tiền là cọc trách nhiệm, kết quả xấu thì khách giữ. Có hồ sơ thành tích. Còn yếu: hồ sơ chỉ nằm trong từng gateway (chưa dùng chung giữa khách hàng); hoàn cọc đang tắt nên demo chưa có chiều *get paid*. |
+| **Tổng /40** | **30,5** | **32,5** | **34–34,5** | |
+
+Câu hỏi ở mục 2, trạng thái hiện tại:
+1. Ai trả ai: **trả lời được** trên giấy; trên demo chỉ trọn vẹn khi bật `refundStake`.
+2. Gateway bị chiếm, trang hiện sai: **đã trả lời** (trang tự kiểm digest, khớp 6/6 lần thật).
+3. Ai kiểm kết quả: **đã trả lời** (kiểm sau 30 giây, ghi audit có neo).
+4. Khách thứ hai biết agent đáng tin: **một nửa** (có hồ sơ, chưa dùng chung).
+5. Phí mainnet: **giải thích được**, chưa giải quyết.
+
 ## 5. Lỗi phát hiện khi tự kiểm (05/12)
 - **Dashboard tự báo lỗi thành vòng lặp khi gateway tắt** (hơn 176.000 lỗi trong console, tốn CPU): `report()` dùng `fetch` không bắt
   lỗi bất đồng bộ → `unhandledrejection` → lại `report()`. Đã sửa (bắt lỗi, không tự báo lỗi của chính nó, tối đa 10 lần/phút);
