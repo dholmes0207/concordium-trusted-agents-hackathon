@@ -74,8 +74,12 @@
   }).join('');
   const b = () => S.bond || {};
   const val = (v) => (S.bond ? v : '…');
-  const idCard = () => `<div class="phd" style="margin-bottom:12px"><div><h2>Agent #${ID}</h2><p>${esc(A.role)}</p></div><span class="verdict ${S.checks ? (S.checks.ok ? 'ok' : 'bad') : 'wait'}">${S.checks ? (S.checks.ok ? '<i class="ph ph-seal-check"></i> Verified by Concordium' : '<i class="ph ph-warning"></i> Not verified') : 'Checking…'}</span></div>
-    <dl class="ident"><dt>Owner</dt><dd title="${esc(S.checks?.owner)}">${esc(S.checks?.owner || '…')}</dd><dt>Key</dt><dd title="${A.key} · eip155:84532">${A.key}</dd><dt>Badge</dt><dd>${A.badge}</dd></dl>`;
+  const idCard = () => `<div class="idcard" role="img" aria-label="Agent #${ID}, ${S.checks ? (S.checks.ok ? 'verified by Concordium' : 'not verified') : 'checking'}">
+      <div class="r1"><b>MandateGate</b><span class="${S.checks && !S.checks.ok ? 'bad' : ''}">${S.checks ? (S.checks.ok ? 'Verified' : 'Not verified') : 'Checking'}</span></div>
+      <div class="chipx" aria-hidden="true"></div>
+      <div class="num" title="${A.key} · eip155:84532">${A.key.slice(2, 6).toUpperCase()} ${A.key.slice(6, 10).toUpperCase()} •••• ${A.key.slice(-4).toUpperCase()}</div>
+      <div class="r3"><div>AGENT<b>#${ID}</b></div><div>OWNER<b title="${esc(S.checks?.owner)}">${esc(MG.short(S.checks?.owner) || '…')}</b></div><div>BADGE<b title="${A.badge}">${A.badge.slice(0, 6)}…</b></div></div>
+      <span class="net2">TESTNET</span></div>`;
   const bondNote = () => S.bondErr ? 'Could not read the contract: ' + esc(S.bondErr)
     : !S.bond ? 'Reading the contract…'
     : b().bonds ? (b().healthy + b().failed ? 'Read live from the contract.' : 'Read live from the contract. No deploy outcome recorded yet.')
@@ -108,6 +112,7 @@
       <section class="panel s8"><div class="phd"><div><h2>Live identity checks</h2><p>Agent Registry indexer, Concordium badge API and the Agent Card, fetched by this page. The card hash is computed here.</p></div><span class="act">${S.checks ? 'Checked ' + S.checks.at.toLocaleTimeString() : ''}</span></div>
         <table><thead><tr><th>#</th><th>Check</th><th class="hide-sm">Source</th><th>Status</th></tr></thead><tbody>${checksRows(6)}</tbody></table></section>
       <section class="panel s4">${idCard()}
+        <dl class="ident" style="margin-top:18px"><dt>Owner</dt><dd title="${esc(S.checks?.owner)}">${esc(S.checks?.owner || '…')}</dd><dt>Key</dt><dd title="${A.key}">${A.key}</dd><dt>Badge</dt><dd>${A.badge}</dd></dl>
         <p class="note" style="margin-top:16px">The signing key is an EVM key (eip155:84532) bound to company A with CIS-8. <a href="${A.card}">Agent Card (JSON)</a></p></section>`,
     bond: () => `
       <section class="panel s5"><div class="phd"><div><h2>Agent #${ID} across all customers</h2><p>Read with <code>view_agent</code> from a public node</p></div><a class="act" href="https://ccdexplorer.io/testnet/instance/13261/0">&lt;13261,0&gt; ↗</a></div>

@@ -36,6 +36,14 @@
         </div>
       </div>
 
+      <div class="hero-visual">
+      <div class="idcard" aria-label="Agent #1505 identity card">
+        <div class="r1"><b>MandateGate</b><span id="card-state">Checking</span></div>
+        <div class="chipx" aria-hidden="true"></div>
+        <div class="num">A319 8EE0 •••• C650</div>
+        <div class="r3"><div>AGENT<b>#1505</b></div><div>OWNER<b id="card-owner">…</b></div><div>BADGE<b>JyP9Y8…</b></div></div>
+        <span class="net2">TESTNET</span>
+      </div>
       <article class="receipt" aria-labelledby="rc-title" aria-live="polite">
         <header><b id="rc-title">Verification receipt</b><span id="rc-time">reading testnet…</span></header>
         <dl>
@@ -47,6 +55,7 @@
         <ol id="rc-checks"></ol>
         <footer><span id="rc-sum">Running 6 checks in your browser</span><a href="dashboard/#/checks">Details</a></footer>
       </article>
+      </div>
     </section>
   </main>
 </div>
@@ -128,6 +137,8 @@
     $('rc-checks').innerHTML = r.checks.map((x, i) => `<li class="in" style="--i:${i}"><span class="${x.state === 'ok' ? 'y' : 'n'}"><i class="ph ph-${x.state === 'ok' ? 'check' : 'x'}"></i></span><span title="${esc(x.detail)}">${esc(x.title)}</span><span class="r">${esc(x.source)}</span></li>`).join('');
     $('rc-sum').innerHTML = `<b class="${r.ok ? '' : 'bad'}">${r.passed} of ${r.checks.length} passed</b>`;
     $('rc-time').textContent = r.at.toLocaleTimeString();
+    $('card-state').textContent = r.ok ? 'Verified' : 'Not verified'; if (!r.ok) $('card-state').className = 'bad';
+    $('card-owner').textContent = MG.short(r.owner) || '…';
   } else {
     $('rc-sum').textContent = 'Could not reach the Agent Registry just now';
   }
