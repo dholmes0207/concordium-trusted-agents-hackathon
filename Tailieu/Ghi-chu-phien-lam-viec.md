@@ -2,6 +2,31 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0u. ✅ Hướng mới: Performance bond (contract Rust) + công cụ cho giám khảo (05/12, chiều)
+
+Sau khi rà ~94 repo đối thủ (ghi chú riêng ở `~/hackathon-private/`, không đưa lên repo), hướng mới đã làm và push:
+- **Contract cọc `mgate_bond` `<13261,0>`** (Rust, verifiable build: "Source and module match"):
+  - `post`: nhà cung cấp gửi cọc cho một phiếu giao việc. Contract gọi `balanceOf` của Agent Registry; không phải chủ agent → `NotAgentOwner` (đã thử live).
+  - `record_outcome`: chỉ khách ghi được, mỗi hành động một lần, kèm bằng chứng là hash bản ghi audit. Không ổn → trả `slash_per_failure` cho khách ngay.
+  - `release`: khách trả bất cứ lúc nào; sau hết hạn + 1 giờ thì ai cũng gọi được. Phần còn lại luôn về nhà cung cấp.
+  - `view_agent`: hồ sơ agent qua **mọi** khách hàng.
+  - Mã: `contracts/mgate-bond`; 7 test Rust; CI chạy.
+- **Gateway:** `deploy.prod` phải có cọc còn hiệu lực (`bond_missing`/`expired`/`exhausted`/`released`/`unverifiable`). Sau deploy, kết quả được ghi vào contract.
+  Dashboard hiện cọc từng lần deploy và hồ sơ cọc trên chain ở thẻ agent.
+- **Issuer:** `wo bond-deploy | bond-post | bond-show | bond-release`, `wo issue --bond 5 --slash 0.5`. `pnpm demo:prep` tự đặt cọc 5 CCD
+  (đổi bằng `BOND_CCD`, `BOND_SLASH_CCD`). Live config: `"bond": { "contract": "<13261,0>", "required": true }`.
+- **Sửa:** kiểm kết quả chỉ xét log **từ lúc deploy** (trước đây log lỗi cũ làm bản deploy tốt bị chấm không ổn).
+- **Cho giám khảo:** `JUDGING.md`; `pnpm verify:testnet` (19/19 kiểm on-chain, không cần khoá); `pnpm attacks` (13/13 tấn công bị chặn, CI chạy).
+- Test: 78 TypeScript + 7 Rust. Đã dùng test CCD: deploy + init contract (gateway-B), cọc thử 1 CCD (company-A) rồi trả lại.
+
+### Việc cần bạn (ngày mai, thay cho danh sách ở 0t)
+1. Kiểm tra họ tên của Alex trong ID App.
+2. Chạy `APPROVER_NAME="<Tên> <Họ>" pnpm demo:prep` rồi `pnpm demo:up`. Prep giờ **đặt cọc 5 CCD** từ company-A.
+   Cho agent deploy, nhập Approver code trên trang duyệt, duyệt bằng ID App. Khoảng 30 giây sau, dashboard sẽ hiện
+   "cọc còn nguyên" kèm link giao dịch ghi kết quả vào contract.
+3. Muốn quay cảnh "deploy hỏng thì khách được bồi thường": để agent deploy `v2.2.0` (bản lỗi pool). Contract sẽ trả 0,5 CCD cho khách.
+4. Hoàn cọc x402 cũ (`refundStake`) không còn cần: cọc thật giờ nằm trong contract.
+
 ## 0t. ✅ Đánh giá kiểu giám khảo + cải thiện tự làm (05/12)
 
 Bản đánh giá và thứ tự làm: `Tailieu/Danh-gia-giam-khao.md`. Đã làm và push (CI xanh):

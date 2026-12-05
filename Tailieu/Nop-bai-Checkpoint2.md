@@ -14,7 +14,7 @@ MandateGate lets a company's AI DevOps agent work on a customer's infrastructure
 The agent stays unchanged (we run HolmesGPT, the open-source SRE agent; Claude Code works too). Every tool call goes through the customer's gateway, which checks on Concordium testnet, before anything runs:
 1. Identity: the agent is registered in the Agent Registry (#1505), carries a valid Verified by Concordium badge, and signs each call with its CIS-8-bound key.
 2. Mandate: its owner (Acme Ops) issued a scoped, time-limited work order, anchored on chain and revocable; the gateway follows revocations block by block and fails closed.
-3. Payment as a stake: privileged actions cost 0.5 CCD from the agent's own wallet via x402, within the work order's budget, settled only after approval. After the action the gateway checks the outcome on the customer's systems (right version, replicas ready, clean logs) and records it: healthy, the stake goes back to the agent; not healthy, the customer keeps it.
+3. Skin in the game: the provider posts a performance bond per work order in our own smart contract (Rust, verifiable build), which checks with the Agent Registry that the provider owns the agent. Deploys are refused without a live bond. After each deploy the gateway checks the outcome on the customer's systems (right version, replicas ready, no errors since the deploy) and records it in the contract: unhealthy, the contract pays part of the bond to the customer at once; the rest always goes back to the provider when the work order ends. The contract keeps every agent's record across all customers, readable by any future customer. Privileged actions are also paid from the agent's own wallet via x402 (0.5 CCD, within the work order's budget, settled only after approval).
 4. Human approval: deploys are held until the engineer named in the work order approves exactly that action with a Concordium ID proof from the ID App or the Browser Wallet (Verify & Access V1, the action's digest as ResourceID). The approval page recomputes that digest in the browser, so what the engineer reads is what they sign. Only age and, for a named engineer, first and last name are disclosed, to the customer's gateway only.
 5. Record: every request, decision, approval, payment and execution is hash-chained and anchored on chain before risky actions run.
 
@@ -22,7 +22,9 @@ The customer also knows who stands behind the agents: the account that owns them
 
 Agents can delegate: HolmesGPT hands "watch Payments for 30 minutes, at most 2 restarts" to a registered sub-agent (#1558) with a signed delegation that can only narrow its own mandate; the gateway checks the chain on every call, and stopping the parent stops the child.
 
-Each agent builds a track record (actions, refusals, approvals, healthy outcomes) that traces back to anchored records.
+Each agent builds a track record: per customer from the anchored audit log, and across customers in the bond contract.
+
+Judges can check everything without a wallet: `pnpm verify:testnet` re-checks 19 on-chain facts from a public node, and `pnpm attacks` runs 13 attacks against the real gateway (impersonation, tampering, replay, forged or revoked work orders, prompt injection, no bond, wrong engineer, proof for another action, compromised approval page...), all refused. See JUDGING.md.
 
 The customer sees it all live on a dashboard (plain English or Vietnamese, with an audit view), approves from it, chats with HolmesGPT in an Agent console, and can stop any agent with a kill switch whose stop is anchored on chain. Customer B's systems are a real Kubernetes cluster (kind).
 ```
@@ -58,6 +60,7 @@ Live agent verification page: https://dholmes0207.github.io/concordium-trusted-a
 - Register Data anchors: work orders, revocations, the provider record (sent by the agents' owner account) and the audit log head (EU AI Act Article 12 style record keeping).
 - Sponsored transactions: the gateway pays fees for work-order anchors and payments.
 - MCP: agents reach the gateway over MCP without modification.
+- Smart contract (our own, Rust/concordium-std, verifiable build): the performance bond contract <13261,0>; cross-contract call to the Agent Registry (balanceOf) to check the provider owns the agent; holds CCD, pays the customer on unhealthy outcomes, releases the rest to the provider; per-agent record across customers.
 ```
 
 ## Your path to mainnet

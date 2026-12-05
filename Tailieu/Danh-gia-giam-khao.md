@@ -75,6 +75,22 @@ Câu hỏi ở mục 2, trạng thái hiện tại:
 4. Khách thứ hai biết agent đáng tin: **một nửa** (có hồ sơ, chưa dùng chung).
 5. Phí mainnet: **giải thích được**, chưa giải quyết.
 
+## 4c. Sau khi so với đối thủ và làm hướng "Performance bond" (05/12, chiều)
+
+So với ~94 đội, các đội mạnh nhất có ba thứ mà ta thiếu: smart contract tự quyết, công cụ để giám khảo tự kiểm không cần ví,
+và màn "thử phá nó". Cả ba đã làm:
+
+| Tiêu chí | 4b | Bây giờ | Vì sao |
+|---|---|---|---|
+| Depth of integration | 9 | 9,5 | Thêm contract Rust riêng: gọi chéo Agent Registry, giữ CCD, verifiable build |
+| Credible path to production | 8 | 8,5 | Cọc nằm trong contract, không còn nằm ở tài khoản gateway; lộ trình sang Protocol-Level Locks; đã đo phí |
+| It works | 8 | 8,5 | `verify:testnet` 19/19, `attacks` 13/13 (CI chạy); còn phải quay video |
+| Usefulness | 7,5 | 8 | Lời đáp cho "ai trả ai": cọc thực hiện như nhà thầu; hồ sơ dùng chung giữa các khách hàng (câu 4 đã trả lời) |
+| **Tổng /40** | 32,5 | **34,5** | Lên khoảng 35–36 nếu video gọn và có cảnh hỏng deploy → bồi thường |
+
+Câu hỏi khó còn lại: "khách có thể ghi kết quả gian lận để lấy cọc không?". Trả lời: mỗi lần chỉ lấy tối đa `slash_per_failure`
+do nhà cung cấp đặt; mỗi kết quả có hash bằng chứng trỏ về audit đã neo; hồ sơ khách công khai. Hướng production: thêm trọng tài.
+
 ## 5. Lỗi phát hiện khi tự kiểm (05/12)
 - **Dashboard tự báo lỗi thành vòng lặp khi gateway tắt** (hơn 176.000 lỗi trong console, tốn CPU): `report()` dùng `fetch` không bắt
   lỗi bất đồng bộ → `unhandledrejection` → lại `report()`. Đã sửa (bắt lỗi, không tự báo lỗi của chính nó, tối đa 10 lần/phút);
