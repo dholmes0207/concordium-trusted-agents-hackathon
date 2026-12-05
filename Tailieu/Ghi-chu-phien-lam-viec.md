@@ -2,6 +2,19 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0x. ✅ Thanh toán x402 bằng stablecoin EUDemo (PLT) + footer/header trang công khai (06/12)
+
+- **Trang công khai:** mỗi trang dashboard có khối tiêu đề (mô tả, nhãn Registry/Bond/giờ kiểm, nút theo trang) và footer một dòng mỏng; trang On-chain record có khung "At a glance" và dòng thanh toán EUDemo.
+- **EUDemo:** ví agent `4WZGyW…` và ví B `2zmbEk…` đã vào allow list (Identity 1, quốc tịch DK, qua `allowlist.testnet.concordium.com`), mỗi ví nhận 200 EUDemo.
+- **Code (commit fc2fc5c):** ngân sách phiếu giao việc có tài sản (`{ asset, maxSpend }`, vẫn đọc `{ maxSpendMicroCcd }` cũ; 15 phiếu cũ giữ nguyên hash); gateway `budget_asset_mismatch`; sub-agent phải cùng tài sản (`delegation_budget_asset_differs`); hoàn cọc bằng `sendTokenTransfer`; issuer mặc định 10 EUDemo; cấu hình live: 0,5 EUDemo mỗi hành động cấp 2.
+- **Live:** `x402-smoke.ts --asset EUDemo` → tx `d28dbd02…` (0,5 EUDemo agent → B, agent trả 0 CCD, B trả ~8,5 CCD phí). `pnpm verify:testnet` 20/20 (thêm retry khi node trả 502).
+- 93 TS test (13 core + 80 gateway) + 7 Rust; `pnpm attacks` 17/17; CI xanh; README/JUDGING/docs/site đã cập nhật.
+
+**Việc tiếp theo:**
+1. Trước khi chạy `pnpm demo:up` / quay video: phát hành phiếu giao việc mới có ngân sách EUDemo (`pnpm wo issue …`, 1 giao dịch neo, cần người dùng duyệt). Phiếu `current.json` cũ tính bằng CCD sẽ bị từ chối `budget_asset_mismatch`.
+2. Chạy một deploy thật qua gateway trả bằng EUDemo (có duyệt bằng ID App), rồi thêm tx vào docs.
+3. Kịch bản video, sandbox online (B1), tên miền (B2), B3 path-to-production, slides.
+
 ## 0w. ✅ Đăng nhập bằng Concordium ID (05/12, khuya)
 
 - Người dùng đang đăng nhập vào menu → **Liên kết Concordium ID** → đồng ý bằng ID App (quét QR, hoặc deep link trên điện thoại) hoặc Browser Wallet.
