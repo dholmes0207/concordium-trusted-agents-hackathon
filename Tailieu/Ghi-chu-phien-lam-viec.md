@@ -2,6 +2,29 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0v. ✅ Trang công khai mới + đăng nhập và phân quyền thật trong gateway (05/12, tối)
+
+- **Trang công khai (GitHub Pages):** tách thành trang giới thiệu `/` và dashboard `/dashboard/` có route riêng
+  (`#/overview`, `#/checks`, `#/bond`, `#/record`, `#/capabilities`, `#/verify`). Phong cách tối kiểu Web3, ghép từ các mẫu
+  Figma Community (Serendale.ai, Sales Management Dashboard, Financial Dashboard, Power BI). Vẫn đọc chain trực tiếp từ trình duyệt.
+  Mã dùng chung: `site/assets/chain.js`, `site/assets/app.css`.
+- **Đăng nhập và 5 vai trò, chặn ở gateway** (`packages/gateway/src/access.ts`; bật bằng `"access": { "enabled": true }`, đã bật trong live config):
+  Chủ sở hữu, Người duyệt, Lập trình viên, Kiểm toán, Người xem. Mật khẩu băm scrypt, cookie phiên HttpOnly + SameSite=Strict,
+  mã CSRF cho mọi thao tác ghi, giới hạn đăng nhập sai (5 lần/tài khoản, 20 lần/IP trong 15 phút). Đăng nhập, bị từ chối,
+  thêm người, đổi vai trò, khoá, đặt lại mật khẩu đều là bản ghi audit `access`. Kill switch ghi tên người bấm. `/mcp` của agent không đổi.
+- **Giao diện:** trang `/login` song ngữ; menu người dùng (hướng dẫn theo vai trò, tự mở lần đầu; "Đội ngũ & quyền" cho chủ sở hữu;
+  đổi mật khẩu; đăng xuất); nút kill switch, duyệt, console, tab Audit, onboarding chỉ hiện khi có quyền; dashboard đổi sang bảng màu mới.
+- **CLI:** `pnpm users list | add <tên> --role <vai trò> | reset <tên> | demo` (mật khẩu ghi vào file mode 600 trong `.data/gateway/`, không in ra).
+- **Giám khảo:** `pnpm attacks` giờ 17/17 (thêm: bấm kill switch khi chưa đăng nhập, Người xem bấm kill switch, request giả mạo từ trang khác, đoán mật khẩu).
+- Test: 88 TypeScript (12 core + 76 gateway) + 7 Rust.
+
+### Việc cần bạn khi chạy demo lần tới
+1. Khởi động lại `pnpm demo:up` (gateway đang chạy chưa có phân quyền). Lần đầu, gateway tạo tài khoản `admin`; mật khẩu dùng một lần
+   ở `.data/gateway/initial-admin.txt`, đổi khi đăng nhập lần đầu.
+2. Muốn quay cảnh đổi vai trò: `pnpm users demo` tạo 5 tài khoản (owner, approver, developer, auditor, newcomer); mật khẩu ở
+   `.data/gateway/demo-accounts.txt`. Xoá hoặc khoá các tài khoản này trước khi dùng thật.
+3. Duyệt bằng ID App không đổi: trang duyệt vẫn mở được bằng link; chỉ nút "Từ chối" cần đăng nhập với vai trò Người duyệt/Chủ sở hữu.
+
 ## 0u. ✅ Hướng mới: Performance bond (contract Rust) + công cụ cho giám khảo (05/12, chiều)
 
 Sau khi rà ~94 repo đối thủ (ghi chú riêng ở `~/hackathon-private/`, không đưa lên repo), hướng mới đã làm và push:

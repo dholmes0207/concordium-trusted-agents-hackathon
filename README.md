@@ -11,7 +11,7 @@
 
 | | |
 |---|---|
-| 🧑‍⚖️ **Judges: start here** | [JUDGING.md](JUDGING.md): `pnpm verify:testnet` (19 on-chain checks, no keys) · `pnpm attacks` (13 attacks, all refused) |
+| 🧑‍⚖️ **Judges: start here** | [JUDGING.md](JUDGING.md): `pnpm verify:testnet` (19 on-chain checks, no keys) · `pnpm attacks` (17 attacks, all refused) |
 | 🎥 **Demo video (≤ 3 min)** | *to come* |
 | 🔎 **CCDExplorer (testnet)** | Agent **#1505** ([register](https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65) · [pin card](https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba) · [CIS-8 key binding](https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a)) · badge `JyP9Y8gnY2peWyyQMsrAk` |
 | 🌐 **Agent page (live verification)** | https://dholmes0207.github.io/concordium-trusted-agents-hackathon/ (lead agent #1505) · [sub-agent #1558](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/?agent=1558) |
@@ -19,7 +19,7 @@
 | 🔒 **Performance bond contract** | [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0) · Rust, verifiable build ([source](contracts/mgate-bond/src/lib.rs)) |
 | 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
 
-> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. 78 TypeScript tests and 7 contract tests.
+> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway. 88 TypeScript tests and 7 contract tests.
 
 ---
 
@@ -107,10 +107,10 @@ Prerequisites: Node.js 22 (`.nvmrc`), pnpm 12. Keys never live in the repository
 
 ```bash
 pnpm install
-pnpm test             # 78 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, fake chain)
+pnpm test             # 88 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, sign-in and roles, fake chain)
 pnpm typecheck
 pnpm verify:testnet   # re-checks the on-chain evidence from a public node (no keys)
-pnpm attacks          # judge mode: 13 attacks against the gateway, each refused
+pnpm attacks          # judge mode: 17 attacks against the gateway and its dashboard, each refused
 (cd contracts/mgate-bond && cargo test)   # 7 contract tests (Rust; modules are in contracts/dist, rebuild with contracts/build.sh)
 ```
 
@@ -141,6 +141,31 @@ Live run against testnet with the approval flow (sends VRA, VAA and `MGATE-AUD` 
 LIVE_APPROVAL=1 pnpm --filter @mandate-gate/gateway exec tsx scripts/testnet-e2e.ts <work-order.json> <start height>
 pnpm --filter @mandate-gate/gateway verify-audit <audit dir>      # log vs. on-chain anchors, read only
 ```
+
+### Dashboard sign-in and roles
+
+With `"access": { "enabled": true }` in the gateway config (on in `gateway.config.live.json`), the dashboard at
+`/dashboard` needs sign-in. At the first start the gateway creates the owner account `admin` with a one-time password
+in `.data/gateway/initial-admin.txt` (mode 600). The owner adds people under **Team & access**, or from the shell:
+
+```bash
+pnpm users list
+pnpm users add minh.tran --role approver --name "Minh Tran"   # one-time password goes to .data/gateway/new-passwords.txt
+pnpm users demo                                               # one account per role for a demo (.data/gateway/demo-accounts.txt)
+```
+
+| Role | Can |
+|---|---|
+| Owner | everything: team and roles, provider onboarding, kill switch, agent console, approvals, audit, error log |
+| Approver | approval requests (the approval itself still needs the named engineer's Concordium ID proof), kill switch, audit |
+| Developer | agent console, audit view, error log |
+| Auditor | read-only audit view and on-chain proofs |
+| Viewer | the plain overview, with a guide for newcomers |
+
+Every check is done by the gateway, not the page. Passwords are scrypt hashes; sessions are HttpOnly, SameSite=Strict
+cookies with a CSRF token on every write; failed sign-ins are rate-limited; sign-ins, refusals and every change to
+people or roles are audit records in the same hash chain as the agents' actions. The agents' own path (`/mcp`) is not
+affected: agents prove themselves with their signatures and work orders.
 
 Then register `packages/agent-proxy` as a stdio MCP server in your agent (for Claude Code: `claude mcp add mandate-gate -- pnpm --dir packages/agent-proxy start`).
 

@@ -160,9 +160,9 @@
       <section class="panel s5"><div class="ph"><div><h2>Two commands</h2><p>No wallet, nothing spent.</p></div><a class="act" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
         <div style="display:grid;gap:12px">
           <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 19 facts on chain from a public node: ownership, work order anchors, approval proofs, the x402 payment, the audit anchor and this bond contract.</p></div>
-          <div class="cmd"><div class="r"><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div><p>Runs 13 attacks against the real gateway code. All are refused, and CI runs it on every push.</p></div>
+          <div class="cmd"><div class="r"><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div><p>Runs 17 attacks against the real gateway and its dashboard. All are refused, and CI runs it on every push.</p></div>
         </div></section>
-      <section class="panel s7"><div class="ph"><div><h2>The 13 attacks</h2><p>What <code>pnpm attacks</code> tries, and how the gateway refuses it</p></div></div>
+      <section class="panel s7"><div class="ph"><div><h2>The 17 attacks</h2><p>What <code>pnpm attacks</code> tries, and how the gateway refuses it</p></div></div>
         <table><thead><tr><th>#</th><th>Attack</th><th>Refused with</th></tr></thead><tbody>${ATTACKS.map(([a, r], i) => `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td class="t">${esc(a)}</td><td><code>${esc(r)}</code></td></tr>`).join('')}</tbody></table></section>`,
   };
   const ATTACKS = [
@@ -172,7 +172,8 @@
     ['Provider revoked the work order', 'work_order_revoked'], ['Customer pressed the kill switch', 'work_order_suspended_by_customer'],
     ['Deploy with no performance bond', 'bond_missing'], ['A verified person who is not the named engineer approves', 'approver_not_named_in_work_order'],
     ['Approval proof made for another action', 'resource_id_is_not_the_action_digest'], ['Compromised approval page shows another action', 'approve button disabled'],
-    ['The engineer says no', 'rejected_by_approver'],
+    ['The engineer says no', 'rejected_by_approver'], ['Kill switch pressed without signing in', 'sign_in_required'],
+    ['A viewer presses the kill switch', 'forbidden'], ['Cross-site request from another website', 'csrf'], ['Password guessing on the owner account', 'locked'],
   ];
   function bars() {
     const t = (b().healthy || 0) + (b().failed || 0);

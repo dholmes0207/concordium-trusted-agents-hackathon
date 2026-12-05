@@ -24,9 +24,9 @@ Agents can delegate: HolmesGPT hands "watch Payments for 30 minutes, at most 2 r
 
 Each agent builds a track record: per customer from the anchored audit log, and across customers in the bond contract.
 
-Judges can check everything without a wallet: `pnpm verify:testnet` re-checks 19 on-chain facts from a public node, and `pnpm attacks` runs 13 attacks against the real gateway (impersonation, tampering, replay, forged or revoked work orders, prompt injection, no bond, wrong engineer, proof for another action, compromised approval page...), all refused. See JUDGING.md.
+Judges can check everything without a wallet: `pnpm verify:testnet` re-checks 19 on-chain facts from a public node, and `pnpm attacks` runs 17 attacks against the real gateway and its dashboard (impersonation, tampering, replay, forged or revoked work orders, prompt injection, no bond, wrong engineer, proof for another action, compromised approval page, a viewer or an outside website pressing the kill switch, password guessing...), all refused. See JUDGING.md.
 
-The customer sees it all live on a dashboard (plain English or Vietnamese, with an audit view), approves from it, chats with HolmesGPT in an Agent console, and can stop any agent with a kill switch whose stop is anchored on chain. Customer B's systems are a real Kubernetes cluster (kind).
+The customer's team sees it all live on a dashboard with sign-in and five roles enforced by the gateway (owner, approver, developer, auditor, viewer; every sign-in and role change is in the audit log), in plain English or Vietnamese with an audit view, approves from it, chats with HolmesGPT in an Agent console, and can stop any agent with a kill switch whose stop is anchored on chain. Customer B's systems are a real Kubernetes cluster (kind).
 ```
 
 ## Code

@@ -39,7 +39,7 @@ jobs:
       - name: Unit and end-to-end tests (offline; no testnet access needed)
         run: pnpm test
 
-      - name: Judge mode (13 attacks against a real gateway, chain side in memory)
+      - name: Judge mode (17 attacks against a real gateway, chain side in memory)
         run: pnpm attacks
 
       - name: Typecheck the browser code (approval and onboarding pages)
