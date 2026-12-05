@@ -5,195 +5,285 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MandateGate Agent</title>
 <meta name="description" content="Live verification of the MandateGate demo agents on Concordium testnet: Agent Registry identity, badge, and the performance bond the provider has at stake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --text: #14181f; --muted: #5b6573;
-    --line: #e2e6ec; --accent: #2f6bff; --accent-soft: #e8efff; --ok: #138a52; --ok-soft: #e4f5ec;
-    --bad: #c2362f; --bad-soft: #fbe9e8; --wait: #8a6a12; --wait-soft: #fbf3dc;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --radius: 14px;
+    --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f2f4f7; --line: #e5e8ee; --line-strong: #d6dae2;
+    --text: #0f1218; --muted: #5d6573; --faint: #8a92a0;
+    --accent: #2f5bea; --accent-soft: #eaf0ff;
+    --ok: #12865a; --ok-soft: #e3f4ec; --bad: #c43b33; --bad-soft: #fbeaea; --wait: #9a7412; --wait-soft: #fbf3dc;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 16px;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0d1016; --surface: #151a22; --surface-2: #1b212b; --text: #e8ecf2; --muted: #9aa5b4;
-      --line: #262e3a; --accent: #6c9bff; --accent-soft: #1a2640; --ok: #4fd08f; --ok-soft: #12291f;
-      --bad: #ff7a72; --bad-soft: #33191a; --wait: #f0c95a; --wait-soft: #2e2611;
+      --bg: #0b0d12; --surface: #12151c; --surface-2: #181c25; --line: #20252f; --line-strong: #2c3240;
+      --text: #e8ebf1; --muted: #949cab; --faint: #6b7383;
+      --accent: #6d95ff; --accent-soft: #19223a;
+      --ok: #3ecf8e; --ok-soft: #10261d; --bad: #ff7b72; --bad-soft: #2d1718; --wait: #f0c95a; --wait-soft: #2a2412;
     }
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.5; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
-  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; flex-wrap: wrap; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; }
-  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; }
-  .net { font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--surface); }
-  .net::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--wait); margin-right: 6px; vertical-align: 1px; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
-  .hero { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; }
-  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; }
-  h1 { font-size: clamp(24px, 4vw, 34px); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
-  .desc { color: var(--muted); margin: 0; max-width: 62ch; }
-  .verdict { min-width: 210px; border-radius: 12px; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface-2); text-align: left; }
-  .verdict .label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .verdict .value { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 8px; }
-  .verdict.ok { background: var(--ok-soft); border-color: transparent; } .verdict.ok .value { color: var(--ok); }
-  .verdict.bad { background: var(--bad-soft); border-color: transparent; } .verdict.bad .value { color: var(--bad); }
-  .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
-  .kv { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
-  .kv .k { font-size: 12px; color: var(--muted); }
-  .kv .v { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-  h2 { font-size: 18px; margin: 34px 0 12px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); font-size: 14px; margin: -6px 0 14px; }
-  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .check { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-  .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--wait-soft); color: var(--wait); }
-  .check.ok .dot { background: var(--ok-soft); color: var(--ok); }
-  .check.bad .dot { background: var(--bad-soft); color: var(--bad); }
-  .check .t { font-weight: 600; }
-  .check .d { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-  .check .src { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .skill { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .skill code { font-family: var(--mono); font-size: 13px; background: var(--accent-soft); color: var(--accent); padding: 2px 6px; border-radius: 6px; }
-  .skill p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
-  .tag { display: inline-block; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin: 8px 4px 0 0; color: var(--muted); }
-  .tag.warn { color: var(--wait); border-color: var(--wait); }
-  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
-  .mono, td .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
-  .layers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-  .stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
-  .stat .n { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
-  .stat .l { font-size: 12px; color: var(--muted); }
-  .stat.good .n { color: var(--ok); } .stat.paid .n { color: var(--bad); }
-  pre.cmd { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-family: var(--mono); font-size: 13px; margin: 10px 0 0; overflow-x: auto; }
-  .layer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .layer b { display: block; margin-bottom: 4px; }
-  .layer span { color: var(--muted); font-size: 13px; }
-  .layer .st { display: inline-block; margin-top: 8px; font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--ok-soft); color: var(--ok); }
-  .layer .st.next { background: var(--wait-soft); color: var(--wait); }
-  footer { margin-top: 40px; color: var(--muted); font-size: 13px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
-  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .btn:hover { border-color: var(--accent); }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-  .small { font-size: 12px; color: var(--muted); }
+  code, .mono { font-family: var(--mono); font-size: 0.86em; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+
+  /* Top bar */
+  .bar { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .bar .wrap { display: flex; align-items: center; gap: 20px; height: 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .nav { display: flex; gap: 18px; margin-left: auto; font-size: 14px; }
+  .nav a { color: var(--muted); }
+  .nav a:hover { color: var(--text); text-decoration: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--wait); }
+
+  /* Hero */
+  .hero { padding: 64px 0 36px; }
+  .kicker { font-size: 13px; font-weight: 500; color: var(--accent); margin: 0 0 12px; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 16px; font-weight: 700; }
+  .lead { font-size: 17px; color: var(--muted); max-width: 60ch; margin: 0; }
+
+  /* Sections */
+  section.block { padding: 44px 0 8px; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  h2 { font-size: 20px; letter-spacing: -0.015em; margin: 0; font-weight: 600; }
+  .intro { color: var(--muted); margin: -8px 0 20px; max-width: 64ch; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .pad { padding: 24px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; color: var(--muted); }
+
+  /* Agent card */
+  .agent-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .switch { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+  .switch a { padding: 5px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .switch a:hover { text-decoration: none; color: var(--text); }
+  .switch a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .verdict { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 6px 14px; background: var(--wait-soft); color: var(--wait); }
+  .verdict.ok { background: var(--ok-soft); color: var(--ok); }
+  .verdict.bad { background: var(--bad-soft); color: var(--bad); }
+  .agent-name { font-size: 24px; letter-spacing: -0.02em; margin: 20px 0 6px; font-weight: 600; }
+  .agent-desc { color: var(--muted); margin: 0; max-width: 64ch; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 22px 0 0; border-top: 1px solid var(--line); }
+  .facts div { padding: 14px 16px 0 0; min-width: 0; }
+  .facts dt { font-size: 12px; color: var(--faint); margin-bottom: 2px; }
+  .facts dd { margin: 0; font-family: var(--mono); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .checks li { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: start; padding: 13px 24px; border-bottom: 1px solid var(--line); }
+  .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-top: 2px; background: var(--wait-soft); color: var(--wait); }
+  .ok > .ic { background: var(--ok-soft); color: var(--ok); }
+  .bad > .ic { background: var(--bad-soft); color: var(--bad); }
+  .checks .t { font-weight: 500; font-size: 14px; }
+  .checks .d { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .checks .src { font-size: 12px; color: var(--faint); white-space: nowrap; padding-top: 2px; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 12px; font: 500 13px var(--sans); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Pipeline */
+  .pipeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; counter-reset: step; }
+  .pipeline li { position: relative; padding: 0 14px 0 0; }
+  .pipeline li::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line-strong); font-size: 13px; font-weight: 600; color: var(--accent); position: relative; z-index: 1; }
+  .pipeline li::after { content: ""; position: absolute; top: 15px; left: 30px; right: 0; height: 1px; background: var(--line-strong); }
+  .pipeline li:last-child::after { display: none; }
+  .pipeline b { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 15px; }
+  .pipeline span { color: var(--muted); font-size: 13px; line-height: 1.5; display: block; }
+  .pipeline li.hl::before { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Bond */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat { padding: 22px 24px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat .n { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat .n small { font-size: 16px; color: var(--faint); font-weight: 500; }
+  .stat .l { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .n .g { color: var(--ok); } .n .r { color: var(--bad); }
+  .bond-meta { border-top: 1px solid var(--line); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+  .bond-meta b { color: var(--text); font-weight: 500; }
+  .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 22px; }
+  .flow div { border-left: 2px solid var(--line-strong); padding-left: 14px; }
+  .flow b { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .flow span { font-size: 13px; color: var(--muted); }
+
+  /* Skills */
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows li { display: grid; grid-template-columns: 150px 1fr auto; gap: 16px; align-items: baseline; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  .rows li:last-child { border-bottom: 0; }
+  .rows .id { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .rows .nm { font-weight: 500; font-size: 14px; }
+  .rows .ds { color: var(--muted); font-size: 13px; }
+  .tag { font-size: 12px; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
+  .tag.warn { background: var(--wait-soft); color: var(--wait); }
+
+  /* Verify */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .two .card { display: flex; flex-direction: column; }
+  .two h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .two p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; flex: 1; }
+  .cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-family: var(--mono); font-size: 13px; }
+  .cmd button { border: 0; background: none; color: var(--muted); font: 500 12px var(--sans); cursor: pointer; padding: 2px 4px; }
+  .cmd button:hover { color: var(--accent); }
+
+  /* Record */
+  .tx li { grid-template-columns: 150px 1fr auto; }
+  .tx .hash { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+
+  footer { margin: 56px 0 0; padding: 24px 0 40px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  footer nav { display: flex; gap: 16px; }
+
   @media (max-width: 760px) {
-    .hero { grid-template-columns: 1fr; }
-    .meta, .grid2 { grid-template-columns: 1fr; }
+    .nav { display: none; }
+    .pill { margin-left: auto; }
+    .hero { padding: 40px 0 24px; }
+    .head { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .facts { grid-template-columns: 1fr; }
+    .checks li { grid-template-columns: 22px 1fr; padding: 13px 18px; }
+    .checks .src { display: none; }
+    .card-foot, .bond-meta { padding: 14px 18px; }
+    .pad { padding: 18px; }
+    .pipeline { grid-template-columns: 1fr; gap: 18px; }
+    .pipeline li { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; padding: 0; }
+    .pipeline li::after { top: 30px; bottom: -18px; left: 15px; right: auto; width: 1px; height: auto; }
+    .pipeline b { margin: 4px 0 2px; grid-column: 2; }
+    .pipeline span { grid-column: 2; }
     .stats { grid-template-columns: 1fr 1fr; }
-    .layers { grid-template-columns: 1fr 1fr; }
-    .check { grid-template-columns: 26px 1fr; }
-    .check .src { grid-column: 2; }
-    th:nth-child(3), td:nth-child(3) { display: none; }
+    .stat { padding: 18px; border-bottom: 1px solid var(--line); }
+    .stat:nth-child(2n) { border-right: 0; }
+    .stat:nth-child(n+3) { border-bottom: 0; }
+    .flow, .two { grid-template-columns: 1fr; }
+    .rows li, .tx li { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 13px 18px; }
+    .rows li > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="brand"><div class="logo" aria-hidden="true">M</div>MandateGate</div>
-    <span class="net">Concordium testnet</span>
-  </header>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="logo" aria-hidden="true">M</span>MandateGate</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#agent">Agent</a><a href="#how">How it works</a><a href="#bond">Bond</a><a href="#verify">Verify</a>
+      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">GitHub ↗</a>
+    </nav>
+    <span class="pill">Concordium testnet</span>
+  </div>
+</header>
 
-  <section class="card hero" aria-labelledby="agent-name">
-    <div>
-      <p class="eyebrow">AI agent · CIS-8004 token <span id="token-id">#1505</span> · <a href="?agent=1505" id="sw-1505">lead agent #1505</a> · <a href="?agent=1558" id="sw-1558">sub-agent #1558</a></p>
-      <h1 id="agent-name">Mandate Gate Demo – DevOps Agent</h1>
-      <p class="desc" id="agent-desc">Loading the Agent Card…</p>
-      <div class="meta">
-        <div class="kv"><div class="k">Owner (company A)</div><div class="v" id="owner">…</div></div>
-        <div class="kv"><div class="k">Badge</div><div class="v" id="badge">JyP9Y8gnY2peWyyQMsrAk</div></div>
-        <div class="kv"><div class="k">Signing key (CIS-8)</div><div class="v" id="sigkey">0xA3198Ee065B9f633aa36030C34310836Bf37c650 · eip155:84532</div></div>
+<main class="wrap">
+  <section class="hero">
+    <p class="kicker">Customer-side checkpoint for AI agents</p>
+    <h1>No proof on Concordium,<br>no action.</h1>
+    <p class="lead">Before an AI agent touches a customer's production systems, it has to prove who it is, what it may do,
+      which engineer approved it, and that its provider has money at stake. This page checks the demo agents live from testnet.</p>
+  </section>
+
+  <section id="agent" class="card" aria-labelledby="agent-name">
+    <div class="pad">
+      <div class="agent-top">
+        <nav class="switch" aria-label="Agent">
+          <a href="?agent=1505" id="sw-1505">#1505 Lead agent</a>
+          <a href="?agent=1558" id="sw-1558">#1558 Sub-agent</a>
+        </nav>
+        <span class="verdict" id="verdict" role="status" aria-live="polite">Checking…</span>
+      </div>
+      <h2 class="agent-name" id="agent-name">Mandate Gate Demo – DevOps Agent</h2>
+      <p class="agent-desc" id="agent-desc">Loading the Agent Card…</p>
+      <dl class="facts">
+        <div><dt>Owner (company A)</dt><dd id="owner">…</dd></div>
+        <div><dt>Concordium badge</dt><dd id="badge">…</dd></div>
+        <div><dt>Signing key (CIS-8)</dt><dd id="sigkey">…</dd></div>
+      </dl>
+    </div>
+    <ul class="checks" id="checks"></ul>
+    <div class="card-foot">
+      <span class="small" id="check-sum">Checks run in your browser: Agent Registry indexer, Concordium badge API, and the card itself.</span>
+      <button class="btn" id="recheck" type="button">↻ Run again</button>
+    </div>
+  </section>
+
+  <section id="how" class="block">
+    <div class="head"><h2>How every call is checked</h2><span class="small">All five run live on testnet</span></div>
+    <ol class="pipeline">
+      <li><b>Identity</b><span>Registered agent, pinned card, each call signed with its CIS-8 key.</span></li>
+      <li><b>Mandate</b><span>A signed, scoped work order anchored on chain, revocable at any block.</span></li>
+      <li class="hl"><b>Bond</b><span>The provider has CCD at stake; a failed deploy pays the customer.</span></li>
+      <li><b>Approval</b><span>The named engineer approves each risky action with Concordium ID.</span></li>
+      <li><b>Audit</b><span>Every decision hash-chained and anchored before it runs.</span></li>
+    </ol>
+  </section>
+
+  <section id="bond" class="block">
+    <div class="head"><h2>Performance bond</h2><a class="small" href="https://ccdexplorer.io/testnet/instance/13261/0">Contract &lt;13261,0&gt; ↗</a></div>
+    <p class="intro">The provider posts CCD per work order in our smart contract. Deploys without a live bond are refused,
+      and the outcome of each deploy is recorded on chain, for every future customer to see.</p>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="n" id="b-bonds">–</div><div class="l">bonds posted</div></div>
+        <div class="stat"><div class="n" id="b-customers">–</div><div class="l">customers</div></div>
+        <div class="stat"><div class="n" id="b-deploys">–</div><div class="l">deploys healthy / failed</div></div>
+        <div class="stat"><div class="n" id="b-slashed">–</div><div class="l">CCD paid to customers</div></div>
+      </div>
+      <div class="bond-meta">
+        <span id="bond-agent">Agent #1505 across all customers</span>
+        <span>Bonded in total <b id="b-bonded">–</b></span>
+        <span>Trusts registry <b id="b-registry">–</b></span>
+        <span id="bond-src">Reading the contract…</span>
       </div>
     </div>
-    <div class="verdict" id="verdict" role="status" aria-live="polite">
-      <div class="label">Verified by Concordium</div>
-      <div class="value" id="verdict-value">Checking…</div>
-      <div class="small" id="verdict-time"></div>
+    <div class="flow">
+      <div><b>1 · Post</b><span>The contract asks the Agent Registry that the poster really owns the agent.</span></div>
+      <div><b>2 · Check</b><span>After each deploy the customer's gateway checks version, replicas and errors.</span></div>
+      <div><b>3 · Settle</b><span>Unhealthy: part of the bond goes to the customer at once. The rest returns to the provider.</span></div>
+    </div>
+    <p class="small" style="margin:18px 0 0">Source: <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">contracts/mgate-bond</a> (Rust, verifiable build,
+      <a href="https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611">module 514a3eee…</a>). Read with <code>view_agent</code> from a public node, no keys.</p>
+  </section>
+
+  <section id="skills" class="block">
+    <div class="head"><h2>What the agent may do</h2><span class="small">From its A2A Agent Card</span></div>
+    <ul class="card rows" id="skills-list"><li><span class="ds">Loading…</span></li></ul>
+  </section>
+
+  <section id="verify" class="block">
+    <div class="head"><h2>Check it yourself</h2><a class="small" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
+    <p class="intro">No wallet needed, nothing is spent.</p>
+    <div class="two">
+      <div class="card pad">
+        <h3>Re-check the evidence on chain</h3>
+        <p>19 facts from a public node: agent ownership, work order anchors, the approval proof, the x402 payment, the audit anchor and the bond contract.</p>
+        <div class="cmd"><span>pnpm verify:testnet</span><button type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div>
+      </div>
+      <div class="card pad">
+        <h3>Try to break the gateway</h3>
+        <p>13 attacks against the real gateway: impersonation, replay, forged work orders, prompt injection, no bond, wrong engineer… All refused, in CI on every push.</p>
+        <div class="cmd"><span>pnpm attacks</span><button type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div>
+      </div>
     </div>
   </section>
 
-  <h2>Live checks</h2>
-  <p class="sub">Run in your browser each time this page loads. The card hash is computed here, not taken from a service.</p>
-  <ul class="checks" id="checks"></ul>
-  <div class="row">
-    <button class="btn" id="recheck" type="button">Run the checks again</button>
-    <span class="small">Sources: Concordium Agent Registry indexer and badge check (read-only), and the card itself.</span>
-  </div>
-
-  <h2>What this agent can do</h2>
-  <p class="sub">Skills declared in its A2A Agent Card. Every call goes through the customer's MandateGate gateway.</p>
-  <div class="grid2" id="skills"></div>
-
-  <h2>How MandateGate holds it accountable</h2>
-  <div class="layers">
-    <div class="layer"><b>L1 Identity</b><span>Registered agent, pinned card, request signed by its CIS-8 key.</span><br><span class="st">Live</span></div>
-    <div class="layer"><b>L2 Mandate</b><span>Signed, scoped, revocable work order anchored on chain.</span><br><span class="st">Live</span></div>
-    <div class="layer"><b>Bond</b><span>The provider has CCD at stake in our contract; a failed deploy pays the customer.</span><br><span class="st">Live</span></div>
-    <div class="layer"><b>L3 Approval</b><span>A named engineer approves each risky action with Concordium ID.</span><br><span class="st">Live</span></div>
-    <div class="layer"><b>L4 Audit</b><span>Every decision logged, hash-chained and anchored.</span><br><span class="st">Live</span></div>
-  </div>
-
-  <h2>Performance bond</h2>
-  <p class="sub">The provider posts a bond for each work order in our smart contract <a href="https://ccdexplorer.io/testnet/instance/13261/0">&lt;13261,0&gt;</a>.
-    The contract asks the Agent Registry that the poster owns the agent. Deploys without a live bond are refused. After each deploy the customer's
-    gateway checks the outcome and records it in the contract: an unhealthy deploy pays part of the bond to the customer at once; the rest goes back
-    to the provider when the work order ends. This record covers all customers, read live from the contract now.</p>
-  <section class="card" aria-labelledby="bond-title">
-    <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="bond-title">Agent <span id="bond-agent">#1505</span> across all customers</strong>
-      <span class="small" id="bond-src">Reading the contract…</span>
-    </div>
-    <div class="stats">
-      <div class="stat"><div class="n" id="b-bonds">…</div><div class="l">bonds posted</div></div>
-      <div class="stat"><div class="n" id="b-customers">…</div><div class="l">customers</div></div>
-      <div class="stat good"><div class="n" id="b-healthy">…</div><div class="l">deploys healthy</div></div>
-      <div class="stat" id="s-failed"><div class="n" id="b-failed">…</div><div class="l">deploys failed</div></div>
-      <div class="stat"><div class="n" id="b-bonded">…</div><div class="l">CCD bonded in total</div></div>
-      <div class="stat" id="s-slashed"><div class="n" id="b-slashed">…</div><div class="l">CCD paid to customers</div></div>
-      <div class="stat"><div class="n" id="b-registry">…</div><div class="l">registry it trusts</div></div>
-      <div class="stat"><div class="n" id="b-total">…</div><div class="l">bonds in the contract</div></div>
-    </div>
-    <p class="small" style="margin:14px 0 0">Read with <code>view_agent</code> and <code>view_config</code> from <span class="mono">grpc.testnet.concordium.com</span>, no keys.
-      Source: <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">contracts/mgate-bond</a> (Rust, verifiable build:
-      <a href="https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611">module 514a3eee…</a>).</p>
+  <section id="record" class="block">
+    <div class="head"><h2>On-chain record</h2><span class="small">ccdexplorer.io</span></div>
+    <ul class="card rows tx" id="txrows"></ul>
   </section>
-
-  <h2>Check it yourself</h2>
-  <p class="sub">Two commands for judges and future customers. Neither needs a wallet or spends anything.</p>
-  <div class="grid2">
-    <div class="skill"><strong>Re-check the evidence on chain</strong>
-      <pre class="cmd">pnpm install
-pnpm verify:testnet</pre>
-      <p>Checks 19 facts from a public node: agent ownership, work order and revocation anchors, the approval request and proof, the x402 payment, the audit anchor before the deploy, and this bond contract.</p></div>
-    <div class="skill"><strong>Try to break the gateway</strong>
-      <pre class="cmd">pnpm attacks</pre>
-      <p>Runs 13 attacks against the real gateway code (impersonation, tampering, replay, forged or revoked work orders, prompt injection, no bond, wrong engineer, proof for another action…). All are refused; CI runs it on every push.
-        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a></p></div>
-  </div>
-
-  <h2>On-chain record</h2>
-  <table>
-    <thead><tr><th>Step</th><th>Transaction</th><th>What it does</th></tr></thead>
-    <tbody id="txrows">
-    </tbody>
-  </table>
 
   <footer>
-    <span>Built for the Concordium Trusted Agents Hackathon (Encode Club × Concordium).</span>
-    <span>
-      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a> ·
-      <a id="card-link" href="https://raw.githubusercontent.com/dholmes0207/concordium-trusted-agents-hackathon/main/agent-card/mandate-gate-devops-agent.json">Agent Card (JSON)</a> ·
+    <span>Built for the Concordium Trusted Agents Hackathon · Encode Club × Concordium</span>
+    <nav>
+      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a>
+      <a id="card-link" href="#">Agent Card (JSON)</a>
       <a href="https://testnet-agent-registry.concordium.com/dashboard">Agent Registry</a>
-    </span>
+    </nav>
   </footer>
-</div>
+</main>
 
 <script>
 (() => {
@@ -202,24 +292,20 @@ pnpm verify:testnet</pre>
   const TX = 'https://ccdexplorer.io/testnet/transaction/';
   const AGENTS = {
     1505: { key: '0xA3198Ee065B9f633aa36030C34310836Bf37c650', badge: 'JyP9Y8gnY2peWyyQMsrAk', card: RAW + 'mandate-gate-devops-agent.json', txs: [
-      ['Register agent', '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', 'CIS-8004 <code>register</code>: mints agent #1505 to company A'],
-      ['Pin Agent Card', '50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
-      ['Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A'],
-      ['Bond contract', '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', 'Performance bond contract &lt;13261,0&gt; created, bound to the Agent Registry &lt;12802,0&gt;'],
-      ['Post a bond', '57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969', '<code>post</code> by company A: the contract checked with the registry that A owns #1505'],
-      ['Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', '<code>release</code> by the customer: the rest went back to the provider']] },
+      ['Register agent', '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', 'CIS-8004 <code>register</code> mints agent #1505 to company A'],
+      ['Pin Agent Card', '50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba', '<code>setAgentURI</code> puts the card URL and SHA-256 on chain'],
+      ['Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 <code>registerExternalKey</code> binds the EVM key to company A'],
+      ['Create bond contract', '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', 'Contract &lt;13261,0&gt;, bound to the Agent Registry &lt;12802,0&gt;'],
+      ['Post a bond', '57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969', 'Company A posts; the contract checks it owns #1505'],
+      ['Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', 'The customer releases; the rest returns to the provider']] },
     1558: { key: '0x7bd7Bbf443Fdd5360E0C0A170f2C62D0903e470C', badge: 'JyP9UJWGpyTLGwXtu4TKN', card: RAW + 'mandate-gate-payments-watcher.json', txs: [
-      ['Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 <code>register</code>: mints agent #1558 to company A'],
-      ['Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
-      ['Bind signing key', '37121d6358a0c7b5deecdc271c281fd868cedef96d2a1fe006232241b435251c', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A; it signs only under delegations from #1505']] },
+      ['Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 <code>register</code> mints agent #1558 to company A'],
+      ['Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', '<code>setAgentURI</code> puts the card URL and SHA-256 on chain'],
+      ['Bind signing key', '37121d6358a0c7b5deecdc271c281fd868cedef96d2a1fe006232241b435251c', 'CIS-8 key bound to company A; it signs only under delegations from #1505']] },
   };
-  const TOKEN_ID = AGENTS[new URLSearchParams(location.search).get('agent')] ? Number(new URLSearchParams(location.search).get('agent')) : 1505;
-  const { badge: BADGE, card: CARD_URL, txs: TXS } = AGENTS[TOKEN_ID];
-  document.getElementById('token-id').textContent = '#' + TOKEN_ID;
-  document.getElementById('badge').textContent = BADGE;
-  document.getElementById('sigkey').textContent = AGENTS[TOKEN_ID].key + ' · eip155:84532';
-  document.getElementById('sw-' + TOKEN_ID).style.fontWeight = '700';
-  document.getElementById('txrows').innerHTML = TXS.map(([step, h, what]) => '<tr><td>' + step + '</td><td><a class="mono" href="' + TX + h + '">' + h.slice(0, 8) + '…' + h.slice(-4) + '</a></td><td>' + what + '</td></tr>').join('');
+  const q = new URLSearchParams(location.search).get('agent');
+  const TOKEN_ID = AGENTS[q] ? Number(q) : 1505;
+  const { badge: BADGE, card: CARD_URL, txs: TXS, key: KEY } = AGENTS[TOKEN_ID];
   const INDEXER = `https://agent-registry-indexer.concordium.com/agents/${TOKEN_ID}?network=testnet`;
   const BADGE_CHECK = `https://agent-registry-mcp.concordium.com/v1/check-badge/${BADGE}?network=testnet`;
   const TRUSTED_REGISTRY = '12802,0';
@@ -232,6 +318,20 @@ pnpm verify:testnet</pre>
     return n;
   };
   const short = (s) => (s && s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s || '—');
+
+  $('sw-' + TOKEN_ID).setAttribute('aria-current', 'page');
+  $('badge').textContent = BADGE; $('badge').title = BADGE;
+  $('sigkey').textContent = KEY; $('sigkey').title = KEY + ' · eip155:84532';
+  $('card-link').href = CARD_URL;
+  $('txrows').innerHTML = TXS.map(([step, h, what]) =>
+    `<li><span class="nm">${step}</span><span class="ds">${what}</span><a class="hash" href="${TX + h}">${h.slice(0, 8)}…${h.slice(-4)}</a></li>`).join('');
+
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = 'Select to copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+  }
 
   // SHA-256: Web Crypto when available (https), otherwise a small pure-JS fallback.
   function sha256Fallback(bytes) {
@@ -271,28 +371,29 @@ pnpm verify:testnet</pre>
   }
 
   function renderChecks(list) {
-    const ul = $('checks');
-    ul.replaceChildren(...list.map((c) => el('li', { class: `check ${c.state}` },
-      el('div', { class: 'dot', 'aria-hidden': 'true' }, c.state === 'ok' ? '✓' : c.state === 'bad' ? '✕' : '…'),
+    $('checks').replaceChildren(...list.map((c) => el('li', { class: c.state },
+      el('span', { class: 'ic', 'aria-hidden': 'true' }, c.state === 'ok' ? '✓' : c.state === 'bad' ? '✕' : '…'),
       el('div', {}, el('div', { class: 't' }, c.title), el('div', { class: 'd' }, c.detail)),
-      el('div', { class: 'src' }, c.source),
+      el('span', { class: 'src' }, c.source),
     )));
   }
 
   function renderSkills(card) {
     const skills = Array.isArray(card.skills) ? card.skills : [];
-    $('skills').replaceChildren(...skills.map((s) => {
-      const box = el('div', { class: 'skill' }, el('code', {}, s.id), ' ', el('strong', {}, s.name || ''), el('p', {}, s.description || ''));
-      for (const t of s.tags || []) box.append(el('span', { class: `tag${t === 'requires-approval' ? ' warn' : ''}` }, t));
-      return box;
+    $('skills-list').replaceChildren(...skills.map((s) => {
+      const approval = (s.tags || []).includes('requires-approval');
+      const readOnly = (s.tags || []).includes('read-only');
+      return el('li', {}, el('span', { class: 'id' }, s.id),
+        el('div', {}, el('div', { class: 'nm' }, s.name || ''), el('div', { class: 'ds' }, s.description || '')),
+        el('span', { class: `tag${approval ? ' warn' : ''}` }, approval ? 'needs approval' : readOnly ? 'read-only' : 'within work order'));
     }));
   }
 
   async function run() {
     $('verdict').className = 'verdict';
-    $('verdict-value').textContent = 'Checking…';
+    $('verdict').textContent = 'Checking…';
     const pending = (title, source) => ({ title, detail: 'Checking…', state: 'wait', source });
-    renderChecks([pending('Trusted registry', 'indexer'), pending('Active', 'indexer'), pending('Same URL', 'indexer + card'),
+    renderChecks([pending('Trusted registry', 'card + badge API'), pending('Active', 'indexer'), pending('Same URL', 'indexer + card'),
       pending('Same bytes', 'computed here'), pending('Same owner', 'indexer + card'), pending('Concordium badge check', 'badge API')]);
 
     let rec = null, cardBuf = null, card = null, badge = null;
@@ -310,17 +411,17 @@ pnpm verify:testnet</pre>
     const checks = [
       { title: 'Trusted registry', source: 'card + badge API',
         state: cis8004 === TRUSTED_REGISTRY && badge?.checks?.contracts_match ? 'ok' : 'bad',
-        detail: cis8004 ? `Badge points to CIS-8004 contract <${cis8004}> (the Concordium testnet registry).` : 'No registry in the card.' },
+        detail: cis8004 ? `The badge points to the Concordium testnet registry <${cis8004}>.` : 'No registry in the card.' },
       { title: 'Active', source: 'indexer',
         state: rec?.status === 'Active' ? 'ok' : 'bad', detail: rec ? `On-chain status: ${rec.status}.` : 'Agent record not reachable.' },
       { title: 'Same URL', source: 'indexer + card',
-        state: rec?.agent_uri === CARD_URL ? 'ok' : 'bad', detail: rec ? `On-chain URI matches the card this page fetched.` : '—' },
+        state: rec?.agent_uri === CARD_URL ? 'ok' : 'bad', detail: rec ? 'The URI on chain is the card this page fetched.' : '—' },
       { title: 'Same bytes', source: 'computed here',
         state: localSha && localSha === chainSha ? 'ok' : 'bad',
-        detail: localSha ? `SHA-256 of the fetched card ${short(localSha)} ${localSha === chainSha ? '=' : '≠'} on-chain hash ${short(chainSha)}.` : 'Card not reachable.' },
+        detail: localSha ? `SHA-256 of the card ${short(localSha)} ${localSha === chainSha ? '=' : '≠'} on-chain hash ${short(chainSha)}.` : 'Card not reachable.' },
       { title: 'Same owner', source: 'indexer + card',
         state: cardOwner && cardOwner === rec?.owner_account ? 'ok' : 'bad',
-        detail: rec ? `Card owner ${short(cardOwner)} vs on-chain owner ${short(rec.owner_account)}.` : '—' },
+        detail: rec ? `Card owner ${short(cardOwner)} ${cardOwner === rec.owner_account ? '=' : '≠'} on-chain owner ${short(rec.owner_account)}.` : '—' },
       { title: 'Concordium badge check', source: 'badge API',
         state: badge?.badge_valid ? 'ok' : 'bad',
         detail: badge ? (badge.badge_valid ? 'Concordium’s own badge check reports the badge as valid.' : `Issues: ${(badge.issues || []).join(', ') || 'unknown'}.`) : 'Badge API not reachable.' },
@@ -333,11 +434,11 @@ pnpm verify:testnet</pre>
     } else {
       $('agent-desc').textContent = 'The Agent Card could not be loaded.';
     }
-    $('owner').textContent = rec?.owner_account || '—';
-    const ok = checks.every((c) => c.state === 'ok');
+    $('owner').textContent = rec?.owner_account || '—'; $('owner').title = rec?.owner_account || '';
+    const passed = checks.filter((c) => c.state === 'ok').length, ok = passed === checks.length;
     $('verdict').className = `verdict ${ok ? 'ok' : 'bad'}`;
-    $('verdict-value').textContent = ok ? '✓ Verified' : '✕ Not verified';
-    $('verdict-time').textContent = `Checked ${new Date().toLocaleString()}`;
+    $('verdict').textContent = ok ? '✓ Verified by Concordium' : '✕ Not verified';
+    $('check-sum').textContent = `${passed} of ${checks.length} checks passed · ${new Date().toLocaleTimeString()} · run in your browser`;
   }
 
   // Minimal gRPC-web call to the node's InvokeInstance (read-only, no keys), with hand-rolled protobuf.
@@ -391,17 +492,18 @@ pnpm verify:testnet</pre>
       registry: `${c.getBigUint64(0, true)},${c.getBigUint64(8, true)}`, graceSeconds: Number(c.getBigUint64(16, true)), totalBonds: Number(c.getBigUint64(24, true)),
     };
   }
-
   async function runBond() {
-    $('bond-agent').textContent = '#' + TOKEN_ID;
+    $('bond-agent').textContent = `Agent #${TOKEN_ID} across all customers`;
     try {
       const r = await bondRecord(TOKEN_ID);
-      const set = (id, v) => { $(id).textContent = v; };
-      set('b-bonds', r.bonds); set('b-customers', r.customers); set('b-healthy', r.healthy); set('b-failed', r.failed);
-      set('b-bonded', r.bonded.toLocaleString()); set('b-slashed', r.slashed.toLocaleString());
-      $('s-failed').classList.toggle('paid', r.failed > 0); $('s-slashed').classList.toggle('paid', r.slashed > 0);
-      set('b-registry', '<' + r.registry + '>'); set('b-total', r.totalBonds);
-      $('bond-src').textContent = `Read live ${new Date().toLocaleTimeString()}`;
+      $('b-bonds').textContent = r.bonds;
+      $('b-customers').textContent = r.customers;
+      $('b-deploys').innerHTML = `<span class="${r.healthy ? 'g' : ''}">${r.healthy}</span> <small>/</small> <span class="${r.failed ? 'r' : ''}">${r.failed}</span>`;
+      $('b-slashed').innerHTML = `<span class="${r.slashed ? 'r' : ''}">${r.slashed.toLocaleString()}</span>`;
+      $('b-bonded').textContent = `${r.bonded.toLocaleString()} CCD`;
+      $('b-registry').textContent = `<${r.registry}>`;
+      $('bond-src').textContent = r.bonds ? `Read live at ${new Date().toLocaleTimeString()}`
+        : (TOKEN_ID === 1558 ? 'No bond of its own: it acts only under delegation from #1505' : 'No bond posted yet');
     } catch (e) {
       $('bond-src').textContent = 'Could not read the contract: ' + e.message;
     }
