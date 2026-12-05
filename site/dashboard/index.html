@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · MandateGate</title>
+<meta name="description" content="Public MandateGate dashboard: live identity checks, performance bond and on-chain record of the demo agents on Concordium testnet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5v1.5M12 16v1.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side" aria-label="Sidebar">
+    <a class="brand" href="../"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/></svg></span>MandateGate</a>
+    <h6>DASHBOARD</h6>
+    <nav class="nav" id="nav" aria-label="Pages"></nav>
+    <h6>RESOURCES</h6>
+    <nav class="nav" aria-label="Resources">
+      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon"><svg class="i"><use href="#i-gh"/></svg>Source code</a>
+      <a href="../"><svg class="i"><use href="#i-home"/></svg>Home page</a>
+    </nav>
+    <div class="agentbox">
+      <div class="lbl">COMPANY A'S AGENTS</div>
+      <a href="?agent=1505" id="sw-1505"><span class="dot" style="background:var(--mint)"></span>DevOps agent<small>#1505</small></a>
+      <a href="?agent=1558" id="sw-1558"><span class="dot" style="background:var(--amber)"></span>Watcher<small>#1558</small></a>
+    </div>
+  </aside>
+
+  <div style="min-width:0">
+    <header class="topbar">
+      <a class="logo m-only" href="../" aria-label="MandateGate home"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/></svg></a>
+      <div><div class="crumb" id="crumb">Dashboard / Agent #1505</div><h1 id="title">Overview</h1></div>
+      <span class="sp"></span>
+      <span class="livepill" title="Every number on this page is read from Concordium testnet by your browser"><i></i><span>Live · Concordium testnet</span></span>
+      <button class="btn" id="recheck" type="button"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+    </header>
+    <nav class="mobile-nav" id="mnav" aria-label="Pages"></nav>
+    <main class="view" id="view" aria-live="polite"></main>
+  </div>
+</div>
+
+<script src="../assets/chain.js"></script>
+<script>
+(() => {
+  const ID = MG.agentId(), A = MG.AGENTS[ID];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ico = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  const q = location.search;
+  const ROUTES = [
+    ['overview', 'Overview', 'grid'], ['checks', 'Identity checks', 'shield'], ['bond', 'Performance bond', 'lock'],
+    ['record', 'On-chain record', 'chain'], ['capabilities', 'Capabilities', 'tool'], ['verify', 'Check it yourself', 'term'],
+  ];
+  const S = { checks: null, bond: null, bondErr: '' };
+
+  $('sw-' + ID).classList.add('on');
+  for (const id of ['sw-1505', 'sw-1558']) $(id).href = $(id).getAttribute('href') + location.hash;
+  const navHtml = ROUTES.map(([k, label, i]) => `<a href="${q}#/${k}" data-r="${k}">${ico(i)}${label}</a>`).join('');
+  $('nav').innerHTML = navHtml; $('mnav').innerHTML = ROUTES.map(([k, label]) => `<a href="${q}#/${k}" data-r="${k}">${label}</a>`).join('');
+
+  /* ---------- views ---------- */
+  const tagFor = (s) => `<span class="tag ${s}">${s === 'ok' ? 'Passed' : s === 'bad' ? 'Failed' : 'Checking'}</span>`;
+  const checksRows = (limit) => (S.checks ? S.checks.checks : Array(6).fill({ title: '…', detail: 'Checking…', state: 'wait', source: '' }))
+    .slice(0, limit).map((c, i) => `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td><div class="t">${esc(c.title)}</div><div class="d">${esc(c.detail)}</div></td><td class="hide-sm"><span class="src">${esc(c.source)}</span></td><td>${tagFor(c.state)}</td></tr>`).join('');
+  const txRows = () => A.txs.map(([kind, step, h, what]) => {
+    const bond = kind === 'Bond';
+    return `<tr><td><div class="txname"><span class="txico ${bond ? 'bg-amber c-amber' : 'bg-violet c-violet'}">${ico(bond ? 'lock' : 'key')}</span><div><div class="t">${esc(step)}</div><div class="d">${esc(what)}</div></div></div></td>` +
+      `<td class="hide-sm"><span class="tag ${bond ? 'wait' : 'blue'}">${kind}</span></td><td><a class="mono" href="${MG.TX + h}" title="${h}">${h.slice(0, 6)}…${h.slice(-4)}</a></td></tr>`;
+  }).join('');
+  const b = () => S.bond || {};
+  const val = (v) => (S.bond ? v : '–');
+  const idCard = () => `<div class="idcard"><div class="r1"><b>MandateGate</b><span>${S.checks ? (S.checks.ok ? '✓ Verified' : '✕ Not verified') : 'Checking…'}</span></div>
+    <div class="chipx" aria-hidden="true"></div><div class="num" title="${A.key}">${A.key.slice(0, 6)} •••• •••• ${A.key.slice(-4)}</div>
+    <div class="r3"><div>AGENT<b>#${ID}</b></div><div>OWNER<b title="${esc(S.checks?.owner)}">${esc(MG.short(S.checks?.owner) || '…')}</b></div><div>BADGE<b title="${A.badge}">${A.badge.slice(0, 8)}…</b></div></div></div>`;
+  const bondNote = () => S.bondErr ? 'Could not read the contract: ' + esc(S.bondErr)
+    : !S.bond ? 'Reading the contract…'
+    : b().bonds ? (b().healthy + b().failed ? 'Read live from the contract.' : 'Read live from the contract. No deploy outcome recorded yet.')
+    : ID === 1558 ? 'No bond of its own: it acts only under a delegation from #1505.' : 'No bond posted yet.';
+
+  const VIEWS = {
+    overview: () => `
+      <section class="panel s8"><div class="ph"><div><h2>Verification summary</h2><p>Agent #${ID} · ${esc(A.role)}</p></div></div>
+        <div class="kpis">
+          <div class="kpi"><div class="ico bg-mint c-mint">${ico('shield')}</div><div class="v">${S.checks ? `${S.checks.passed}/${S.checks.checks.length}` : '–'}</div><div class="l">Identity checks</div><div class="s ${S.checks && !S.checks.ok ? 'c-red' : 'c-mint'}">${S.checks ? (S.checks.ok ? 'all passed just now' : 'some checks failed') : 'running…'}</div></div>
+          <div class="kpi"><div class="ico bg-amber c-amber">${ico('lock')}</div><div class="v">${val(b().bonds)}</div><div class="l">Bonds posted</div><div class="s c-amber">in contract &lt;13261,0&gt;</div></div>
+          <div class="kpi"><div class="ico bg-blue c-blue">${ico('users')}</div><div class="v">${val(b().customers)}</div><div class="l">Customers</div><div class="s c-blue">who hold its bonds</div></div>
+          <div class="kpi"><div class="ico bg-pink c-pink">${ico('coin')}</div><div class="v">${val(b().slashed?.toLocaleString())}</div><div class="l">CCD paid out</div><div class="s c-pink">to customers, for failed deploys</div></div>
+        </div></section>
+      <section class="panel s4">${idCard()}<p class="note" style="margin-top:14px">${esc(S.checks?.card?.description || 'Loading the Agent Card…')}</p></section>
+      <section class="panel s7"><div class="ph"><div><h2>Latest identity checks</h2><p>Run by your browser just now</p></div><a class="more" href="${q}#/checks">View all ${ico('arrow')}</a></div>
+        <table><tbody>${checksRows(4)}</tbody></table></section>
+      <section class="panel s5"><div class="ph"><div><h2>Performance bond</h2><p>Across all customers</p></div><a class="more" href="${q}#/bond">Details ${ico('arrow')}</a></div>
+        <div class="big">${val(b().bonded?.toLocaleString())} <small>CCD bonded</small></div><p class="note">${bondNote()}</p>
+        ${bars()}</section>
+      <section class="panel s12"><div class="ph"><div><h2>Every call, five checks</h2><p>What the customer's gateway checks on Concordium before anything runs</p></div></div>
+        <ol class="pipe">
+          <li data-n="1"><b>Identity</b><span>Registered agent, call signed with its CIS-8 key.</span></li>
+          <li data-n="2"><b>Mandate</b><span>Scoped work order, anchored and revocable.</span></li>
+          <li data-n="3" class="hl"><b>Bond</b><span>CCD at stake; a failed deploy pays the customer.</span></li>
+          <li data-n="4"><b>Approval</b><span>The named engineer signs with Concordium ID.</span></li>
+          <li data-n="5"><b>Audit</b><span>Hash-chained and anchored before it runs.</span></li>
+        </ol></section>`,
+    checks: () => `
+      <section class="panel s8"><div class="ph"><div><h2>Live identity checks</h2><p>Agent Registry indexer, Concordium badge API and the Agent Card, fetched by this page. The card hash is computed here.</p></div><span class="act">${S.checks ? 'Checked ' + S.checks.at.toLocaleTimeString() : ''}</span></div>
+        <table><thead><tr><th>#</th><th>Check</th><th class="hide-sm">Source</th><th>Status</th></tr></thead><tbody>${checksRows(6)}</tbody></table></section>
+      <section class="panel s4">${idCard()}
+        <div class="meta" style="margin-top:16px;display:grid;gap:8px">
+          <span>Signing key <b class="mono" style="overflow-wrap:anywhere">${A.key}</b></span>
+          <span>Network <b>eip155:84532 key, bound with CIS-8</b></span>
+          <span>Badge <b class="mono">${A.badge}</b></span>
+          <a href="${A.card}">Open the Agent Card (JSON)</a>
+        </div></section>`,
+    bond: () => `
+      <section class="panel s5"><div class="ph"><div><h2>Agent #${ID} across all customers</h2><p>Read with <code>view_agent</code> from a public node</p></div><a class="act" href="https://ccdexplorer.io/testnet/instance/13261/0">&lt;13261,0&gt; ↗</a></div>
+        <div class="big">${val(b().bonded?.toLocaleString())} <small>CCD bonded</small></div><p class="note">${bondNote()}</p>
+        ${bars()}
+        <div class="kpis" style="grid-template-columns:1fr 1fr;margin-top:18px">
+          <div class="kpi"><div class="v">${val(b().bonds)}</div><div class="l">Bonds posted</div></div>
+          <div class="kpi"><div class="v">${val(b().customers)}</div><div class="l">Customers</div></div>
+          <div class="kpi"><div class="v">${val(b().slashed?.toLocaleString())}</div><div class="l">CCD paid to customers</div></div>
+          <div class="kpi"><div class="v">${val(b().totalBonds)}</div><div class="l">Bonds in the contract</div></div>
+        </div></section>
+      <section class="panel s7"><div class="ph"><div><h2>How the bond works</h2><p>The provider has money at stake that it only gets back when its deploys turn out healthy.</p></div></div>
+        <div class="steps3">
+          <div><em>1</em><b>Post</b>The provider stakes CCD per work order. The contract asks the Agent Registry that the poster really owns the agent. No live bond, no deploy.</div>
+          <div><em>2</em><b>Check</b>After each deploy the customer's gateway checks the version, the replicas and the errors since the deploy, and records the outcome.</div>
+          <div><em>3</em><b>Settle</b>Unhealthy: part of the bond goes to the customer at once. The rest returns to the provider when the work order ends.</div>
+        </div>
+        <div class="meta" style="margin-top:20px"><span>Trusts registry <b>${S.bond ? '&lt;' + b().registry + '&gt;' : '–'}</b></span><span>Grace period <b>${S.bond ? b().graceSeconds / 60 + ' min' : '–'}</b></span>
+          <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">Rust source</a>
+          <a href="https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611">Module 514a3eee… (verifiable build)</a></div></section>`,
+    record: () => `
+      <section class="panel s12"><div class="ph"><div><h2>On-chain record of agent #${ID}</h2><p>Finalized transactions on Concordium testnet. Open any of them on ccdexplorer.io.</p></div></div>
+        <table><thead><tr><th>Step</th><th class="hide-sm">Kind</th><th>Transaction</th></tr></thead><tbody>${txRows()}</tbody></table></section>`,
+    capabilities: () => `
+      <section class="panel s12"><div class="ph"><div><h2>What the agent may do</h2><p>Declared in its A2A Agent Card. Every call goes through the customer's gateway and its work order.</p></div></div>
+        <div class="skills">${(S.checks?.card?.skills || []).map((s) => {
+          const t = s.tags || []; const [c, l] = t.includes('requires-approval') ? ['pink', 'Needs approval'] : t.includes('read-only') ? ['ok', 'Read-only'] : ['wait', 'Within work order'];
+          return `<div class="skill"><span class="id">${esc(s.id)}</span><b>${esc(s.name || s.id)}</b><p>${esc(s.description)}</p><div><span class="tag ${c}">${l}</span></div></div>`;
+        }).join('') || '<p class="note">Loading the Agent Card…</p>'}</div></section>`,
+    verify: () => `
+      <section class="panel s5"><div class="ph"><div><h2>Two commands</h2><p>No wallet, nothing spent.</p></div><a class="act" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
+        <div style="display:grid;gap:12px">
+          <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 19 facts on chain from a public node: ownership, work order anchors, approval proofs, the x402 payment, the audit anchor and this bond contract.</p></div>
+          <div class="cmd"><div class="r"><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div><p>Runs 13 attacks against the real gateway code. All are refused, and CI runs it on every push.</p></div>
+        </div></section>
+      <section class="panel s7"><div class="ph"><div><h2>The 13 attacks</h2><p>What <code>pnpm attacks</code> tries, and how the gateway refuses it</p></div></div>
+        <table><thead><tr><th>#</th><th>Attack</th><th>Refused with</th></tr></thead><tbody>${ATTACKS.map(([a, r], i) => `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td class="t">${esc(a)}</td><td><code>${esc(r)}</code></td></tr>`).join('')}</tbody></table></section>`,
+  };
+  const ATTACKS = [
+    ['Another key claims to be agent #1505', 'key_not_bound_to_agent'], ['The signed version is changed in transit', 'params_mismatch'],
+    ['Replay of a captured request', 'replayed_request'], ['Forged work order, never anchored', 'work_order_not_anchored'],
+    ['Prompt injection: delete customer data', 'work_order_out_of_scope'], ['Restart storm beyond the limit', 'rate_limited'],
+    ['Provider revoked the work order', 'work_order_revoked'], ['Customer pressed the kill switch', 'work_order_suspended_by_customer'],
+    ['Deploy with no performance bond', 'bond_missing'], ['A verified person who is not the named engineer approves', 'approver_not_named_in_work_order'],
+    ['Approval proof made for another action', 'resource_id_is_not_the_action_digest'], ['Compromised approval page shows another action', 'approve button disabled'],
+    ['The engineer says no', 'rejected_by_approver'],
+  ];
+  function bars() {
+    const t = (b().healthy || 0) + (b().failed || 0);
+    const w = (n) => (t ? (n / t) * 100 : 0) + '%';
+    return `<div class="bars"><div class="bar"><div class="top"><span>Healthy deploys</span><b class="c-mint">${val(b().healthy)}</b></div><div class="track"><div class="fill" style="background:var(--mint);width:${w(b().healthy)}"></div></div></div>
+      <div class="bar"><div class="top"><span>Failed deploys (customer paid)</span><b class="c-red">${val(b().failed)}</b></div><div class="track"><div class="fill" style="background:var(--red);width:${w(b().failed)}"></div></div></div></div>`;
+  }
+
+  /* ---------- router ---------- */
+  const route = () => { const r = location.hash.replace(/^#\/?/, ''); return VIEWS[r] ? r : 'overview'; };
+  function render() {
+    const r = route(), label = ROUTES.find((x) => x[0] === r)[1];
+    $('title').textContent = label;
+    $('crumb').textContent = `Dashboard / Agent #${ID}`;
+    document.title = `${label} · MandateGate`;
+    for (const a of document.querySelectorAll('[data-r]')) a.classList.toggle('on', a.dataset.r === r);
+    for (const id of ['sw-1505', 'sw-1558']) $(id).href = id.replace('sw-', '?agent=') + '#/' + r;
+    $('view').innerHTML = VIEWS[r]();
+    for (const btn of $('view').querySelectorAll('[data-copy]')) btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = 'Copied'; } catch { btn.textContent = 'Select'; }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+  }
+  let last = route();
+  window.addEventListener('hashchange', () => { const r = route(); render(); if (r !== last) { window.scrollTo(0, 0); last = r; } });
+
+  async function load() {
+    S.checks = null; S.bond = null; S.bondErr = ''; render();
+    MG.runChecks(ID).then((r) => { S.checks = r; render(); });
+    MG.bondRecord(ID).then((r) => { S.bond = r; render(); }).catch((e) => { S.bondErr = e.message; render(); });
+  }
+  $('recheck').addEventListener('click', load);
+  load();
+})();
+</script>
+</body>
+</html>

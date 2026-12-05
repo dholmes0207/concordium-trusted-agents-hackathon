@@ -3,258 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MandateGate Agent</title>
-<meta name="description" content="Live verification of the MandateGate demo agents on Concordium testnet: Agent Registry identity, badge, and the performance bond the provider has at stake.">
-<meta name="color-scheme" content="dark">
+<title>MandateGate</title>
+<meta name="description" content="MandateGate: no proof on Concordium, no action. A customer-side checkpoint for AI agents, with live verification on Concordium testnet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #0c0d12; --panel: #17191f; --panel-2: #1f222a; --line: #2a2e37; --line-2: #353a45;
-    --text: #eceef3; --muted: #8d93a3; --faint: #626878;
-    --mint: #7fd6c2; --mint-soft: rgba(127, 214, 194, .12);
-    --amber: #f5b945; --amber-soft: rgba(245, 185, 69, .12);
-    --blue: #5ab0ff; --blue-soft: rgba(90, 176, 255, .12);
-    --pink: #f064c3; --pink-soft: rgba(240, 100, 195, .12);
-    --violet: #8b6cff; --violet-soft: rgba(139, 108, 255, .14);
-    --red: #ff6f7d; --red-soft: rgba(255, 111, 125, .12);
-    --grad: linear-gradient(90deg, #f064c3 0%, #a46bff 50%, #5ab0ff 100%);
-    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    --head: Poppins, Inter, system-ui, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-  a { color: var(--mint); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code, .mono { font-family: var(--mono); font-size: .9em; }
-  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-
-  /* ---------- Hero (dark blockchain landing) ---------- */
-  .hero { position: relative; overflow: hidden; padding-bottom: 120px; }
-  .hero::before { content: ""; position: absolute; inset: auto -10% -260px -10%; height: 520px;
-    background: radial-gradient(40% 60% at 30% 50%, rgba(240,100,195,.35), transparent 70%),
-                radial-gradient(40% 60% at 70% 50%, rgba(90,176,255,.30), transparent 70%),
-                radial-gradient(30% 50% at 50% 40%, rgba(139,108,255,.45), transparent 70%);
-    filter: blur(20px); pointer-events: none; }
-  .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; z-index: 1; }
-  .hero .ring { position: absolute; left: 50%; bottom: -330px; width: 760px; height: 420px; transform: translateX(-50%); border-radius: 50%;
-    border: 1px solid rgba(164,107,255,.35); box-shadow: 0 0 80px rgba(139,108,255,.25), inset 0 0 60px rgba(90,176,255,.15); pointer-events: none; }
-  .hero .ring.two { width: 1060px; height: 560px; bottom: -420px; border-color: rgba(240,100,195,.18); }
-  .orb { position: absolute; border-radius: 50%; pointer-events: none; }
-  .orb.a { width: 14px; height: 14px; left: 14%; top: 58%; background: radial-gradient(circle at 35% 35%, #ffb0e6, #c03fa0); box-shadow: 0 0 24px #f064c3; }
-  .orb.b { width: 22px; height: 22px; right: 13%; top: 52%; background: radial-gradient(circle at 35% 35%, #bfe0ff, #3a7fe0); box-shadow: 0 0 28px #5ab0ff; }
-  .orb.c { width: 8px; height: 8px; right: 24%; top: 34%; background: #a46bff; box-shadow: 0 0 18px #a46bff; }
-  nav.top { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; height: 76px; }
-  .brand { display: flex; align-items: center; gap: 10px; font: 600 17px var(--head); color: var(--text); }
-  .brand:hover { text-decoration: none; }
-  .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--grad); display: grid; place-items: center; }
-  .logo svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .links { display: flex; gap: 26px; margin-left: auto; font-size: 13.5px; }
-  .links a { color: var(--muted); }
-  .links a:hover { color: var(--text); text-decoration: none; }
-  .socials { display: flex; gap: 6px; }
-  .icon-btn { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
-  .icon-btn:hover { color: var(--text); background: var(--panel); text-decoration: none; }
-  .hero-body { position: relative; z-index: 2; text-align: center; padding: 72px 0 0; }
-  .eyebrow { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); background: rgba(23,25,31,.6); border-radius: 999px; padding: 5px 14px 5px 6px; font-size: 12.5px; color: var(--muted); }
-  .eyebrow b { background: var(--violet-soft); color: #c7b8ff; border-radius: 999px; padding: 2px 9px; font-weight: 600; font-size: 11.5px; }
-  h1 { font: 700 clamp(36px, 6vw, 64px)/1.08 var(--head); letter-spacing: -0.02em; margin: 22px 0 18px; }
-  h1 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .sub { color: var(--muted); font-size: 16px; max-width: 60ch; margin: 0 auto; }
-  .cta { display: flex; gap: 12px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
-  .pill-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 999px; font-weight: 600; color: var(--text); background: rgba(12,13,18,.7); border: 1px solid var(--line-2); cursor: pointer; font-family: var(--sans); font-size: 14px; }
-  .pill-btn:hover { text-decoration: none; border-color: #a46bff; }
-  .pill-btn.grad { border: 0; background: linear-gradient(var(--bg), var(--bg)) padding-box, var(--grad) border-box; border: 1px solid transparent; }
-  .pill-btn.grad:hover { box-shadow: 0 0 24px rgba(164,107,255,.35); }
-  .status { margin-top: 26px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
-  .status.ok i { background: var(--mint); box-shadow: 0 0 0 4px var(--mint-soft); }
-  .status.bad i { background: var(--red); }
-
-  /* ---------- Dashboard frame (dark sales dashboard) ---------- */
-  .frame { position: relative; z-index: 3; margin-top: -60px; display: grid; grid-template-columns: 64px 1fr; background: #121419; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.02); overflow: hidden; }
-  .rail { background: #0f1115; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0; }
-  .rail a { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--faint); }
-  .rail a:hover { color: var(--text); background: var(--panel); text-decoration: none; }
-  .rail a.on { color: var(--bg); background: var(--mint); }
-  .rail .sep { width: 24px; height: 1px; background: var(--line); margin: 6px 0; }
-  .dash { padding: 28px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; min-width: 0; }
-  .panel { background: var(--panel); border-radius: 18px; padding: 22px; min-width: 0; scroll-margin-top: 24px; }
-  .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; } .span-6 { grid-column: span 6; }
-  .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-  .ph h2 { font: 600 17px var(--head); margin: 0; }
-  .ph p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
-  .ph .act { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-  .btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: 500 12.5px var(--sans); cursor: pointer; white-space: nowrap; }
-  .btn:hover { border-color: var(--mint); text-decoration: none; }
-  .btn svg.i { width: 15px; height: 15px; }
-
-  /* KPI tiles */
-  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-  .kpi { background: var(--panel-2); border-radius: 14px; padding: 16px; }
-  .kpi .ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px; }
-  .kpi .v { font: 600 24px/1.1 var(--head); font-variant-numeric: tabular-nums; }
-  .kpi .l { font-size: 13px; color: var(--text); margin-top: 6px; }
-  .kpi .s { font-size: 11.5px; margin-top: 4px; }
-  .c-mint { color: var(--mint); } .c-amber { color: var(--amber); } .c-blue { color: var(--blue); } .c-pink { color: var(--pink); } .c-red { color: var(--red); } .c-violet { color: #b6a4ff; }
-  .bg-mint { background: var(--mint-soft); } .bg-amber { background: var(--amber-soft); } .bg-blue { background: var(--blue-soft); } .bg-pink { background: var(--pink-soft); } .bg-violet { background: var(--violet-soft); }
-
-  /* Agent ID card (financial dashboard card) */
-  .idcard { position: relative; border-radius: 18px; padding: 20px 22px; color: #fff; overflow: hidden; min-height: 196px;
-    background: radial-gradient(120% 90% at 100% 0%, rgba(90,176,255,.55), transparent 60%), radial-gradient(100% 90% at 0% 100%, rgba(240,100,195,.55), transparent 60%), linear-gradient(135deg, #3b2a8f, #24196b); }
-  .idcard::after { content: ""; position: absolute; right: -40px; bottom: -70px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.08); }
-  .idcard .r1 { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
-  .idcard .r1 b { font: 600 15px var(--head); }
-  .idcard .r1 span { font-size: 11px; background: rgba(255,255,255,.16); border-radius: 999px; padding: 3px 10px; }
-  .chipx { width: 38px; height: 28px; border-radius: 7px; margin: 18px 0 12px; background: linear-gradient(135deg, #f8e3a0, #c9a24a); position: relative; z-index: 1; }
-  .idcard .num { white-space: nowrap; font: 500 15px var(--mono); letter-spacing: .08em; position: relative; z-index: 1; overflow-wrap: anywhere; }
-  .idcard .r3 { display: flex; gap: 28px; margin-top: 14px; position: relative; z-index: 1; font-size: 10.5px; opacity: .8; }
-  .idcard .r3 div b { display: block; font: 500 12px var(--mono); opacity: 1; margin-top: 2px; }
-  .switch { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 8px; }
-  .switch .tabs { display: flex; background: var(--panel-2); border-radius: 10px; padding: 3px; }
-  .switch .tabs a { white-space: nowrap; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 12.5px; }
-  .switch .tabs a:hover { text-decoration: none; color: var(--text); }
-  .switch .tabs a[aria-current="page"] { background: var(--mint); color: #0c0d12; }
-
-  /* Tables */
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 500; color: var(--faint); font-size: 12px; padding: 0 10px 10px; border-bottom: 1px solid var(--line); }
-  td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  th:first-child, td:first-child { padding-left: 0; } th:last-child, td:last-child { padding-right: 0; text-align: right; }
-  td .t { font-weight: 500; }
-  td .d { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  td.idx { color: var(--faint); font-family: var(--mono); font-size: 12px; width: 34px; }
-  .tag { display: inline-block; border-radius: 7px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
-  .tag.ok { color: var(--mint); background: var(--mint-soft); }
-  .tag.bad { color: var(--red); background: var(--red-soft); }
-  .tag.wait { color: var(--amber); background: var(--amber-soft); }
-  .tag.blue { color: var(--blue); background: var(--blue-soft); }
-  .tag.pink { color: var(--pink); background: var(--pink-soft); }
-  .src { color: var(--faint); font-size: 12px; white-space: nowrap; }
-  .txico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
-  .txname { display: flex; align-items: center; gap: 12px; }
-  td a.mono { font-size: 12px; }
-
-  /* Stepper */
-  .steps { list-style: none; margin: 0; padding: 0; position: relative; }
-  .steps li { position: relative; padding: 0 0 18px 40px; }
-  .steps li:last-child { padding-bottom: 0; }
-  .steps li::before { content: attr(data-n); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 8px; background: var(--panel-2); color: var(--mint); display: grid; place-items: center; font: 600 12px var(--head); }
-  .steps li::after { content: ""; position: absolute; left: 12.5px; top: 30px; bottom: 4px; width: 1px; background: var(--line-2); }
-  .steps li:last-child::after { display: none; }
-  .steps li.hl::before { background: var(--amber); color: #0c0d12; }
-  .steps b { display: block; font-weight: 600; font-size: 14px; }
-  .steps span { color: var(--muted); font-size: 12.5px; }
-
-  .pipe { list-style: none; margin: 22px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-  .pipe li { position: relative; }
-  .pipe li::before { content: attr(data-n); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--panel-2); color: var(--mint); font: 600 12px var(--head); position: relative; z-index: 1; }
-  .pipe li::after { content: ""; position: absolute; top: 13px; left: 34px; right: -4px; height: 1px; background: var(--line-2); }
-  .pipe li:last-child::after { display: none; }
-  .pipe li.hl::before { background: var(--amber); color: #0c0d12; }
-  .pipe b { display: block; margin: 10px 0 2px; font: 600 13.5px var(--head); }
-  .pipe span { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
-  .skills.col { grid-template-columns: 1fr; gap: 10px; }
-  .skills.col .skill { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
-  .skills.col .skill .id, .skills.col .skill b, .skills.col .skill p { grid-column: 1; }
-  .skills.col .skill > div { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-  .cmds.row { grid-template-columns: 1fr 1fr; }
-  /* Bond (earnings card + outcome bars) */
-  .big { font: 600 40px/1.05 var(--head); letter-spacing: -0.02em; margin: 4px 0 6px; }
-  .big small { font-size: 18px; color: var(--muted); font-weight: 500; }
-  .note { color: var(--muted); font-size: 12.5px; margin: 0; }
-  .bars { display: grid; gap: 16px; margin: 22px 0 18px; }
-  .bar .top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 7px; }
-  .bar .top b { font: 600 13px var(--head); }
-  .bar .track { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
-  .bar .fill { height: 100%; border-radius: 99px; width: 0; transition: width .6s ease; }
-  .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .flow div { background: var(--panel-2); border-radius: 12px; padding: 12px; font-size: 12px; color: var(--muted); }
-  .flow b { display: block; color: var(--text); font: 600 13px var(--head); margin-bottom: 2px; }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; font-size: 12px; color: var(--muted); }
-  .meta b { color: var(--text); font-weight: 500; }
-
-  /* Skills + verify */
-  .skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .skill { background: var(--panel-2); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
-  .skill .id { font-family: var(--mono); font-size: 12px; color: var(--mint); }
-  .skill b { font: 600 15px var(--head); }
-  .skill p { margin: 0; color: var(--muted); font-size: 12.5px; flex: 1; }
-  .cmds { display: grid; gap: 12px; }
-  .cmd { background: var(--panel-2); border-radius: 14px; padding: 14px 16px; }
-  .cmd .r { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .cmd code { font-size: 13px; color: var(--text); }
-  .cmd p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
-  .copy { border: 0; background: var(--mint-soft); color: var(--mint); border-radius: 7px; padding: 4px 10px; font: 600 11.5px var(--sans); cursor: pointer; }
-
-  footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 36px 0 48px; font-size: 12.5px; color: var(--faint); }
-  footer nav { display: flex; gap: 18px; }
-  footer a { color: var(--muted); }
-
-  @media (max-width: 1080px) {
-    .span-8, .span-4, .span-5, .span-7, .span-6 { grid-column: span 12; }
-    .pipe { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .idwrap { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 20px; align-items: start; }
-  }
-  @media (max-width: 760px) {
-    .wrap { padding: 0 16px; }
-    .links { display: none; }
-    .orb { display: none; }
-    .socials { margin-left: auto; }
-    .hero-body { padding-top: 40px; }
-    .hero { padding-bottom: 96px; }
-    .sub { font-size: 15px; }
-    .frame { grid-template-columns: 1fr; border-radius: 18px; }
-    .rail { display: none; }
-    .dash { padding: 14px; gap: 14px; }
-    .panel { padding: 18px; }
-    .kpis { grid-template-columns: 1fr 1fr; }
-    .idwrap { display: block; }
-    .skills, .flow, .cmds.row { grid-template-columns: 1fr; }
-    .pipe { grid-template-columns: 1fr; gap: 12px; }
-    .pipe li { display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; }
-    .pipe li::after { display: none; }
-    .pipe b { margin: 3px 0 0; grid-column: 2; } .pipe span { grid-column: 2; }
-    .hide-sm { display: none; }
-    td .d { display: none; }
-    .big { font-size: 34px; }
-  }
-</style>
+<link rel="stylesheet" href="assets/app.css">
 </head>
-<body>
+<body class="landing">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></symbol>
-  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
   <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
-  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></symbol>
-  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/></symbol>
-  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5v1.5M12 16v1.5"/></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
 </svg>
 
-<header class="hero">
+<header>
   <span class="ring" aria-hidden="true"></span><span class="ring two" aria-hidden="true"></span>
   <span class="orb a" aria-hidden="true"></span><span class="orb b" aria-hidden="true"></span><span class="orb c" aria-hidden="true"></span>
   <div class="wrap">
     <nav class="top" aria-label="Main">
       <a class="brand" href="./"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/></svg></span>MandateGate</a>
       <div class="links">
-        <a href="#checks-panel">Live checks</a><a href="#bond">Performance bond</a><a href="#record">On-chain record</a><a href="#verify">Verify</a>
-      </div>
-      <div class="socials">
+        <a href="dashboard/#/checks">Live checks</a>
+        <a href="dashboard/#/bond">Performance bond</a>
+        <a href="dashboard/#/verify">For judges</a>
         <a class="icon-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon" title="Source on GitHub" aria-label="Source on GitHub"><svg class="i"><use href="#i-gh"/></svg></a>
-        <a class="icon-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md" title="Guide for judges" aria-label="Guide for judges"><svg class="i"><use href="#i-doc"/></svg></a>
+        <a class="btn" href="dashboard/"><svg class="i"><use href="#i-grid"/></svg>Open dashboard</a>
       </div>
     </nav>
     <div class="hero-body">
@@ -263,125 +40,64 @@
       <p class="sub">Before an AI agent touches a customer's production systems, it must prove who it is, what it may do,
         which engineer approved it, and that its provider has money at stake.</p>
       <div class="cta">
-        <a class="pill-btn grad" href="#dashboard">See the live checks<svg class="i"><use href="#i-arrow"/></svg></a>
-        <a class="pill-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">Guide for judges</a>
+        <a class="pill-btn grad" href="dashboard/">Open the dashboard<svg class="i"><use href="#i-arrow"/></svg></a>
+        <a class="pill-btn" href="dashboard/#/verify">Try to break it</a>
       </div>
-      <div><span class="status" id="status" role="status" aria-live="polite"><i></i><span id="status-text">Checking agent on testnet…</span></span></div>
+      <div class="hero-status"><span class="status" id="status" role="status" aria-live="polite"><i></i><span id="status-text">Checking agent #1505 on testnet…</span></span></div>
     </div>
   </div>
 </header>
 
 <main class="wrap">
-  <div class="frame" id="dashboard">
-    <aside class="rail" aria-label="Sections">
-      <a class="on" href="#dashboard" title="Overview" aria-label="Overview"><svg class="i"><use href="#i-grid"/></svg></a>
-      <a href="#checks-panel" title="Live checks" aria-label="Live checks"><svg class="i"><use href="#i-shield"/></svg></a>
-      <a href="#bond" title="Performance bond" aria-label="Performance bond"><svg class="i"><use href="#i-lock"/></svg></a>
-      <a href="#record" title="On-chain record" aria-label="On-chain record"><svg class="i"><use href="#i-chain"/></svg></a>
-      <a href="#skills" title="Capabilities" aria-label="Capabilities"><svg class="i"><use href="#i-tool"/></svg></a>
-      <span class="sep"></span>
-      <a href="#verify" title="Check it yourself" aria-label="Check it yourself"><svg class="i"><use href="#i-term"/></svg></a>
-    </aside>
-
-    <div class="dash">
-      <!-- Summary -->
-      <section class="panel span-8" aria-labelledby="sum-h">
-        <div class="ph">
-          <div><h2 id="sum-h">Verification summary</h2><p id="agent-line">Agent #1505 · read live from Concordium testnet</p></div>
-          <button class="btn" id="recheck" type="button"><svg class="i"><use href="#i-refresh"/></svg>Run again</button>
-        </div>
-        <div class="kpis">
-          <div class="kpi"><div class="ico bg-mint c-mint"><svg class="i"><use href="#i-shield"/></svg></div><div class="v" id="k-checks">–</div><div class="l">Identity checks</div><div class="s c-mint" id="k-checks-s">running in your browser</div></div>
-          <div class="kpi"><div class="ico bg-amber c-amber"><svg class="i"><use href="#i-lock"/></svg></div><div class="v" id="b-bonds">–</div><div class="l">Bonds posted</div><div class="s c-amber">in contract &lt;13261,0&gt;</div></div>
-          <div class="kpi"><div class="ico bg-blue c-blue"><svg class="i"><use href="#i-users"/></svg></div><div class="v" id="b-customers">–</div><div class="l">Customers</div><div class="s c-blue">who hold its bonds</div></div>
-          <div class="kpi"><div class="ico bg-pink c-pink"><svg class="i"><use href="#i-coin"/></svg></div><div class="v" id="b-slashed">–</div><div class="l">CCD paid out</div><div class="s c-pink">to customers, for failed deploys</div></div>
-        </div>
-        <ol class="pipe" aria-label="What the gateway checks on every call">
-          <li data-n="1"><b>Identity</b><span>Registered agent, call signed with its CIS-8 key.</span></li>
-          <li data-n="2"><b>Mandate</b><span>Scoped work order, anchored and revocable.</span></li>
-          <li data-n="3" class="hl"><b>Bond</b><span>CCD at stake; a failed deploy pays the customer.</span></li>
-          <li data-n="4"><b>Approval</b><span>The named engineer signs with Concordium ID.</span></li>
-          <li data-n="5"><b>Audit</b><span>Hash-chained and anchored before it runs.</span></li>
-        </ol>
-      </section>
-
-      <!-- Agent ID card -->
-      <section class="panel span-4" aria-labelledby="agent-name">
-        <div class="idwrap">
-          <div class="idcard">
-            <div class="r1"><b>MandateGate</b><span id="verdict">Checking…</span></div>
-            <div class="chipx" aria-hidden="true"></div>
-            <div class="num" id="id-key">0x•••• •••• ••••</div>
-            <div class="r3">
-              <div>AGENT<b id="id-token">#1505</b></div>
-              <div>OWNER<b id="owner">…</b></div>
-              <div>BADGE<b id="badge">…</b></div>
-            </div>
-          </div>
-          <div>
-            <div class="switch">
-              <h2 id="agent-name" style="font:600 15px var(--head);margin:0">Mandate Gate Demo – DevOps Agent</h2>
-            </div>
-            <p class="note" id="agent-desc" style="margin-top:6px">Loading the Agent Card…</p>
-            <div class="switch">
-              <div class="tabs" role="navigation" aria-label="Agent"><a href="?agent=1505" id="sw-1505">#1505</a><a href="?agent=1558" id="sw-1558">#1558</a></div>
-              <a id="card-link" href="#" class="src">Agent Card ↗</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Live checks table -->
-      <section class="panel span-7" id="checks-panel" aria-labelledby="chk-h">
-        <div class="ph"><div><h2 id="chk-h">Live identity checks</h2><p>Agent Registry indexer, Concordium badge API and the card itself, fetched by this page.</p></div><span class="act hide-sm" id="checked-at"></span></div>
-        <table>
-          <thead><tr><th>#</th><th>Check</th><th class="hide-sm">Source</th><th>Status</th></tr></thead>
-          <tbody id="checks"></tbody>
-        </table>
-      </section>
-
-      <!-- Bond -->
-      <section class="panel span-5" id="bond" aria-labelledby="bond-h">
-        <div class="ph"><div><h2 id="bond-h">Performance bond</h2><p id="bond-agent">Agent #1505 across all customers</p></div><a class="act" href="https://ccdexplorer.io/testnet/instance/13261/0">&lt;13261,0&gt; ↗</a></div>
-        <div class="big" id="b-bonded">– <small>CCD</small></div>
-        <p class="note" id="bond-src">Reading the contract…</p>
-        <div class="bars">
-          <div class="bar"><div class="top"><span>Healthy deploys</span><b class="c-mint" id="b-healthy">–</b></div><div class="track"><div class="fill" id="f-healthy" style="background:var(--mint)"></div></div></div>
-          <div class="bar"><div class="top"><span>Failed deploys (customer paid)</span><b class="c-red" id="b-failed">–</b></div><div class="track"><div class="fill" id="f-failed" style="background:var(--red)"></div></div></div>
-        </div>
-        <div class="flow">
-          <div><b>1 · Post</b>The registry confirms the poster owns the agent.</div>
-          <div><b>2 · Check</b>The gateway checks each deploy's outcome.</div>
-          <div><b>3 · Settle</b>Failed: the customer is paid at once.</div>
-        </div>
-        <div class="meta"><span>Trusts registry <b id="b-registry">–</b></span><span><a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">Rust source</a> · verifiable build</span></div>
-      </section>
-
-      <!-- Record -->
-      <section class="panel span-7" id="record" aria-labelledby="rec-h">
-        <div class="ph"><div><h2 id="rec-h">On-chain record</h2><p>Finalized transactions on Concordium testnet</p></div><span class="act">ccdexplorer.io</span></div>
-        <table>
-          <thead><tr><th>Step</th><th class="hide-sm">Kind</th><th>Transaction</th></tr></thead>
-          <tbody id="txrows"></tbody>
-        </table>
-      </section>
-
-      <!-- Skills -->
-      <section class="panel span-5" id="skills" aria-labelledby="sk-h">
-        <div class="ph"><div><h2 id="sk-h">What the agent may do</h2><p>From its A2A Agent Card. Every call goes through the customer's gateway.</p></div></div>
-        <div class="skills col" id="skills-list"></div>
-      </section>
-
-      <!-- Verify -->
-      <section class="panel span-12" id="verify" aria-labelledby="v-h">
-        <div class="ph"><div><h2 id="v-h">Check it yourself</h2><p>No wallet, nothing spent.</p></div><a class="act" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
-        <div class="cmds row">
-          <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 19 facts on chain from a public node.</p></div>
-          <div class="cmd"><div class="r"><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div><p>13 attacks against the real gateway, all refused. Runs in CI.</p></div>
-        </div>
-      </section>
+  <section class="section" aria-labelledby="how">
+    <div class="stripe">
+      <h2 class="big-h" id="how">Five checks on every call</h2>
+      <p class="lead">The provider's agent stays unchanged. Every tool call goes through the customer's gateway, which checks all five on Concordium before anything runs.</p>
+      <ol class="pipe">
+        <li data-n="1"><b>Identity</b><span>Registered in the Agent Registry, call signed with its CIS-8 key.</span></li>
+        <li data-n="2"><b>Mandate</b><span>A scoped work order from its owner, anchored and revocable.</span></li>
+        <li data-n="3" class="hl"><b>Bond</b><span>CCD at stake in our contract; a failed deploy pays the customer.</span></li>
+        <li data-n="4"><b>Approval</b><span>The named engineer approves each risky action with Concordium ID.</span></li>
+        <li data-n="5"><b>Audit</b><span>Every decision hash-chained and anchored before it runs.</span></li>
+      </ol>
     </div>
-  </div>
+  </section>
+
+  <section class="section" aria-labelledby="see" style="padding-top:0">
+    <h2 class="big-h" id="see">See it on testnet</h2>
+    <p class="lead">Each part of the dashboard reads Concordium testnet from your browser. Nothing here is a screenshot.</p>
+    <div class="features">
+      <article class="feature">
+        <span class="ico bg-mint c-mint"><svg class="i"><use href="#i-shield"/></svg></span>
+        <h3>Live identity checks</h3>
+        <p>Registry, status, card URL and bytes, owner, and Concordium's own badge check. <b class="c-mint" id="f-checks"></b></p>
+        <a class="more" href="dashboard/#/checks">Open checks<svg class="i"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="feature">
+        <span class="ico bg-amber c-amber"><svg class="i"><use href="#i-lock"/></svg></span>
+        <h3>Performance bond</h3>
+        <p>The provider stakes CCD per work order in our Rust contract. Its record covers all customers. <b class="c-amber" id="f-bond"></b></p>
+        <a class="more" href="dashboard/#/bond">Open the bond<svg class="i"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="feature">
+        <span class="ico bg-violet c-violet"><svg class="i"><use href="#i-chain"/></svg></span>
+        <h3>On-chain record</h3>
+        <p>Registration, card pin, key binding, the bond contract, posting and release: every step is a finalized transaction.</p>
+        <a class="more" href="dashboard/#/record">Open the record<svg class="i"><use href="#i-arrow"/></svg></a>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="final">
+      <h2>Judges: check it yourself in five minutes</h2>
+      <p class="sub" style="font-size:15px">Re-check 19 facts on chain and run 13 attacks against the real gateway. No wallet, nothing spent.</p>
+      <div class="cta">
+        <a class="pill-btn solid" href="dashboard/#/verify">Open the judge tools<svg class="i"><use href="#i-arrow"/></svg></a>
+        <a class="pill-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">Read JUDGING.md</a>
+      </div>
+    </div>
+  </section>
 
   <footer>
     <span>Built for the Concordium Trusted Agents Hackathon · Encode Club × Concordium</span>
@@ -392,249 +108,21 @@
   </footer>
 </main>
 
+<script src="assets/chain.js"></script>
 <script>
-(() => {
-  // Two agents of company A: the lead DevOps agent and the payments watcher sub-agent (?agent=1558).
-  const RAW = 'https://raw.githubusercontent.com/dholmes0207/concordium-trusted-agents-hackathon/main/agent-card/';
-  const TX = 'https://ccdexplorer.io/testnet/transaction/';
-  const AGENTS = {
-    1505: { key: '0xA3198Ee065B9f633aa36030C34310836Bf37c650', badge: 'JyP9Y8gnY2peWyyQMsrAk', card: RAW + 'mandate-gate-devops-agent.json', txs: [
-      ['Identity', 'Register agent', '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', 'CIS-8004 register mints #1505 to company A'],
-      ['Identity', 'Pin Agent Card', '50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba', 'Card URL and SHA-256 on chain'],
-      ['Identity', 'Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 binds the EVM key to company A'],
-      ['Bond', 'Create bond contract', '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', '<13261,0>, bound to the Agent Registry'],
-      ['Bond', 'Post a bond', '57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969', 'The contract checked company A owns #1505'],
-      ['Bond', 'Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', 'The rest returned to the provider']] },
-    1558: { key: '0x7bd7Bbf443Fdd5360E0C0A170f2C62D0903e470C', badge: 'JyP9UJWGpyTLGwXtu4TKN', card: RAW + 'mandate-gate-payments-watcher.json', txs: [
-      ['Identity', 'Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 register mints #1558 to company A'],
-      ['Identity', 'Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', 'Card URL and SHA-256 on chain'],
-      ['Identity', 'Bind signing key', '37121d6358a0c7b5deecdc271c281fd868cedef96d2a1fe006232241b435251c', 'Signs only under delegations from #1505']] },
-  };
-  const q = new URLSearchParams(location.search).get('agent');
-  const TOKEN_ID = AGENTS[q] ? Number(q) : 1505;
-  const { badge: BADGE, card: CARD_URL, txs: TXS, key: KEY } = AGENTS[TOKEN_ID];
-  const INDEXER = `https://agent-registry-indexer.concordium.com/agents/${TOKEN_ID}?network=testnet`;
-  const BADGE_CHECK = `https://agent-registry-mcp.concordium.com/v1/check-badge/${BADGE}?network=testnet`;
-  const TRUSTED_REGISTRY = '12802,0';
-
+(async () => {
   const $ = (id) => document.getElementById(id);
-  const el = (tag, attrs = {}, ...kids) => {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    for (const kid of kids) n.append(kid);
-    return n;
-  };
-  const short = (s) => (s && s.length > 20 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s || '—');
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  $('sw-' + TOKEN_ID).setAttribute('aria-current', 'page');
-  $('id-token').textContent = '#' + TOKEN_ID;
-  $('id-key').textContent = `${KEY.slice(0, 6)} •••• •••• ${KEY.slice(-4)}`; $('id-key').title = KEY + ' · eip155:84532';
-  $('badge').textContent = BADGE.slice(0, 8) + '…'; $('badge').title = BADGE;
-  $('agent-line').textContent = `Agent #${TOKEN_ID} · read live from Concordium testnet`;
-  $('card-link').href = CARD_URL;
-  $('txrows').innerHTML = TXS.map(([kind, step, h, what]) => {
-    const bond = kind === 'Bond';
-    return `<tr><td><div class="txname"><span class="txico ${bond ? 'bg-amber c-amber' : 'bg-violet c-violet'}"><svg class="i"><use href="#i-${bond ? 'lock' : 'key'}"/></svg></span>` +
-      `<div><div class="t">${esc(step)}</div><div class="d">${esc(what)}</div></div></div></td>` +
-      `<td class="hide-sm"><span class="tag ${bond ? 'wait' : 'blue'}">${kind}</span></td>` +
-      `<td><a class="mono" href="${TX + h}" title="${h}">${h.slice(0, 6)}…${h.slice(-4)}</a></td></tr>`;
-  }).join('');
-
-  for (const b of document.querySelectorAll('[data-copy]')) {
-    b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = 'Select'; }
-      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
-    });
+  const [c, b] = await Promise.allSettled([MG.runChecks(1505), MG.bondRecord(1505)]);
+  if (c.status === 'fulfilled') {
+    const r = c.value;
+    $('status').className = 'status ' + (r.ok ? 'ok' : 'bad');
+    $('status-text').textContent = r.ok ? `Agent #1505 verified by Concordium · ${r.passed} of ${r.checks.length} checks passed just now`
+      : `Agent #1505: ${r.passed} of ${r.checks.length} checks passed`;
+    $('f-checks').textContent = `${r.passed}/${r.checks.length} passing now.`;
+  } else {
+    $('status').className = 'status bad'; $('status-text').textContent = 'Could not reach the Agent Registry just now';
   }
-
-  // SHA-256: Web Crypto when available (https), otherwise a small pure-JS fallback.
-  function sha256Fallback(bytes) {
-    const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-    const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
-    const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
-    const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
-    const dv = new DataView(m.buffer); dv.setUint32(total - 4, len * 8 >>> 0); dv.setUint32(total - 8, Math.floor(len / 0x20000000));
-    const w = new Uint32Array(64), r = (x, n) => (x >>> n) | (x << (32 - n));
-    for (let o = 0; o < total; o += 64) {
-      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
-      for (let i = 16; i < 64; i++) {
-        const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3), s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
-        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
-      }
-      let [a, b, c, d, e, f, g, h] = H;
-      for (let i = 0; i < 64; i++) {
-        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
-        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
-        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-      }
-      H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
-    }
-    return [...H].map((x) => x.toString(16).padStart(8, '0')).join('');
-  }
-  async function sha256Hex(buf) {
-    if (globalThis.crypto?.subtle) {
-      const d = await crypto.subtle.digest('SHA-256', buf);
-      return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-    return sha256Fallback(new Uint8Array(buf));
-  }
-  async function getJson(url) {
-    const r = await fetch(url, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
-  }
-
-  function renderChecks(list) {
-    $('checks').replaceChildren(...list.map((c, i) => el('tr', {},
-      el('td', { class: 'idx' }, String(i + 1).padStart(2, '0')),
-      el('td', {}, el('div', { class: 't' }, c.title), el('div', { class: 'd' }, c.detail)),
-      el('td', { class: 'hide-sm' }, el('span', { class: 'src' }, c.source)),
-      el('td', {}, el('span', { class: `tag ${c.state}` }, c.state === 'ok' ? 'Passed' : c.state === 'bad' ? 'Failed' : 'Checking')),
-    )));
-  }
-
-  function renderSkills(card) {
-    const skills = Array.isArray(card.skills) ? card.skills : [];
-    $('skills-list').replaceChildren(...skills.map((s) => {
-      const tags = s.tags || [];
-      const [cls, label] = tags.includes('requires-approval') ? ['pink', 'Needs approval'] : tags.includes('read-only') ? ['ok', 'Read-only'] : ['wait', 'Within work order'];
-      return el('div', { class: 'skill' }, el('span', { class: 'id' }, s.id), el('b', {}, s.name || s.id), el('p', {}, s.description || ''),
-        el('div', {}, el('span', { class: `tag ${cls}` }, label)));
-    }));
-  }
-
-  async function run() {
-    $('verdict').textContent = 'Checking…';
-    $('status').className = 'status'; $('status-text').textContent = `Checking agent #${TOKEN_ID} on testnet…`;
-    const pending = (title, source) => ({ title, detail: 'Checking…', state: 'wait', source });
-    renderChecks([pending('Trusted registry', 'card + badge API'), pending('Active', 'indexer'), pending('Same URL', 'indexer + card'),
-      pending('Same bytes', 'computed here'), pending('Same owner', 'indexer + card'), pending('Concordium badge check', 'badge API')]);
-
-    let rec = null, cardBuf = null, card = null, badge = null;
-    const [r1, r2, r3] = await Promise.allSettled([getJson(INDEXER), fetch(CARD_URL, { cache: 'no-store' }).then((r) => r.arrayBuffer()), getJson(BADGE_CHECK)]);
-    if (r1.status === 'fulfilled') rec = r1.value.agent || r1.value;
-    if (r2.status === 'fulfilled') { cardBuf = r2.value; try { card = JSON.parse(new TextDecoder().decode(cardBuf)); } catch { card = null; } }
-    if (r3.status === 'fulfilled') badge = (r3.value.agents && r3.value.agents[0]) || r3.value;
-
-    const ext = card?.capabilities?.extensions?.find((e) => String(e.uri || '').includes('concordium-badge'));
-    const cardOwner = String(ext?.params?.owner?.account || '').split(':').pop();
-    const localSha = cardBuf ? await sha256Hex(cardBuf) : null;
-    const chainSha = String(rec?.metadata_hash_hex || '').toLowerCase();
-    const cis8004 = String(ext?.params?.contracts?.cis8004 || '').split(':').pop().replace('.', ',');
-
-    const checks = [
-      { title: 'Trusted registry', source: 'card + badge API',
-        state: cis8004 === TRUSTED_REGISTRY && badge?.checks?.contracts_match ? 'ok' : 'bad',
-        detail: cis8004 ? `The badge points to the Concordium testnet registry <${cis8004}>.` : 'No registry in the card.' },
-      { title: 'Active', source: 'indexer',
-        state: rec?.status === 'Active' ? 'ok' : 'bad', detail: rec ? `On-chain status: ${rec.status}.` : 'Agent record not reachable.' },
-      { title: 'Same URL', source: 'indexer + card',
-        state: rec?.agent_uri === CARD_URL ? 'ok' : 'bad', detail: rec ? 'The URI on chain is the card this page fetched.' : '—' },
-      { title: 'Same bytes', source: 'computed here',
-        state: localSha && localSha === chainSha ? 'ok' : 'bad',
-        detail: localSha ? `SHA-256 of the card ${short(localSha)} ${localSha === chainSha ? '=' : '≠'} on-chain hash ${short(chainSha)}.` : 'Card not reachable.' },
-      { title: 'Same owner', source: 'indexer + card',
-        state: cardOwner && cardOwner === rec?.owner_account ? 'ok' : 'bad',
-        detail: rec ? `Card owner ${short(cardOwner)} ${cardOwner === rec.owner_account ? '=' : '≠'} on-chain owner ${short(rec.owner_account)}.` : '—' },
-      { title: 'Concordium badge check', source: 'badge API',
-        state: badge?.badge_valid ? 'ok' : 'bad',
-        detail: badge ? (badge.badge_valid ? 'Concordium’s own badge check reports the badge as valid.' : `Issues: ${(badge.issues || []).join(', ') || 'unknown'}.`) : 'Badge API not reachable.' },
-    ];
-    renderChecks(checks);
-    if (card) {
-      $('agent-name').textContent = card.name || $('agent-name').textContent;
-      $('agent-desc').textContent = card.description || '';
-      renderSkills(card);
-    } else {
-      $('agent-desc').textContent = 'The Agent Card could not be loaded.';
-    }
-    $('owner').textContent = short(rec?.owner_account); $('owner').title = rec?.owner_account || '';
-    const passed = checks.filter((c) => c.state === 'ok').length, ok = passed === checks.length;
-    $('verdict').textContent = ok ? '✓ Verified' : '✕ Not verified';
-    $('k-checks').textContent = `${passed}/${checks.length}`;
-    $('k-checks-s').className = 's ' + (ok ? 'c-mint' : 'c-red');
-    $('k-checks-s').textContent = ok ? 'all passed, in your browser' : 'some checks failed';
-    $('status').className = 'status ' + (ok ? 'ok' : 'bad');
-    $('status-text').textContent = ok ? `Agent #${TOKEN_ID} verified by Concordium · ${passed} of ${checks.length} checks passed just now` : `Agent #${TOKEN_ID}: ${passed} of ${checks.length} checks passed`;
-    $('checked-at').textContent = 'Checked ' + new Date().toLocaleTimeString();
-  }
-
-  // Minimal gRPC-web call to the node's InvokeInstance (read-only, no keys), with hand-rolled protobuf.
-  const NODE = 'https://grpc.testnet.concordium.com:20000';
-  const BOND = { index: 13261, subindex: 0 };
-  const varint = (n) => { n = BigInt(n); const o = []; do { let b = Number(n & 0x7fn); n >>= 7n; if (n) b |= 0x80; o.push(b); } while (n); return o; };
-  const fld = (no, bytes) => [...varint((no << 3) | 2), ...varint(bytes.length), ...bytes];
-  const fvar = (no, v) => [...varint(no << 3), ...varint(v)];
-  function readFields(buf) {
-    const out = {}; let i = 0;
-    const rv = () => { let r = 0n, s = 0n, b; do { b = buf[i++]; r |= BigInt(b & 0x7f) << s; s += 7n; } while (b & 0x80); return r; };
-    while (i < buf.length) {
-      const tag = Number(rv()), no = tag >> 3, wt = tag & 7;
-      if (wt === 0) out[no] = rv();
-      else if (wt === 2) { const n = Number(rv()); out[no] = buf.slice(i, i + n); i += n; }
-      else if (wt === 1) i += 8; else if (wt === 5) i += 4; else break;
-    }
-    return out;
-  }
-  async function invoke(entrypoint, param) {
-    const msg = [
-      ...fld(1, fld(2, [])),                                             // block: last finalized
-      ...fld(3, [...fvar(1, BOND.index), ...fvar(2, BOND.subindex)]),    // instance
-      ...fld(4, []),                                                     // amount 0
-      ...fld(5, fld(1, [...new TextEncoder().encode('mgate_bond.' + entrypoint)])), // entrypoint
-      ...fld(6, fld(1, param)),                                          // parameter
-      ...fld(7, fvar(1, 100000)),                                        // energy
-    ];
-    const body = new Uint8Array(5 + msg.length);
-    new DataView(body.buffer).setUint32(1, msg.length); body.set(msg, 5);
-    const r = await fetch(NODE + '/concordium.v2.Queries/InvokeInstance', {
-      method: 'POST', headers: { 'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1' }, body,
-    });
-    if (!r.ok) throw new Error('node HTTP ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length < 5 || buf[0] !== 0) throw new Error('no answer from the node');
-    const n = new DataView(buf.buffer, buf.byteOffset).getUint32(1);
-    const res = readFields(buf.slice(5, 5 + n));
-    if (!res[1]) throw new Error('the contract refused the query');
-    const ok = readFields(res[1]);
-    return ok[1];
-  }
-  async function bondRecord(tokenId) {
-    const p = new Uint8Array(9); p[0] = 8; new DataView(p.buffer).setBigUint64(1, BigInt(tokenId), true);
-    const [rec, cfg] = await Promise.all([invoke('view_agent', p), invoke('view_config', new Uint8Array())]);
-    const a = new DataView(rec.buffer, rec.byteOffset), c = new DataView(cfg.buffer, cfg.byteOffset);
-    return {
-      bonds: a.getUint32(0, true), customers: a.getUint32(4, true), actions: a.getUint32(8, true),
-      healthy: a.getUint32(12, true), failed: a.getUint32(16, true),
-      bonded: Number(a.getBigUint64(20, true)) / 1e6, slashed: Number(a.getBigUint64(28, true)) / 1e6,
-      registry: `${c.getBigUint64(0, true)},${c.getBigUint64(8, true)}`, graceSeconds: Number(c.getBigUint64(16, true)), totalBonds: Number(c.getBigUint64(24, true)),
-    };
-  }
-  async function runBond() {
-    $('bond-agent').textContent = `Agent #${TOKEN_ID} across all customers`;
-    try {
-      const r = await bondRecord(TOKEN_ID);
-      $('b-bonds').textContent = r.bonds;
-      $('b-customers').textContent = r.customers;
-      $('b-slashed').textContent = r.slashed.toLocaleString();
-      $('b-bonded').innerHTML = `${r.bonded.toLocaleString()} <small>CCD bonded</small>`;
-      $('b-registry').textContent = `<${r.registry}>`;
-      $('b-healthy').textContent = r.healthy; $('b-failed').textContent = r.failed;
-      const total = r.healthy + r.failed;
-      $('f-healthy').style.width = total ? `${(r.healthy / total) * 100}%` : '0';
-      $('f-failed').style.width = total ? `${(r.failed / total) * 100}%` : '0';
-      $('bond-src').textContent = r.bonds
-        ? (total ? `Read from the contract at ${new Date().toLocaleTimeString()}.` : 'Read live from the contract. No deploy outcome recorded yet.')
-        : (TOKEN_ID === 1558 ? 'No bond of its own: it acts only under a delegation from #1505.' : 'No bond posted yet.');
-    } catch (e) {
-      $('bond-src').textContent = 'Could not read the contract: ' + e.message;
-    }
-  }
-
-  $('recheck').addEventListener('click', () => { run(); runBond(); });
-  run();
-  runBond();
+  if (b.status === 'fulfilled') $('f-bond').textContent = `${b.value.bonded.toLocaleString()} CCD bonded so far.`;
 })();
 </script>
 </body>
