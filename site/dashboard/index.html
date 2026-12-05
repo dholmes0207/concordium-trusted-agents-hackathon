@@ -114,9 +114,9 @@
   const checksRows = (limit) => (S.checks ? S.checks.checks : Array(6).fill({ title: '…', detail: 'Checking…', state: 'wait', source: '' }))
     .slice(0, limit).map((c, i) => `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td><div class="t">${esc(c.title)}</div><div class="d">${esc(c.detail)}</div></td><td class="hide-sm"><span class="src">${esc(c.source)}</span></td><td>${tagFor(c.state)}</td></tr>`).join('');
   const txRows = () => A.txs.map(([kind, step, h, what]) => {
-    const bond = kind === 'Bond';
-    return `<tr><td><div class="txname"><span class="txico">${ico(bond ? 'lock' : 'key')}</span><div><div class="t">${esc(step)}</div><div class="d">${esc(what)}</div></div></div></td>` +
-      `<td class="hide-sm"><span class="tag ${bond ? 'wait' : 'blue'}">${kind}</span></td><td><a class="mono" href="${MG.TX + h}" title="${h}">${h.slice(0, 6)}…${h.slice(-4)}</a></td></tr>`;
+    const [icon, tag] = kind === 'Bond' ? ['lock', 'wait'] : kind === 'Payment' ? ['coins', 'ok'] : ['key', 'blue'];
+    return `<tr><td><div class="txname"><span class="txico">${ico(icon)}</span><div><div class="t">${esc(step)}</div><div class="d">${esc(what)}</div></div></div></td>` +
+      `<td class="hide-sm"><span class="tag ${tag}">${kind}</span></td><td><a class="mono" href="${MG.TX + h}" title="${h}">${h.slice(0, 6)}…${h.slice(-4)}</a></td></tr>`;
   }).join('');
   const b = () => S.bond || {};
   const val = (v) => (S.bond ? v : '…');
@@ -185,7 +185,7 @@
       <section class="panel s8"><div class="phd"><div><h2>Transactions</h2><p>Open any of them on ccdexplorer.io.</p></div></div>
         <table><thead><tr><th>Step</th><th class="hide-sm">Kind</th><th>Transaction</th></tr></thead><tbody>${txRows()}</tbody></table></section>
       <section class="panel s4"><div class="phd"><div><h2>At a glance</h2><p>Who owns the agent and where it lives</p></div></div>
-        <div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><div class="v">${n('Identity')}</div><div class="l">Identity steps</div></div><div class="kpi"><div class="v">${n('Bond')}</div><div class="l">Bond steps</div></div></div>
+        <div class="kpis" style="grid-template-columns:repeat(${n('Payment') ? 3 : 2},minmax(0,1fr))"><div class="kpi"><div class="v">${n('Identity')}</div><div class="l">Identity</div></div><div class="kpi"><div class="v">${n('Bond')}</div><div class="l">Bond</div></div>${n('Payment') ? `<div class="kpi"><div class="v">${n('Payment')}</div><div class="l">Payment</div></div>` : ''}</div>
         <dl class="ident" style="margin-top:18px"><dt>Owner</dt><dd title="${esc(S.checks?.owner)}">${esc(S.checks?.owner || '…')}</dd><dt>Registry</dt><dd>&lt;12802,0&gt;</dd><dt>Bond</dt><dd>${n('Bond') ? '&lt;13261,0&gt;' : 'acts under #1505'}</dd><dt>Key</dt><dd title="${A.key}">${A.key}</dd></dl>
         <p class="note" style="margin-top:16px">${ID === 1558 ? 'The watcher has no bond of its own. It signs only under delegations from #1505.' : 'Identity first, then money at stake: the bond contract asks the Agent Registry who owns #1505 before it accepts a bond.'}</p></section>`;
     },
@@ -198,7 +198,7 @@
     verify: () => `
       <section class="panel s5"><div class="phd"><div><h2>Two commands</h2><p>No wallet, nothing spent.</p></div><a class="act" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
         <div style="display:grid;gap:12px">
-          <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 19 facts on chain from a public node: ownership, work order anchors, approval proofs, the x402 payment, the audit anchor and this bond contract.</p></div>
+          <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 20 facts on chain from a public node: ownership, work order anchors, approval proofs, the x402 payments (CCD and the EUDemo stablecoin), the audit anchor and this bond contract.</p></div>
           <div class="cmd"><div class="r"><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></div><p>Runs 17 attacks against the real gateway and its dashboard. All are refused, and CI runs it on every push.</p></div>
         </div></section>
       <section class="panel s7"><div class="phd"><div><h2>The 17 attacks</h2><p>What <code>pnpm attacks</code> tries, and how the gateway refuses it</p></div></div>

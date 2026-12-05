@@ -11,7 +11,7 @@
 
 | | |
 |---|---|
-| 🧑‍⚖️ **Judges: start here** | [JUDGING.md](JUDGING.md): `pnpm verify:testnet` (19 on-chain checks, no keys) · `pnpm attacks` (17 attacks, all refused) |
+| 🧑‍⚖️ **Judges: start here** | [JUDGING.md](JUDGING.md): `pnpm verify:testnet` (20 on-chain checks, no keys) · `pnpm attacks` (17 attacks, all refused) |
 | 🎥 **Demo video (≤ 3 min)** | *to come* |
 | 🔎 **CCDExplorer (testnet)** | Agent **#1505** ([register](https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65) · [pin card](https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba) · [CIS-8 key binding](https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a)) · badge `JyP9Y8gnY2peWyyQMsrAk` |
 | 🌐 **Agent page (live verification)** | https://dholmes0207.github.io/concordium-trusted-agents-hackathon/ (lead agent #1505) · [sub-agent #1558](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/?agent=1558) |
@@ -19,7 +19,7 @@
 | 🔒 **Performance bond contract** | [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0) · Rust, verifiable build ([source](contracts/mgate-bond/src/lib.rs)) |
 | 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
 
-> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway, and people can sign in with the Concordium ID App instead of a password. 89 TypeScript tests and 7 contract tests.
+> **Status (6 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays for the deploy via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway, and people can sign in with the Concordium ID App instead of a password. Agent payments are in the **EUDemo stablecoin** (a protocol-level token): the agent's wallet holds euros and no CCD, the customer sponsors the fee ([0.5 EUDemo payment](https://ccdexplorer.io/testnet/transaction/d28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f)). 93 TypeScript tests and 7 contract tests.
 
 ---
 
@@ -39,7 +39,7 @@ MandateGate moves the checks to the customer's side and anchors them on Concordi
 | **L3 Human approval** | A named engineer approved this exact high-risk action | Concordium ID / Verify & Access V1 (Browser Wallet, ID App) |
 | **L4 Audit** | Every request, decision, approval and execution is logged and anchored | Hash-chained log, Register Data anchors, sponsored transactions |
 | **Bond** | The provider has a performance bond at stake for this work order; after each deploy the gateway checks the outcome on the customer's systems and records it in the bond contract, which pays the customer from the bond if it was unhealthy | Our smart contract `mgate_bond` (Rust): reads the Agent Registry, holds the CCD, keeps each agent's record across all customers |
-| *(Extension)* Payments | The agent pays per privileged action from its own wallet, within its work-order budget | x402 (`@x402/concordium`), sponsored by the gateway |
+| *(Extension)* Payments | The agent pays per privileged action from its own wallet in a euro stablecoin, within its work-order budget | x402 (`@x402/concordium`) in the EUDemo PLT, fee sponsored by the gateway |
 
 ### Why Concordium, and not just an API gateway?
 An API gateway or an approval button inside the provider's tooling asks the customer to trust the provider's configuration.
@@ -50,14 +50,14 @@ MandateGate asks for **proofs the customer can check itself**, across two compan
 - **Who approved the risky step** is a zero-knowledge proof from a government-verified identity, bound to the digest of *that exact action*, from the engineer's own phone (ID App), with no personal data shared beyond what the customer asked for.
 - **What happened** is a hash-chained log whose head is anchored before every risky action runs, so neither side can rewrite it later (EU AI Act Article 12 style).
 - **What is at stake** is CCD held by a contract, not a promise: the provider bonds its agent per work order, the contract checks with the Agent Registry that the provider owns the agent, pays the customer when a deploy turns out unhealthy, and returns the rest to the provider afterwards (the customer cannot keep it). Any future customer can read the agent's record across all customers from the contract.
-- **Paying** for privileged actions uses the same chain (x402), within a budget written into the mandate.
+- **Paying** for privileged actions uses the same chain (x402) in a euro stablecoin (EUDemo, a protocol-level token that only identity-verified accounts can hold), within a budget written into the mandate. The agent's wallet needs no CCD: the customer sponsors the fee.
 
 ### A deploy, step by step (what the demo shows)
 | Step | What the customer sees | Proof on Concordium |
 |---|---|---|
 | 1 | HolmesGPT (Acme Ops) reads Payments logs: pool exhausted | Agent #1505 checked: registry, badge, CIS-8 key, operator record |
 | 2 | It asks to deploy Payments v2.2.1 | Work order anchored by Acme Ops, not revoked, in scope; a live bond from Acme Ops in the bond contract |
-| 3 | 0.5 CCD paid from the agent's wallet | x402 payment, sponsored by the gateway |
+| 3 | 0.5 EUDemo paid from the agent's wallet | x402 payment in the EUDemo stablecoin (PLT), fee sponsored by the gateway |
 | 4 | The named on-call engineer scans a QR code and approves in the ID App | Verify & Access request (VRA) and verified result (VAA), ResourceID = action digest |
 | 5 | Deploy runs; the dashboard shows six green steps | Audit head anchored *before* execution |
 | 6 | 30 s later the gateway checks Payments: right version, replicas ready, no errors since the deploy | Outcome recorded in the bond contract with the hash of the audit record (unhealthy: part of the bond goes to the customer) |
@@ -107,7 +107,7 @@ Prerequisites: Node.js 22 (`.nvmrc`), pnpm 12. Keys never live in the repository
 
 ```bash
 pnpm install
-pnpm test             # 89 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, sign-in and roles, fake chain)
+pnpm test             # 93 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, sign-in and roles, fake chain)
 pnpm typecheck
 pnpm verify:testnet   # re-checks the on-chain evidence from a public node (no keys)
 pnpm attacks          # judge mode: 17 attacks against the gateway and its dashboard, each refused
@@ -185,7 +185,8 @@ Then register `packages/agent-proxy` as a stdio MCP server in your agent (for Cl
 | Register Data | L2 work orders and revocations ([issue, sponsored](https://ccdexplorer.io/testnet/transaction/ffd8f75ffddebc1719a0d551dc53e1053532b8572c8e74c1687b35b46bd19030) · [revoke](https://ccdexplorer.io/testnet/transaction/aa1cac7f1a2eb1802faedfef223ad35be2c990dba284a978ab33516cbe2c4ab9)), L4 audit anchors (`MGATE-AUD`, before each level-2 action) | ✅ L2 and L4 live on testnet |
 | Verify & Access V1 | L3 human approval bound to the action (`ResourceID` = action digest; VRA anchored by the gateway, proof checked with `VerificationAuditRecordV1.createChecked`, VAA anchored) | ✅ Live on testnet with Browser Wallet |
 | Sponsored transactions | Fees paid by the gateway, not the agent or engineer | ✅ Work-order anchor sponsored by the gateway account |
-| x402 (`@x402/concordium`) | 0.5 CCD per level-2 action from the agent wallet, gateway as facilitator and fee sponsor, budget per work order | ✅ Live payment on testnet |
+| x402 (`@x402/concordium`) | 0.5 per level-2 action from the agent wallet, gateway as facilitator and fee sponsor, budget per work order in the same asset | ✅ Live on testnet, in CCD and in EUDemo |
+| Protocol-level token (PLT) | Prices and budgets in the EUDemo euro stablecoin; the agent wallet and the customer are on its allow list (EU nationality proved with a ZK proof); the agent pays no CCD | ✅ [0.5 EUDemo payment](https://ccdexplorer.io/testnet/transaction/d28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f), sponsored by the customer |
 | Smart contract (our own, Rust) | Performance bond per work order: Agent Registry owner check by cross-contract call, payout to the customer on an unhealthy deploy, release to the provider, per-agent record across customers | ✅ `<13261,0>` live on testnet, [verifiable build](contracts/dist/mgate-bond-0.1.0.tar) |
 | Concordium ID App | L3 approval and provider onboarding from a phone (WalletConnect QR, deep link); named approver by first and last name | ✅ Live on testnet |
 

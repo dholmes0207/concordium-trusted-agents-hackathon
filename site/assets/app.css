@@ -168,6 +168,7 @@ td code { color: var(--text); font-size: 12.5px; white-space: nowrap; }
 .src { color: var(--faint); font-size: 12.5px; white-space: nowrap; }
 .txname { display: flex; align-items: baseline; gap: 10px; }
 .txico { color: var(--faint); }
+td a.mono { white-space: nowrap; }
 .pipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .pipe li { border-top: 2px solid var(--line-2); padding-top: 12px; }
 .pipe li.hl { border-top-color: var(--accent); }

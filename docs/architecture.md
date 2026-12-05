@@ -36,7 +36,7 @@ sequenceDiagram
     Proxy->>GW: signed request + work order
     GW->>CCD: L1 agent #1505 active, badge, card hash, CIS-8 key owner
     GW->>GW: L2 work order anchored, not revoked, in scope, within budget
-    GW-->>Proxy: payment_required (0.5 CCD, payTo B, fee payer B)
+    GW-->>Proxy: payment_required (0.5 EUDemo, payTo B, fee payer B)
     Proxy->>GW: same call + sponsored transfer signed by the agent wallet
     GW->>GW: x402 verify (9 rules), not settled yet
     GW->>CCD: L3 Verify & Access request, ResourceID = action digest D (VRA anchor)

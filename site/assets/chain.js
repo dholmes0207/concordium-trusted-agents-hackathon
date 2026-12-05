@@ -10,7 +10,8 @@
       ['Identity', 'Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 binds the EVM key to company A'],
       ['Bond', 'Create bond contract', '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', '<13261,0>, bound to the Agent Registry'],
       ['Bond', 'Post a bond', '57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969', 'The contract checked company A owns #1505'],
-      ['Bond', 'Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', 'The rest returned to the provider']] },
+      ['Bond', 'Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', 'The rest returned to the provider'],
+      ['Payment', 'Pay in EUDemo (x402)', 'd28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f', '0.5 EUDemo stablecoin from the agent wallet; it paid no CCD, the customer paid the fee']] },
     1558: { role: 'Payments watcher sub-agent', key: '0x7bd7Bbf443Fdd5360E0C0A170f2C62D0903e470C', badge: 'JyP9UJWGpyTLGwXtu4TKN', card: RAW + 'mandate-gate-payments-watcher.json', txs: [
       ['Identity', 'Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 register mints #1558 to company A'],
       ['Identity', 'Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', 'Card URL and SHA-256 on chain'],

@@ -101,13 +101,19 @@
 - **Limit found:** the Browser Wallet does not display the request context, so the approval page shows the
   action and the digest; we call the result *approval evidence*. ID App approval is the next step.
 
-### Payments: x402 with sponsored transactions
+### Payments: x402 in the EUDemo stablecoin, with sponsored transactions
 - **Why:** privileged actions have a cost and the agent's spending needs a hard cap the customer can see.
 - **How:** `@x402/concordium` exact scheme. Level-2 calls without payment get `payment_required`
-  (0.5 CCD to B, fee payer B). The proxy signs a V1 sponsored transfer from the agent wallet; the gateway,
+  (0.5 EUDemo to B, fee payer B). The proxy signs a V1 sponsored token transfer from the agent wallet; the gateway,
   acting as facilitator, verifies it (9 rules) before the approval hold, and settles it (B co-signs as
   sponsor, pays the fee, waits for finality) only after approval, just before execution. The budget per
-  work order (10 CCD by default) is enforced by both the gateway and the proxy; a payment cannot be reused.
+  work order (10 EUDemo by default) is enforced by both the gateway and the proxy; a payment cannot be reused.
+- **Stablecoin (PLT):** EUDemo is a protocol-level token with an allow list: only accounts that proved an EU
+  nationality with a ZK proof can hold it, so both the agent wallet and the customer are identity-checked holders.
+  The agent wallet holds euros and **no CCD is spent from it**: the customer sponsors the fee. A work order's budget
+  names its asset (`{ asset: "EUDemo", maxSpend }`, or the older `{ maxSpendMicroCcd }` for CCD); the price must be in
+  that asset (`budget_asset_mismatch`), a sub-agent spends the same asset as its parent, and a stake refund is a
+  token transfer back to the agent. Work orders anchored before this change keep their hash and still run in CCD.
 - **Pay and get paid: the payment is a stake.** About 30 s after a deploy, the gateway checks the result on the customer's
   systems (deployed version running, all replicas ready, no errors in the latest logs) and writes the verdict to the audit
   log (`outcome`, anchored with it). Healthy: with `outcomes.refundStake` the stake goes back to the agent's wallet as a
@@ -170,6 +176,7 @@ features (Register Data, sponsored transactions, Verify & Access).
 | Approval request (VRA) | [b4fadf92…](https://ccdexplorer.io/testnet/transaction/b4fadf927a88c26f46966aa5a2054060de9b8327b03fca75fabf1fe25fe259a8) |
 | Approval verified (VAA) | [1e77c500…](https://ccdexplorer.io/testnet/transaction/1e77c5001816b5e0576eec7f4275ed64603c050583c783d5d4f2aaa40bd3de96) |
 | x402 payment 0.5 CCD | [0f1a6ba9…](https://ccdexplorer.io/testnet/transaction/0f1a6ba92cc538fa1d9861d0777ecbe6f8354395006232e2fda84fe42d541425) |
+| x402 payment 0.5 EUDemo (PLT), agent paid 0 CCD, fee sponsored by B | [d28dbd02…](https://ccdexplorer.io/testnet/transaction/d28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f) |
 | Audit anchor before deploy | [982d5ba2…](https://ccdexplorer.io/testnet/transaction/982d5ba23ab136a3fc4327aa703bd7ac5303a87734f487b9cb9fbd8cd250cb6d) |
 | Audit anchor at shutdown | [f4b0f60a…](https://ccdexplorer.io/testnet/transaction/f4b0f60a4a1c8e84dfb096c3e69a6941e42505d7fe7bdc0de6946467c1460b09) |
 | S3a: ResourceID bound to the VRA anchor | [bcfb716f…](https://ccdexplorer.io/testnet/transaction/bcfb716f9d899b5b49faf1ec1e63c6090cc6693a2ac599d849ad1953e8a67861) |

@@ -15,7 +15,9 @@ const AGENT_WALLET = '4WZGyWnHBfXRPpv2BZLcXt3AKQADYjkpwNxkb6DL6gZxPCaYb9';
 const REGISTRY = ContractAddress.create(12802, 0);
 const BOND_MODULE = '514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611';
 
-type Expect = { label: string; tx: string; type: string; sender?: string; anchor?: AnchorType; sponsor?: string };
+type Expect = { label: string; tx: string; type: string; sender?: string; anchor?: AnchorType; sponsor?: string;
+  /** A PLT transfer: token, recipient and amount (smallest unit) that must appear as a TokenTransfer event. */
+  token?: { id: string; to: string; amount: string } };
 // The transactions behind each layer (also listed in docs/concordium-integration.md).
 const EVIDENCE: Expect[] = [
   { label: 'L1 agent #1505 registered in the Agent Registry', tx: '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', type: 'update', sender: COMPANY_A },
@@ -27,6 +29,9 @@ const EVIDENCE: Expect[] = [
   { label: 'L3 approval request bound to the action digest (VRA)', tx: 'b4fadf927a88c26f46966aa5a2054060de9b8327b03fca75fabf1fe25fe259a8', type: 'registerData', sender: CUSTOMER_B },
   { label: 'L3 engineer\'s proof verified (VAA)', tx: '1e77c5001816b5e0576eec7f4275ed64603c050583c783d5d4f2aaa40bd3de96', type: 'registerData', sender: CUSTOMER_B },
   { label: 'x402 payment from the agent wallet, fee sponsored by the customer', tx: '0f1a6ba92cc538fa1d9861d0777ecbe6f8354395006232e2fda84fe42d541425', type: 'transfer', sender: AGENT_WALLET, sponsor: CUSTOMER_B },
+  { label: 'x402 payment in the EUDemo stablecoin (PLT): 0.5 EUDemo from the agent wallet, which paid no CCD; fee sponsored by the customer',
+    tx: 'd28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f', type: 'tokenUpdate', sender: AGENT_WALLET, sponsor: CUSTOMER_B,
+    token: { id: 'EUDemo', to: CUSTOMER_B, amount: '500000' } },
   { label: 'L4 audit head anchored before the deploy ran (MGATE-AUD)', tx: '982d5ba23ab136a3fc4327aa703bd7ac5303a87734f487b9cb9fbd8cd250cb6d', type: 'registerData', sender: CUSTOMER_B, anchor: 'MGATE-AUD' },
   { label: 'Bond contract module deployed (verifiable build)', tx: 'a31209048f6df7bdf79b985b63157931d024f74e130727977625049ab573b85c', type: 'deployModule' },
   { label: 'Bond contract instance created, bound to the Agent Registry', tx: '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', type: 'initContract' },
@@ -42,9 +47,19 @@ const txLink = (h: string) => `https://ccdexplorer.io/testnet/transaction/${h}`;
 
 const c = grpc();
 
+/** Public nodes sometimes answer 502 / UNAVAILABLE for a moment: try again a few times before calling it a failure. */
+async function retry<T>(f: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= tries || !/502|503|504|UNAVAILABLE|unavailable|ECONNRESET|timeout/i.test(String((e as Error).message) + String((e as any).code))) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+}
+
 async function checkTx(e: Expect) {
   try {
-    const st: any = await c.getBlockItemStatus(TransactionHash.fromHexString(e.tx));
+    const st: any = await retry(() => c.getBlockItemStatus(TransactionHash.fromHexString(e.tx)));
     if (st.status !== 'finalized') return add(e.label, false, `not finalized (${st.status})`, txLink(e.tx));
     const s = st.outcome.summary;
     const kind = String(s.transactionType ?? s.type ?? '');
@@ -63,7 +78,16 @@ async function checkTx(e: Expect) {
     const sponsorAddr = sp ? (typeof sp === 'string' ? sp : AccountAddress.toBase58(sp)) : '';
     const sponsor = sponsorAddr ? ` · fee paid by ${short(sponsorAddr)} (sponsored)` : '';
     const okSponsor = !e.sponsor || sponsorAddr === e.sponsor;
-    add(e.label, okType && okSender && okAnchor && okSponsor, `${kind || 'unknown'} from ${sender ? short(sender) : '?'}${sponsor}${anchorTxt}`, txLink(e.tx));
+    let okToken = true, tokenTxt = '';
+    if (e.token) {
+      const addr = (x: any) => (typeof x?.address === 'string' ? x.address : x?.address ? AccountAddress.toBase58(x.address) : '');
+      const ev = (s.events ?? []).find((x: any) => x.tag === 'TokenTransfer' && String(x.tokenId) === e.token!.id);
+      const amount = ev ? String(ev.amount?.value ?? '') : '';
+      // With a sponsor, the sender's own cost is zero: the agent wallet needs no CCD.
+      okToken = !!ev && addr(ev.to) === e.token.to && amount === e.token.amount && String(s.cost ?? '0') === '0';
+      tokenTxt = ev ? ` · ${Number(amount) / 10 ** Number(ev.amount?.decimals ?? 6)} ${e.token.id} to ${short(addr(ev.to))} · sender paid ${Number(s.cost ?? 0) / 1e6} CCD` : ' · no token transfer';
+    }
+    add(e.label, okType && okSender && okAnchor && okSponsor && okToken, `${kind || 'unknown'} from ${sender ? short(sender) : '?'}${sponsor}${anchorTxt}${tokenTxt}`, txLink(e.tx));
   } catch (err) { add(e.label, false, (err as Error).message.slice(0, 120), txLink(e.tx)); }
 }
 
@@ -82,7 +106,7 @@ async function registryOwns(owner: string, tokenId: string): Promise<boolean> {
 async function main() {
   // Agent Registry: company A owns both agents.
   for (const t of ['1505', '1558']) {
-    try { add(`L1 company A owns agent #${t} in the Agent Registry <12802,0>`, await registryOwns(COMPANY_A, t), `balanceOf(${short(COMPANY_A)}, #${t})`); }
+    try { add(`L1 company A owns agent #${t} in the Agent Registry <12802,0>`, await retry(() => registryOwns(COMPANY_A, t)), `balanceOf(${short(COMPANY_A)}, #${t})`); }
     catch (e) { add(`L1 company A owns agent #${t}`, false, (e as Error).message.slice(0, 120)); }
   }
   for (const e of EVIDENCE) await checkTx(e);
