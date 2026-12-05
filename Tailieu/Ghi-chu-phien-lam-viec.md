@@ -10,8 +10,11 @@
 - **Live:** `x402-smoke.ts --asset EUDemo` → tx `d28dbd02…` (0,5 EUDemo agent → B, agent trả 0 CCD, B trả ~8,5 CCD phí). `pnpm verify:testnet` 20/20 (thêm retry khi node trả 502).
 - 93 TS test (13 core + 80 gateway) + 7 Rust; `pnpm attacks` 17/17; CI xanh; README/JUDGING/docs/site đã cập nhật.
 
+- **Deploy thật trả bằng EUDemo (06/12, ~02:53 VN):** phiếu `3aff5541…` (10 EUDemo, tx 66b74763…), bond #1 5 CCD (cee8c87f…), VRA dd2e2123… → duyệt ID App VAA 5cf558fd…, thanh toán 0,5 EUDemo 0e4cec1b… (agent trả 0 CCD), neo audit 8ea72087…, kết quả healthy ghi vào bond #1 (bac547d6…). verify:testnet trỏ sang tx thanh toán này.
+- Sửa trong lúc chạy: node testnet trả 502 → mọi lệnh đọc gRPC tự thử lại (`withReadRetry` trong core; facilitator `hardenSigner`); lỗi do mình (bọc nhầm luồng `getBlockTransactionEvents` làm dừng follower → `revocation_status_stale`) đã sửa ở 0da5956, có test.
+
 **Việc tiếp theo:**
-1. Trước khi chạy `pnpm demo:up` / quay video: phát hành phiếu giao việc mới có ngân sách EUDemo (`pnpm wo issue …`, 1 giao dịch neo, cần người dùng duyệt). Phiếu `current.json` cũ tính bằng CCD sẽ bị từ chối `budget_asset_mismatch`.
+1. ~~Phát hành phiếu EUDemo~~ (xong). Khi quay video, `pnpm demo:prep` tự phát hành phiếu EUDemo mới + cọc; phiếu này (`pnpm wo issue …`, 1 giao dịch neo, cần người dùng duyệt). Phiếu `current.json` cũ tính bằng CCD sẽ bị từ chối `budget_asset_mismatch`.
 2. Chạy một deploy thật qua gateway trả bằng EUDemo (có duyệt bằng ID App), rồi thêm tx vào docs.
 3. Kịch bản video, sandbox online (B1), tên miền (B2), B3 path-to-production, slides.
 

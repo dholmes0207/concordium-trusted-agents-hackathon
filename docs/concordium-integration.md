@@ -176,7 +176,13 @@ features (Register Data, sponsored transactions, Verify & Access).
 | Approval request (VRA) | [b4fadf92…](https://ccdexplorer.io/testnet/transaction/b4fadf927a88c26f46966aa5a2054060de9b8327b03fca75fabf1fe25fe259a8) |
 | Approval verified (VAA) | [1e77c500…](https://ccdexplorer.io/testnet/transaction/1e77c5001816b5e0576eec7f4275ed64603c050583c783d5d4f2aaa40bd3de96) |
 | x402 payment 0.5 CCD | [0f1a6ba9…](https://ccdexplorer.io/testnet/transaction/0f1a6ba92cc538fa1d9861d0777ecbe6f8354395006232e2fda84fe42d541425) |
-| x402 payment 0.5 EUDemo (PLT), agent paid 0 CCD, fee sponsored by B | [d28dbd02…](https://ccdexplorer.io/testnet/transaction/d28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f) |
+| x402 payment 0.5 EUDemo (PLT), agent paid 0 CCD, fee sponsored by B (smoke test) | [d28dbd02…](https://ccdexplorer.io/testnet/transaction/d28dbd024acf54b8be15c6e6741d4ec26e6d3de9888c0572404c9c8c8413f21f) |
+| **EUDemo deploy, end to end (6 Dec):** work order with a 10 EUDemo budget | [66b74763…](https://ccdexplorer.io/testnet/transaction/66b74763da5b2b89bcc9c70b35e4ced4fbf47248d9ad700bcbdd01d6bb3f5fa4) |
+| Bond #1 posted for that work order (5 CCD) | [cee8c87f…](https://ccdexplorer.io/testnet/transaction/cee8c87fb1c7bcb18fff71516a45ce82d84ec53489c65410bcb2c28ea46fe37f) |
+| Approval request (VRA) → approved with the ID App (VAA) | [dd2e2123…](https://ccdexplorer.io/testnet/transaction/dd2e2123898573eb7508cdf24741c999cce1025cc460eee1eb1bff1c05d9bfd7) → [5cf558fd…](https://ccdexplorer.io/testnet/transaction/5cf558fd56093b4e35933c23b83580854ab18bcfa37afef7c389aff0aa88de2b) |
+| 0.5 EUDemo paid by the agent wallet (0 CCD spent by it), settled after approval | [0e4cec1b…](https://ccdexplorer.io/testnet/transaction/0e4cec1ba0fadfea8834a9d94533f814c70be6d6714219652bc5fbcf1c84e62b) |
+| Audit head anchored before the deploy ran | [8ea72087…](https://ccdexplorer.io/testnet/transaction/8ea7208708e7e18a44b34ec5e8d2b68e0954fb15349b004bfefa930c8dfd5371) |
+| Outcome (healthy: version, replicas, clean logs) recorded in bond #1, nothing paid out | [bac547d6…](https://ccdexplorer.io/testnet/transaction/bac547d6003a29f4f0a876ae8e36e61ef4010c6e3ceda60c235b3d0b0ba01b12) |
 | Audit anchor before deploy | [982d5ba2…](https://ccdexplorer.io/testnet/transaction/982d5ba23ab136a3fc4327aa703bd7ac5303a87734f487b9cb9fbd8cd250cb6d) |
 | Audit anchor at shutdown | [f4b0f60a…](https://ccdexplorer.io/testnet/transaction/f4b0f60a4a1c8e84dfb096c3e69a6941e42505d7fe7bdc0de6946467c1460b09) |
 | S3a: ResourceID bound to the VRA anchor | [bcfb716f…](https://ccdexplorer.io/testnet/transaction/bcfb716f9d899b5b49faf1ec1e63c6090cc6693a2ac599d849ad1953e8a67861) |
