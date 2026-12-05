@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MandateGate Agent</title>
-<meta name="description" content="Live verification of the MandateGate demo agent (#1505) on the Concordium testnet Agent Registry.">
+<meta name="description" content="Live verification of the MandateGate demo agents on Concordium testnet: Agent Registry identity, badge, and the performance bond the provider has at stake.">
 <style>
   :root {
     --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --text: #14181f; --muted: #5b6573;
@@ -65,8 +65,14 @@
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   tr:last-child td { border-bottom: 0; }
   th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
-  td .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
-  .layers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .mono, td .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+  .layers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .stat .n { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .stat .l { font-size: 12px; color: var(--muted); }
+  .stat.good .n { color: var(--ok); } .stat.paid .n { color: var(--bad); }
+  pre.cmd { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-family: var(--mono); font-size: 13px; margin: 10px 0 0; overflow-x: auto; }
   .layer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
   .layer b { display: block; margin-bottom: 4px; }
   .layer span { color: var(--muted); font-size: 13px; }
@@ -80,6 +86,7 @@
   @media (max-width: 760px) {
     .hero { grid-template-columns: 1fr; }
     .meta, .grid2 { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
     .layers { grid-template-columns: 1fr 1fr; }
     .check { grid-template-columns: 26px 1fr; }
     .check .src { grid-column: 2; }
@@ -128,8 +135,47 @@
   <div class="layers">
     <div class="layer"><b>L1 Identity</b><span>Registered agent, pinned card, request signed by its CIS-8 key.</span><br><span class="st">Live</span></div>
     <div class="layer"><b>L2 Mandate</b><span>Signed, scoped, revocable work order anchored on chain.</span><br><span class="st">Live</span></div>
+    <div class="layer"><b>Bond</b><span>The provider has CCD at stake in our contract; a failed deploy pays the customer.</span><br><span class="st">Live</span></div>
     <div class="layer"><b>L3 Approval</b><span>A named engineer approves each risky action with Concordium ID.</span><br><span class="st">Live</span></div>
     <div class="layer"><b>L4 Audit</b><span>Every decision logged, hash-chained and anchored.</span><br><span class="st">Live</span></div>
+  </div>
+
+  <h2>Performance bond</h2>
+  <p class="sub">The provider posts a bond for each work order in our smart contract <a href="https://ccdexplorer.io/testnet/instance/13261/0">&lt;13261,0&gt;</a>.
+    The contract asks the Agent Registry that the poster owns the agent. Deploys without a live bond are refused. After each deploy the customer's
+    gateway checks the outcome and records it in the contract: an unhealthy deploy pays part of the bond to the customer at once; the rest goes back
+    to the provider when the work order ends. This record covers all customers, read live from the contract now.</p>
+  <section class="card" aria-labelledby="bond-title">
+    <div class="row" style="margin-top:0;justify-content:space-between">
+      <strong id="bond-title">Agent <span id="bond-agent">#1505</span> across all customers</strong>
+      <span class="small" id="bond-src">Reading the contract…</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="b-bonds">…</div><div class="l">bonds posted</div></div>
+      <div class="stat"><div class="n" id="b-customers">…</div><div class="l">customers</div></div>
+      <div class="stat good"><div class="n" id="b-healthy">…</div><div class="l">deploys healthy</div></div>
+      <div class="stat" id="s-failed"><div class="n" id="b-failed">…</div><div class="l">deploys failed</div></div>
+      <div class="stat"><div class="n" id="b-bonded">…</div><div class="l">CCD bonded in total</div></div>
+      <div class="stat" id="s-slashed"><div class="n" id="b-slashed">…</div><div class="l">CCD paid to customers</div></div>
+      <div class="stat"><div class="n" id="b-registry">…</div><div class="l">registry it trusts</div></div>
+      <div class="stat"><div class="n" id="b-total">…</div><div class="l">bonds in the contract</div></div>
+    </div>
+    <p class="small" style="margin:14px 0 0">Read with <code>view_agent</code> and <code>view_config</code> from <span class="mono">grpc.testnet.concordium.com</span>, no keys.
+      Source: <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">contracts/mgate-bond</a> (Rust, verifiable build:
+      <a href="https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611">module 514a3eee…</a>).</p>
+  </section>
+
+  <h2>Check it yourself</h2>
+  <p class="sub">Two commands for judges and future customers. Neither needs a wallet or spends anything.</p>
+  <div class="grid2">
+    <div class="skill"><strong>Re-check the evidence on chain</strong>
+      <pre class="cmd">pnpm install
+pnpm verify:testnet</pre>
+      <p>Checks 19 facts from a public node: agent ownership, work order and revocation anchors, the approval request and proof, the x402 payment, the audit anchor before the deploy, and this bond contract.</p></div>
+    <div class="skill"><strong>Try to break the gateway</strong>
+      <pre class="cmd">pnpm attacks</pre>
+      <p>Runs 13 attacks against the real gateway code (impersonation, tampering, replay, forged or revoked work orders, prompt injection, no bond, wrong engineer, proof for another action…). All are refused; CI runs it on every push.
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a></p></div>
   </div>
 
   <h2>On-chain record</h2>
@@ -158,7 +204,10 @@
     1505: { key: '0xA3198Ee065B9f633aa36030C34310836Bf37c650', badge: 'JyP9Y8gnY2peWyyQMsrAk', card: RAW + 'mandate-gate-devops-agent.json', txs: [
       ['Register agent', '105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65', 'CIS-8004 <code>register</code>: mints agent #1505 to company A'],
       ['Pin Agent Card', '50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
-      ['Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A']] },
+      ['Bind signing key', 'd219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a', 'CIS-8 <code>registerExternalKey</code>: EVM key bound to company A'],
+      ['Bond contract', '0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a', 'Performance bond contract &lt;13261,0&gt; created, bound to the Agent Registry &lt;12802,0&gt;'],
+      ['Post a bond', '57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969', '<code>post</code> by company A: the contract checked with the registry that A owns #1505'],
+      ['Release the bond', 'a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d', '<code>release</code> by the customer: the rest went back to the provider']] },
     1558: { key: '0x7bd7Bbf443Fdd5360E0C0A170f2C62D0903e470C', badge: 'JyP9UJWGpyTLGwXtu4TKN', card: RAW + 'mandate-gate-payments-watcher.json', txs: [
       ['Register sub-agent', '86a49947b09dba549991ada0c2151422d8b9139cf68a4296e4ac0434aa831533', 'CIS-8004 <code>register</code>: mints agent #1558 to company A'],
       ['Pin Agent Card', 'd4b97fa8aa29ed4975d44d9e84aebeac7552017358df8233a1c7d767860b89da', '<code>setAgentURI</code>: card URL and SHA-256 on chain'],
@@ -291,8 +340,76 @@
     $('verdict-time').textContent = `Checked ${new Date().toLocaleString()}`;
   }
 
-  $('recheck').addEventListener('click', run);
+  // Minimal gRPC-web call to the node's InvokeInstance (read-only, no keys), with hand-rolled protobuf.
+  const NODE = 'https://grpc.testnet.concordium.com:20000';
+  const BOND = { index: 13261, subindex: 0 };
+  const varint = (n) => { n = BigInt(n); const o = []; do { let b = Number(n & 0x7fn); n >>= 7n; if (n) b |= 0x80; o.push(b); } while (n); return o; };
+  const fld = (no, bytes) => [...varint((no << 3) | 2), ...varint(bytes.length), ...bytes];
+  const fvar = (no, v) => [...varint(no << 3), ...varint(v)];
+  function readFields(buf) {
+    const out = {}; let i = 0;
+    const rv = () => { let r = 0n, s = 0n, b; do { b = buf[i++]; r |= BigInt(b & 0x7f) << s; s += 7n; } while (b & 0x80); return r; };
+    while (i < buf.length) {
+      const tag = Number(rv()), no = tag >> 3, wt = tag & 7;
+      if (wt === 0) out[no] = rv();
+      else if (wt === 2) { const n = Number(rv()); out[no] = buf.slice(i, i + n); i += n; }
+      else if (wt === 1) i += 8; else if (wt === 5) i += 4; else break;
+    }
+    return out;
+  }
+  async function invoke(entrypoint, param) {
+    const msg = [
+      ...fld(1, fld(2, [])),                                             // block: last finalized
+      ...fld(3, [...fvar(1, BOND.index), ...fvar(2, BOND.subindex)]),    // instance
+      ...fld(4, []),                                                     // amount 0
+      ...fld(5, fld(1, [...new TextEncoder().encode('mgate_bond.' + entrypoint)])), // entrypoint
+      ...fld(6, fld(1, param)),                                          // parameter
+      ...fld(7, fvar(1, 100000)),                                        // energy
+    ];
+    const body = new Uint8Array(5 + msg.length);
+    new DataView(body.buffer).setUint32(1, msg.length); body.set(msg, 5);
+    const r = await fetch(NODE + '/concordium.v2.Queries/InvokeInstance', {
+      method: 'POST', headers: { 'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1' }, body,
+    });
+    if (!r.ok) throw new Error('node HTTP ' + r.status);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length < 5 || buf[0] !== 0) throw new Error('no answer from the node');
+    const n = new DataView(buf.buffer, buf.byteOffset).getUint32(1);
+    const res = readFields(buf.slice(5, 5 + n));
+    if (!res[1]) throw new Error('the contract refused the query');
+    const ok = readFields(res[1]);
+    return ok[1];
+  }
+  async function bondRecord(tokenId) {
+    const p = new Uint8Array(9); p[0] = 8; new DataView(p.buffer).setBigUint64(1, BigInt(tokenId), true);
+    const [rec, cfg] = await Promise.all([invoke('view_agent', p), invoke('view_config', new Uint8Array())]);
+    const a = new DataView(rec.buffer, rec.byteOffset), c = new DataView(cfg.buffer, cfg.byteOffset);
+    return {
+      bonds: a.getUint32(0, true), customers: a.getUint32(4, true), actions: a.getUint32(8, true),
+      healthy: a.getUint32(12, true), failed: a.getUint32(16, true),
+      bonded: Number(a.getBigUint64(20, true)) / 1e6, slashed: Number(a.getBigUint64(28, true)) / 1e6,
+      registry: `${c.getBigUint64(0, true)},${c.getBigUint64(8, true)}`, graceSeconds: Number(c.getBigUint64(16, true)), totalBonds: Number(c.getBigUint64(24, true)),
+    };
+  }
+
+  async function runBond() {
+    $('bond-agent').textContent = '#' + TOKEN_ID;
+    try {
+      const r = await bondRecord(TOKEN_ID);
+      const set = (id, v) => { $(id).textContent = v; };
+      set('b-bonds', r.bonds); set('b-customers', r.customers); set('b-healthy', r.healthy); set('b-failed', r.failed);
+      set('b-bonded', r.bonded.toLocaleString()); set('b-slashed', r.slashed.toLocaleString());
+      $('s-failed').classList.toggle('paid', r.failed > 0); $('s-slashed').classList.toggle('paid', r.slashed > 0);
+      set('b-registry', '<' + r.registry + '>'); set('b-total', r.totalBonds);
+      $('bond-src').textContent = `Read live ${new Date().toLocaleTimeString()}`;
+    } catch (e) {
+      $('bond-src').textContent = 'Could not read the contract: ' + e.message;
+    }
+  }
+
+  $('recheck').addEventListener('click', () => { run(); runBond(); });
   run();
+  runBond();
 })();
 </script>
 </body>
