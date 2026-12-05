@@ -12,7 +12,7 @@ import { toolByName, encodeAnchor, workOrderHashBytes, toHex, makeBudget, type W
 import { Gateway } from '../src/gateway.js';
 import { MandateIndex } from '../src/mandates.js';
 import { ApprovalService } from '../src/approvals.js';
-import type { PaymentProcessor } from '../src/payments.js';
+import { hardenSigner, type PaymentProcessor } from '../src/payments.js';
 
 // x402 extension with a fake facilitator: price per level-2 action, budget per work order, stop rule.
 const OPS_PORT = 17431, GW_PORT = 17430, BASE = `http://127.0.0.1:${GW_PORT}`;
@@ -246,4 +246,17 @@ test('EUDemo: the proxy pays only in its work order\'s asset', async () => {
   assert.equal(await payFor({ ...base, payer, workOrder: euWo }, { accepts: [REQ] }, 0n), 'no_supported_payment_option');
   assert.equal(await payFor({ ...base, payer, workOrder: makeWo('10000000', 'CCD') }, { accepts: [REQ_EU] }, 0n), 'no_supported_payment_option');
   assert.equal(await payFor({ ...base, payer, workOrder: euWo }, { accepts: [REQ_EU], budget: { asset: 'EUDemo', max: '1000000', spent: '800000' } }, 0n), 'budget_exceeded');
+});
+
+test('facilitator lookups survive a 502 from the public node; token decimals are cached; other errors are not retried', async () => {
+  let calls = 0, balanceCalls = 0;
+  const s = hardenSigner({
+    async getTokenDecimals(_id: string) { calls++; if (calls === 1) throw new Error('Received HTTP status code 502'); return 6; },
+    async getTokenBalance(_a: string, _t: string) { balanceCalls++; throw new Error('account not found'); },
+  });
+  assert.equal(await s.getTokenDecimals('EUDemo'), 6);
+  assert.equal(await s.getTokenDecimals('EUDemo'), 6);
+  assert.equal(calls, 2); // one 502, one success, then cached
+  await assert.rejects(s.getTokenBalance('x', 'EUDemo'), /account not found/);
+  assert.equal(balanceCalls, 1);
 });

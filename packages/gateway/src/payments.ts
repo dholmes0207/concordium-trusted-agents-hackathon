@@ -42,6 +42,39 @@ export interface PaymentProcessor {
   settle(payload: PaymentPayload, req: PaymentRequirements): Promise<{ ok: true; payer: string; txHash: string } | { ok: false; reason: string }>;
 }
 
+/** Public nodes sometimes answer 502 / UNAVAILABLE for a moment. */
+export const isTransient = (e: unknown) =>
+  /\b(502|503|504)\b|UNAVAILABLE|unavailable|ECONNRESET|DEADLINE_EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
+
+/** Retries a read-only chain call on transient node errors (never used for submitting a transaction). */
+export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= tries || !isTransient(e)) throw e;
+      await new Promise((r) => setTimeout(r, delayMs * i));
+    }
+  }
+}
+
+/**
+ * The facilitator signer's read-only lookups (account info, token balance, token decimals) retried on transient node
+ * errors, and token decimals cached: a single 502 from the public node must not refuse a valid payment.
+ */
+export function hardenSigner<S extends { getAccountInfo?: Function; getTokenBalance?: Function; getTokenDecimals?: Function }>(signer: S): S {
+  const s = signer as any;
+  for (const k of ['getAccountInfo', 'getTokenBalance'] as const) {
+    if (typeof s[k] === 'function') { const f = s[k].bind(s); s[k] = (...a: unknown[]) => retryRead(() => f(...a)); }
+  }
+  if (typeof s.getTokenDecimals === 'function') {
+    const f = s.getTokenDecimals.bind(s), cache = new Map<string, number>();
+    s.getTokenDecimals = async (id: string) => {
+      if (!cache.has(id)) cache.set(id, await retryRead(() => f(id)));
+      return cache.get(id)!;
+    };
+  }
+  return signer;
+}
+
 /** Real facilitator on Concordium testnet, sponsoring with the gateway account. */
 export class X402Processor implements PaymentProcessor {
   private scheme: ExactConcordiumScheme;
@@ -49,9 +82,9 @@ export class X402Processor implements PaymentProcessor {
   constructor(private cfg: PaymentsConfig, gatewayKeyFile: string, private queue: SerialQueue) {
     const acct = loadAccount(gatewayKeyFile);
     this.sponsor = acct.base58;
-    const signer = toConcordiumFacilitatorSigner(acct.base58, acct.signer, {
+    const signer = hardenSigner(toConcordiumFacilitatorSigner(acct.base58, acct.signer, {
       host: CCD_GRPC.host, port: CCD_GRPC.port, useTls: true, network: CCD_TESTNET_CAIP2 as `${string}:${string}`,
-    });
+    }));
     this.scheme = new ExactConcordiumScheme({ signer, requireFinalization: true, finalizationTimeoutMs: 60_000 });
   }
   requirements(): PaymentRequirements {
