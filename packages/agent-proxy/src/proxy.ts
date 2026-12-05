@@ -12,6 +12,7 @@ import {
   TOOLS, resourceFor, signRequest, paramsHash, newRequestId, workOrderHash,
   CCD_TESTNET_CAIP2, CIS8004_CONTRACT, AGENT_KEY_NAMESPACE, AGENT_KEY_TYPE,
   delegationHash, signDelegation, checkAttenuation, newDelegationNonce,
+  budgetAsset, budgetMax, makeBudget, parseAmount, sameAsset,
   type SignedDelegation, type Delegation, type Grant,
   type AgentRequest, type ToolDef, type WorkOrder,
 } from '@mandate-gate/core';
@@ -29,8 +30,8 @@ export interface ProxyConfig {
   ttlSeconds?: number;
   /** x402: the agent wallet that pays for level-2 actions (key stays in the proxy). */
   payer?: { accountAddress: AccountAddress.Type; signer: AccountSigner };
-  /** Local stop rule: never pay more than this per proxy run (microCCD), on top of the gateway's budget check. */
-  maxSpendMicroCcd?: bigint;
+  /** Local stop rule: never pay more than this per proxy run (smallest unit of the work order's asset), on top of the gateway's budget check. */
+  maxSpend?: bigint;
   /** Company A's sub-agents this agent may hand work to (public registry info), and where delegations are written. */
   subAgents?: SubAgent[];
   delegationsDir?: string;
@@ -46,7 +47,7 @@ export interface DelegationFile { workOrder: WorkOrder; delegations: SignedDeleg
  */
 export async function delegateTask(cfg: ProxyConfig, input: {
   subAgent: string; purpose: string; minutes: number;
-  allow: Array<{ action: string; services: string[]; maxPerHour?: number }>; budgetCcd?: number;
+  allow: Array<{ action: string; services: string[]; maxPerHour?: number }>; budget?: number;
 }): Promise<{ file: string; hash: string; delegation: Delegation }> {
   if (!cfg.workOrder) throw new Error('no work order: nothing to delegate');
   const sub = cfg.subAgents?.find((a) => a.name === input.subAgent || a.tokenId === input.subAgent);
@@ -56,6 +57,7 @@ export async function delegateTask(cfg: ProxyConfig, input: {
   const parentHash = chain.length ? delegationHash(chain[chain.length - 1].delegation) : workOrderHash(cfg.workOrder);
   const parentDepth = chain.length ? chain[chain.length - 1].delegation.depth : 0;
   const now = Math.floor(Date.now() / 1000);
+  const parentAsset = parent.budget ? budgetAsset(parent.budget) : 'CCD';
   const actions = input.allow.map((a) => {
     // Inherit the parent's approval requirement and rate limit, which a delegation may only tighten.
     const p = parent.scope.actions.find((x) => x.action === a.action);
@@ -67,11 +69,12 @@ export async function delegateTask(cfg: ProxyConfig, input: {
     v: 1, kind: 'delegation', id: `dl_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}_${newDelegationNonce().slice(0, 6)}`,
     parent: parentHash, depth: parentDepth + 1, audience: cfg.audience,
     delegator: { tokenId: cfg.agentTokenId, keyAddress: cfg.agentAddress }, agent: { tokenId: sub.tokenId, keyAddress: sub.keyAddress },
-    scope: { actions }, ...(input.budgetCcd ? { budget: { maxSpendMicroCcd: String(Math.round(input.budgetCcd * 1e6)) } } : {}),
+    // The sub-agent's budget is in the parent's asset (CCD or a PLT such as EUDemo): it spends from every link above it.
+    scope: { actions }, ...(input.budget ? { budget: makeBudget(parentAsset, parseAmount(String(input.budget), parentAsset)) } : {}),
     purpose: input.purpose.slice(0, 200), notBefore: now - 5,
     expiresAt: Math.min(now + input.minutes * 60, parent.expiresAt), nonce: newDelegationNonce(),
   };
-  const left = parent.budget ? BigInt(parent.budget.maxSpendMicroCcd) : null;
+  const left = parent.budget ? budgetMax(parent.budget) : null;
   const att = checkAttenuation(parent, parentHash, parentDepth, cfg.workOrder.delegation?.maxDepth, d, left);
   if (!att.ok) throw new Error(att.reason);
   const sd = await signDelegation(d, cfg.privateKey);
@@ -114,17 +117,27 @@ export async function signedCall(cfg: ProxyConfig, tool: ToolDef, params: Record
 
 type Out = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 
+/** The asset this agent may spend: the budget of the link it acts under (last delegation, else the work order). */
+export function spendAsset(cfg: ProxyConfig): string {
+  const link = cfg.delegations?.length ? cfg.delegations[cfg.delegations.length - 1].delegation : cfg.workOrder;
+  return link?.budget ? budgetAsset(link.budget) : 'CCD';
+}
+
+export type GatewayBudget = { asset: string; max: string; spent: string };
+
 /**
  * x402 client side: builds the agent wallet's sponsored transfer for the gateway's requirements.
- * Refuses (stop rule) if the work order's budget or the local cap would be exceeded.
+ * Pays only in the asset its work order names (CCD or a PLT such as EUDemo). Refuses (stop rule) if the work
+ * order's budget or the local cap would be exceeded.
  */
-export async function payFor(cfg: ProxyConfig, answer: { accepts: PaymentRequirements[]; budget?: { maxMicroCcd: string; spentMicroCcd: string } }, spentLocally: bigint): Promise<PaymentPayload | string> {
+export async function payFor(cfg: ProxyConfig, answer: { accepts: PaymentRequirements[]; budget?: GatewayBudget }, spentLocally: bigint): Promise<PaymentPayload | string> {
   if (!cfg.payer) return 'no_payer_configured';
-  const req = answer.accepts.find((a) => a.scheme === 'exact' && a.network.startsWith('ccd:') && (a.asset === 'CCD' || !a.asset));
+  const want = spendAsset(cfg);
+  const req = answer.accepts.find((a) => a.scheme === 'exact' && a.network.startsWith('ccd:') && sameAsset(a.asset, want));
   if (!req) return 'no_supported_payment_option';
   const amount = BigInt(req.amount);
-  if (answer.budget && BigInt(answer.budget.spentMicroCcd) + amount > BigInt(answer.budget.maxMicroCcd)) return 'budget_exceeded';
-  if (cfg.maxSpendMicroCcd !== undefined && spentLocally + amount > cfg.maxSpendMicroCcd) return 'local_spend_cap_reached';
+  if (answer.budget && BigInt(answer.budget.spent) + amount > BigInt(answer.budget.max)) return 'budget_exceeded';
+  if (cfg.maxSpend !== undefined && spentLocally + amount > cfg.maxSpend) return 'local_spend_cap_reached';
   const scheme = new ExactConcordiumScheme({ accountAddress: cfg.payer.accountAddress, signer: cfg.payer.signer });
   const p = await scheme.createPaymentPayload(2, req);
   return { x402Version: 2, accepted: req, payload: p.payload };
@@ -135,7 +148,7 @@ export async function callThroughGateway(client: Client, cfg: ProxyConfig, tool:
   const send = async (payment?: PaymentPayload) => (await client.callTool(
     { name: tool.name, arguments: { params, auth: await signedCall(cfg, tool, params, payment) } }, undefined, { timeout: APPROVAL_WAIT_MS })) as Out;
   const first = await send();
-  let body: { status?: string; accepts?: PaymentRequirements[]; budget?: { maxMicroCcd: string; spentMicroCcd: string } };
+  let body: { status?: string; accepts?: PaymentRequirements[]; budget?: GatewayBudget };
   try { body = JSON.parse(first.content[0]?.text ?? '{}'); } catch { return first; }
   if (body.status !== 'payment_required' || !body.accepts) return first;
   const payment = await payFor(cfg, { accepts: body.accepts, budget: body.budget }, state.spent);
@@ -187,7 +200,7 @@ export function buildProxyServer(cfg: ProxyConfig): McpServer {
           services: z.array(z.string()).min(1).max(8),
           maxPerHour: z.number().int().min(1).max(100).optional(),
         })).min(1).max(8).describe('Actions and services the sub-agent may use'),
-        budgetCcd: z.number().min(0).max(100).optional().describe('x402 budget for the sub-agent, if it may pay for level-2 actions'),
+        budget: z.number().min(0).max(100).optional().describe("x402 budget for the sub-agent, in your work order's asset (e.g. 2 = 2 EUDemo), if it may pay for level-2 actions"),
       },
     }, async (input) => {
       try {

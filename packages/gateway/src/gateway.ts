@@ -9,6 +9,7 @@ import {
   SignedDelegationSchema, delegationHash, checkAttenuation, verifyDelegationSignature,
   type Delegation, type Grant,
   type SignedRequest, type ToolDef, type WorkOrder, type AgentBondRecord, canonicalJson,
+  type Budget, budgetAsset, budgetMax, sameAsset,
 } from '@mandate-gate/core';
 import { createHash } from 'node:crypto';
 import { bondProblem, type BondBackend, type BondConfig, type BondInfo } from './bonds.js';
@@ -83,7 +84,7 @@ export type Decision =
   | { status: 'ok'; result: unknown }
   | { status: 'denied'; reason: string }
   | { status: 'approval_required'; reason: string }
-  | { status: 'payment_required'; reason: string; accepts: unknown[]; budget: { maxMicroCcd: string; spentMicroCcd: string } };
+  | { status: 'payment_required'; reason: string; accepts: unknown[]; budget: { asset: string; max: string; spent: string } };
 
 const authSchema = z.object({
   request: z.object({}).passthrough(),
@@ -96,7 +97,7 @@ const authSchema = z.object({
 export type GatewayAuth = SignedRequest & { workOrder?: unknown; delegations?: unknown[]; payment?: unknown };
 
 /** One link of the mandate chain (root work order first) with its budget, if any. */
-interface ChainLink { hash: string; budget?: { maxSpendMicroCcd: string } }
+interface ChainLink { hash: string; budget?: Budget }
 type MandateCheck =
   | { ok: true; wo: WorkOrder | null; woHash: string | null; chain: ChainLink[]; needsApproval: boolean; maxPerHour?: number }
   | { ok: false; reason: string };
@@ -204,7 +205,7 @@ export class Gateway {
       const d = sd.data.delegation;
       const h = delegationHash(d);
       const parentLeft = chain[chain.length - 1].budget
-        ? BigInt(chain[chain.length - 1].budget!.maxSpendMicroCcd) - this.budget.spentOf(grantHash) : null;
+        ? budgetMax(chain[chain.length - 1].budget!) - this.budget.spentOf(grantHash) : null;
       const att = checkAttenuation(grant, grantHash, depth, wo.delegation?.maxDepth, d, parentLeft);
       if (!att.ok) return { ok: false, reason: att.reason };
       if (!(await verifyDelegationSignature(sd.data))) return { ok: false, reason: 'delegation_bad_signature' };
@@ -225,7 +226,7 @@ export class Gateway {
   }
 
   private chainHasRoom(chain: ChainLink[], amount: bigint): boolean {
-    return chain.every((c) => c.budget && this.budget.spentOf(c.hash) + amount <= BigInt(c.budget.maxSpendMicroCcd));
+    return chain.every((c) => c.budget && this.budget.spentOf(c.hash) + amount <= budgetMax(c.budget));
   }
 
   private overRate(key: string, maxPerHour?: number): boolean {
@@ -309,14 +310,20 @@ export class Gateway {
       const req = this.payments.requirements();
       // Every link of the chain must have a budget and room for this payment (a sub-agent spends from all of them).
       const leaf = m.chain[m.chain.length - 1];
-      const max = leaf?.budget ? BigInt(leaf.budget.maxSpendMicroCcd) : null;
+      const max = leaf?.budget ? budgetMax(leaf.budget) : null;
       const spent = m.woHash ? this.budget.spentOf(m.woHash) : 0n;
       if (max === null || m.chain.some((c) => !c.budget)) { this.ledger.finish(r.requestId, 'failed'); return deny('work_order_has_no_budget'); }
-      if (!this.chainHasRoom(m.chain, BigInt(req.amount))) { this.ledger.finish(r.requestId, 'failed'); return deny('budget_exceeded', { spentMicroCcd: String(spent), maxMicroCcd: String(max) }); }
+      // The work order says what the agent may spend (CCD or a PLT such as EUDemo); the gateway's price must be in that asset.
+      if (m.chain.some((c) => !sameAsset(budgetAsset(c.budget!), req.asset))) {
+        this.ledger.finish(r.requestId, 'failed');
+        return deny('budget_asset_mismatch', { budgetAsset: budgetAsset(leaf!.budget!), priceAsset: req.asset });
+      }
+      const asset = budgetAsset(leaf!.budget!);
+      if (!this.chainHasRoom(m.chain, BigInt(req.amount))) { this.ledger.finish(r.requestId, 'failed'); return deny('budget_exceeded', { asset, spent: String(spent), max: String(max) }); }
       if (!auth.payment) {
         this.ledger.finish(r.requestId, 'failed');
-        const rec = this.audit.append('decision', { requestId: r.requestId, action: tool.action, decision: 'payment_required', amountMicroCcd: req.amount, payTo: req.payTo });
-        return { status: 'payment_required', reason: 'payment_required', accepts: [req], budget: { maxMicroCcd: String(max), spentMicroCcd: String(spent) }, auditSeq: rec.seq };
+        const rec = this.audit.append('decision', { requestId: r.requestId, action: tool.action, decision: 'payment_required', amount: req.amount, asset: req.asset, payTo: req.payTo });
+        return { status: 'payment_required', reason: 'payment_required', accepts: [req], budget: { asset, max: String(max), spent: String(spent) }, auditSeq: rec.seq };
       }
       const payload = auth.payment as PaymentPayload;
       const sig = paymentSignature(payload);
@@ -333,7 +340,7 @@ export class Gateway {
 
     let approvalId: string | undefined;
     let approvalDigest: string | undefined;
-    let stake: { payer: string; amountMicroCcd: string } | undefined;
+    let stake: { payer: string; amount: string; asset: string } | undefined;
     if (m.needsApproval) {
       if (!this.approvals) {
         if (pay) this.budget.release(pay.sig);
@@ -363,9 +370,9 @@ export class Gateway {
       const st = await this.payments.settle(pay.payload, pay.req).catch((e) => ({ ok: false as const, reason: (e as Error).message }));
       if (!st.ok) return failPaid(`payment_settle_failed: ${st.reason}`);
       for (const c of m.chain) this.budget.add(c.hash, BigInt(pay.req.amount));
-      stake = { payer: String(st.payer || pay.payer), amountMicroCcd: String(pay.req.amount) };
+      stake = { payer: String(st.payer || pay.payer), amount: String(pay.req.amount), asset: pay.req.asset };
       this.audit.append('payment', { requestId: r.requestId, workOrderHash: m.woHash, chain: m.chain.map((c) => c.hash), payer: st.payer || pay.payer, payTo: pay.req.payTo,
-        amountMicroCcd: pay.req.amount, txHash: st.txHash, signature: pay.sig, spentMicroCcd: String(this.budget.spentOf(m.woHash!)) });
+        amount: pay.req.amount, asset: pay.req.asset, txHash: st.txHash, signature: pay.sig, spent: String(this.budget.spentOf(m.woHash!)) });
     }
 
     // Fail-closed: the allow decision must be durable before executing.
@@ -413,7 +420,7 @@ export class Gateway {
   }
 
   private scheduleOutcome(x: { requestId: string; agent: string; action: string; resource: string; params: Record<string, unknown>; workOrderHash: string | null;
-    stake?: { payer: string; amountMicroCcd: string }; bond?: { id: number; action: string } }) {
+    stake?: { payer: string; amount: string; asset: string }; bond?: { id: number; action: string } }) {
     const cfg = this.cfg.outcomes!;
     const after = Math.max(0, cfg.checkAfterSeconds ?? 30) * 1000;
     setTimeout(async () => {
@@ -426,7 +433,7 @@ export class Gateway {
         let refundTx: string | null = null;
         if (x.stake && v.healthy && cfg.refundStake && this.refunder) {
           try {
-            refundTx = (await this.refunder(x.stake.payer, BigInt(x.stake.amountMicroCcd), `MGATE stake refund ${x.requestId}`)).txHash;
+            refundTx = (await this.refunder(x.stake.payer, BigInt(x.stake.amount), x.stake.asset, `MGATE stake refund ${x.requestId}`)).txHash;
             stakeState = 'returned';
           } catch (e) {
             stakeState = 'refund_failed';
@@ -436,7 +443,7 @@ export class Gateway {
         const data: Record<string, unknown> = {
           requestId: x.requestId, agent: x.agent, action: x.action, resource: x.resource, version: version || null, workOrderHash: x.workOrderHash,
           healthy: v.healthy, checks: v.checks, observed: v.observed, checkedAfterSeconds: after / 1000,
-          stake: stakeState, stakeMicroCcd: x.stake?.amountMicroCcd ?? null, stakeTo: x.stake?.payer ?? null, refundTx,
+          stake: stakeState, stakeAmount: x.stake?.amount ?? null, stakeAsset: x.stake?.asset ?? null, stakeTo: x.stake?.payer ?? null, refundTx,
         };
         // Bond: record the verdict in the bond contract with the hash of this record as evidence (everything here
         // except the `bond` field). Unhealthy: the contract pays part of the bond to the customer.
@@ -528,7 +535,7 @@ export class Gateway {
       anchors: existsSync(join(this.cfg.dataDir, 'anchors.jsonl'))
         ? readFileSync(join(this.cfg.dataDir, 'anchors.jsonl'), 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)).filter((a) => a.status === 'finalized')
         : [],
-      payments: price ? { priceMicroCcd: price.amount, payTo: price.payTo } : null,
+      payments: price ? { amount: price.amount, asset: price.asset, payTo: price.payTo } : null,
       workOrders: [...this.seenWorkOrders.entries()].map(([hash, g]) => {
         const x = g.kind === 'work_order' ? g.wo : g.d;
         return {
@@ -539,7 +546,7 @@ export class Gateway {
           maxDepth: g.kind === 'work_order' ? g.wo.delegation?.maxDepth ?? 0 : null,
           actions: x.scope.actions.map((a) => ({ action: a.action, resources: a.resources, approval: a.approval, maxPerHour: a.maxPerHour ?? null })),
           ...this.effectiveStatus(hash),
-          budget: x.budget ? { maxMicroCcd: x.budget.maxSpendMicroCcd, spentMicroCcd: String(this.budget.spentOf(hash)) } : null,
+          budget: x.budget ? { asset: budgetAsset(x.budget), max: String(budgetMax(x.budget)), spent: String(this.budget.spentOf(hash)) } : null,
         };
       }),
       agents: this.dashboardAgents(records),

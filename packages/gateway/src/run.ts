@@ -5,9 +5,9 @@ import { ApprovalService } from './approvals.js';
 import { SdkApprovalBackend } from './verifier.js';
 import { SerialQueue } from './txqueue.js';
 import type { AnchorSender } from './anchorer.js';
-import { X402Processor } from './payments.js';
+import { X402Processor, priceOf } from './payments.js';
 import { ProviderBook } from './providers.js';
-import { CCD_GRPC, sendAnchor, sendTransfer, loadAccount } from '@mandate-gate/core';
+import { CCD_GRPC, sendAnchor, sendTransfer, sendTokenTransfer, loadAccount, isCcd, formatAmount } from '@mandate-gate/core';
 import { ChainBondBackend } from './bonds.js';
 import { join } from 'node:path';
 
@@ -35,7 +35,9 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
 
   const payments = key && cfg.payments ? new X402Processor(cfg.payments, key, txq) : undefined;
   // Stake refunds (outcome check) are transfers from the gateway's account, in the same transaction queue.
-  const refunder = key && cfg.outcomes?.refundStake ? (to: string, micro: bigint, memo: string) => txq.run(() => sendTransfer(to, micro, key, memo)) : undefined;
+  const refunder = key && cfg.outcomes?.refundStake
+    ? (to: string, amount: bigint, asset: string, memo: string) => txq.run(() => (isCcd(asset) ? sendTransfer(to, amount, key, memo) : sendTokenTransfer(to, amount, asset, key, memo)))
+    : undefined;
   // Performance bonds: read the bond contract as this customer; outcomes are recorded from the gateway account.
   const bonds = key && cfg.bond ? new ChainBondBackend(cfg.bond.contract, loadAccount(key).base58, key, (f) => txq.run(f)) : undefined;
   const gw = new Gateway(cfg, index, verifier, anchorSender, approvals, payments, { providers, proofs, refunder, bonds });
@@ -63,7 +65,7 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
   const server = await gw.listen(port, host);
   console.log(`MandateGate listening on http://127.0.0.1:${port}/mcp (audience ${cfg.audience})` +
     `${approvals ? ', approvals on' : ''}${anchorSender ? ', audit anchors on' : ''}` +
-    `${payments ? `, x402 ${Number(cfg.payments!.priceMicroCcd) / 1e6} CCD per level-2 action` : ''}`);
+    `${payments ? `, x402 ${formatAmount(priceOf(cfg.payments!).amount, priceOf(cfg.payments!).asset)} per level-2 action` : ''}`);
   // Anything that escapes a handler is written to the error log (and printed) instead of being lost.
   process.on('uncaughtException', (e) => { console.error(e); gw.logError('gateway', 'uncaught: ' + e.message, { stack: e.stack }); });
   process.on('unhandledRejection', (e) => { const err = e as Error; console.error(err); gw.logError('gateway', 'unhandled rejection: ' + (err?.message ?? String(e)), { stack: err?.stack }); });

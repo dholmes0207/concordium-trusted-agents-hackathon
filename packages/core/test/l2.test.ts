@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WorkOrderSchema, workOrderHash, checkScope, resourceMatches, approvalDigest, consentText, approverCommitment, type WorkOrder } from '../src/index.js';
+import { WorkOrderSchema, workOrderHash, checkScope, resourceMatches, approvalDigest, consentText, approverCommitment, type WorkOrder,
+  makeBudget, parseAmount, budgetAsset, budgetMax, formatAmount, BudgetSchema } from '../src/index.js';
 
 const now = Math.floor(Date.now() / 1000);
 const wo: WorkOrder = {
@@ -51,4 +52,17 @@ test('approval digest binds every field; consent text is derived from it', () =>
   assert.match(consentText(s, { service: 'payments', version: 'v2.3.0' }), /Approve deploy\.prod on svc:payments \(service=payments, version=v2\.3\.0\)/);
   const c = approverCommitment([{ type: 'account-cred', value: 'did:ccd:testnet:cred:abc' }], 'e'.repeat(32));
   assert.notEqual(c, approverCommitment([{ type: 'account-cred', value: 'did:ccd:testnet:cred:abd' }], 'e'.repeat(32)));
+});
+
+test('budgets: CCD keeps its original shape, a PLT such as EUDemo names its asset', () => {
+  const ccd = makeBudget('CCD', 10_000_000n), eu = makeBudget('EUDemo', parseAmount('10', 'EUDemo'));
+  assert.deepEqual(ccd, { maxSpendMicroCcd: '10000000' });
+  assert.deepEqual(eu, { asset: 'EUDemo', maxSpend: '10000000' });
+  assert.equal(budgetAsset(ccd), 'CCD'); assert.equal(budgetAsset(eu), 'EUDemo');
+  assert.equal(budgetMax(eu), 10_000_000n);
+  assert.equal(formatAmount('500000', 'EUDemo'), '0.5 EUDemo');
+  assert.equal(formatAmount(2_000_000n), '2 CCD');
+  assert.throws(() => parseAmount('0.0000001', 'EUDemo'));
+  // A budget that mixes both shapes is not a budget.
+  assert.equal(BudgetSchema.safeParse({ asset: 'EUDemo', maxSpend: '1', maxSpendMicroCcd: '1' }).success, false);
 });

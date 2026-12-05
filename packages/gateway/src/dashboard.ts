@@ -307,7 +307,11 @@ const REASON = {
 };
 const t = (k, vars = {}) => String(TXT[LANG][k] ?? TXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
 const reasonPlain = (r) => { if (!r) return ''; const R = REASON[LANG]; const k = Object.keys(R).find((x) => r === x || r.startsWith(x)); return k ? R[k] : r; };
-const ccd = (m) => (Number(m) / 1e6).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) + ' CCD';
+// Amounts in the smallest unit: CCD and the EUDemo stablecoin both have 6 decimals.
+const money = (m, asset) => (Number(m) / 1e6).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + (asset || 'CCD');
+const ccd = (m) => money(m, 'CCD');
+// Payment records written before EUDemo support carry amountMicroCcd (always CCD).
+const payAmt = (d) => money(d.amount ?? d.amountMicroCcd, d.asset);
 const hhmm = (iso) => new Date(iso).toLocaleTimeString(LANG === 'vi' ? 'vi-VN' : [], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const dur = (s) => { const m = Math.max(0, Math.round(s / 60)); const h = Math.floor(m / 60), mm = m % 60; return LANG === 'vi' ? (h ? h + ' giờ ' : '') + mm + ' phút' : (h ? h + ' h ' : '') + mm + ' min'; };
 
@@ -371,7 +375,7 @@ function groups(state) {
     const onb = f('onboarding');
     if (onb) { g.kind = 'onb'; g.onb = onb.data; g.links.push(['l_onbReq', onb.data.vraTx]); if (onb.data.vaaTx) g.links.push(['l_onbVer', onb.data.vaaTx]); return g; }
     if (rev) { g.kind = 'kill'; g.actor = rev.data.actor || null; const a = anchorFor(rev.seq); if (a) g.links.push(['l_stop', a.txHash]); g.target = rev.data.workOrderHash; return g; }
-    if (payReq && !apReq && !allow && !deny) { g.kind = 'payreq'; g.amount = payReq.data.amountMicroCcd; return g; }
+    if (payReq && !apReq && !allow && !deny) { g.kind = 'payreq'; g.amount = payAmt(payReq.data); return g; }
     g.kind = 'call';
     const lvl2 = LEVEL2.has(action);
     const st = [0, 1, 2, 3, 4, 5].map(() => ({ s: 'off', n: '', na: '' }));
@@ -389,7 +393,7 @@ function groups(state) {
         set(1, 'ok', delegator ? t('n_delegatedBy') + ' ' + agentName(delegator) : t('n_within'), delegator ? 'delegated by #' + delegator : 'on chain');
       }
       if (lvl2) {
-        if (pay) set(2, 'ok', t('n_paid') + ' ' + ccd(pay.data.amountMicroCcd), ccd(pay.data.amountMicroCcd) + ' paid');
+        if (pay) set(2, 'ok', t('n_paid') + ' ' + payAmt(pay.data), payAmt(pay.data) + ' paid');
         else if (apReq || allow) set(2, 'ok', t('n_payReady'), 'payment verified'); else set(2, 'wait', t('n_paying'), 'paying');
         const viaId = ap && /:encidcred:/.test(String((ap.data.approver || {}).credentialId || ''));
         if (ap) { g.approvedVia = viaId ? 'idapp' : 'wallet'; set(3, 'ok', t(viaId ? 'n_approvedIdApp' : 'n_approvedWallet'), viaId ? 'approved · ID App (identity credential)' : 'approved · Browser Wallet (account credential)'); } else if (apReq) set(3, 'wait', t('n_waitingYou'), 'waiting for approval');
@@ -487,14 +491,14 @@ function statusChip(w) {
 }
 function woCard(w, kids) {
   const left = w.expiresAt * 1000 - Date.now(), isDl = w.kind === 'delegation', live = w.chainStatus === 'active' && !w.stoppedVia;
-  const b = w.budget, frac = b ? Number(b.spentMicroCcd) / Number(b.maxMicroCcd) : 0;
+  const b = w.budget, frac = b ? Number(b.spent) / Number(b.max) : 0;
   const from = isDl ? agentName(w.delegator) : (D.company || 'Company A'), to = agentName(w.agent);
   let h = '<div class="wo-top">' + (audit() ? '<span class="wo-id">' + esc(w.id) + '</span>' : '<span class="wo-title">' + esc(from) + ' <span class="muted">→</span> ' + esc(to) + '</span>') + statusChip(w) + '</div>';
   h += '<div class="muted small" style="margin-top:3px">' + (audit()
     ? (isDl ? 'agent #' + esc(w.delegator) + ' → agent #' + esc(w.agent) : 'company A → agent #' + esc(w.agent)) + ' · ' + (left > 0 ? dur(left / 1000) + ' left' : 'expired')
     : (left > 0 ? leftTxt(dur(left / 1000)) : t('expired'))) + '</div>';
   if (isDl && w.purpose) h += '<div class="purpose">' + (audit() ? '' : '<span class="muted">' + t('purpose') + ': </span>') + '“' + esc(w.purpose) + '”</div>';
-  if (b) h += '<div class="budget">' + ringSvg(frac, 'var(--acc)', 48) + '<div><div style="font-weight:600">' + (audit() ? ccd(b.spentMicroCcd) + ' of ' + ccd(b.maxMicroCcd) : t('spent', { a: ccd(b.spentMicroCcd), b: ccd(b.maxMicroCcd) })) + '</div><div class="muted small">' + (audit() ? 'x402 budget used' : t('budget')) + '</div></div></div>';
+  if (b) h += '<div class="budget">' + ringSvg(frac, 'var(--acc)', 48) + '<div><div style="font-weight:600">' + (audit() ? money(b.spent, b.asset) + ' of ' + money(b.max, b.asset) : t('spent', { a: money(b.spent, b.asset), b: money(b.max, b.asset) })) + '</div><div class="muted small">' + (audit() ? 'x402 budget used' : t('budget')) + '</div></div></div>';
   if (audit()) {
     h += '<div class="scope">' + w.actions.map((a) => '<span class="chip ' + (a.approval === 'required' ? 'c-wait' : 'c-off') + '">' + esc(a.action) + ' ' + esc(a.resources.map((r) => r.replace(/^svc:/, '')).join(', ')) + (a.maxPerHour ? ' · ' + a.maxPerHour + '/h' : '') + (a.approval === 'required' ? ' · approval' : '') + '</span>').join('') + '</div>';
     if (!isDl && w.maxDepth) h += '<div class="muted small" style="margin-top:8px">May delegate to sub-agents (' + w.maxDepth + ' level)</div>';
@@ -557,14 +561,14 @@ function renderFeed(gs, state) {
         : '<b class="sent">' + esc(ax('ev_' + a.event, { a: a.actor || '?', t: a.target || '?', r: ax((a.detail && (a.detail.to || a.detail.role)) || '') })) + '</b>';
     } else if (g.kind === 'payreq') {
       chip = '<span class="chip c-acc">x402</span>';
-      body = '<b>' + esc(g.action) + '</b> <span>payment of ' + ccd(g.amount) + ' asked · the agent pays and retries</span>';
+      body = '<b>' + esc(g.action) + '</b> <span>payment of ' + esc(g.amount) + ' asked · the agent pays and retries</span>';
     } else {
       chip = chipFor(g.status);
       body = audit()
         ? '<b>' + esc(g.action) + '</b> <span>' + (g.resource ? esc(g.resource.replace(/^svc:/, '')) + ' · ' : '') + (g.agent ? '#' + esc(g.agent) : '') + (g.runtime ? ' ' + esc(g.runtime) : '') + '</span>'
         : '<b class="sent">' + esc(agentName(g.agent)) + '</b> <span class="sentv">' + esc(phrase(g.action, g.resource, g.params)) + '</span>';
       if (g.outcome) {
-        const o = g.outcome, amt = o.stakeMicroCcd ? ccd(o.stakeMicroCcd) : '';
+        const o = g.outcome, amt = (o.stakeAmount ?? o.stakeMicroCcd) ? money(o.stakeAmount ?? o.stakeMicroCcd, o.stakeAsset) : '';
         let stakeTxt = o.stake === 'returned' ? t('ocReturned', { a: amt }) : o.stake === 'kept' || o.stake === 'refund_failed' ? t('ocKept', { a: amt, c: D.customer || 'Customer B' }) : '';
         if (o.bond) stakeTxt = !o.bond.tx ? t('ocBondErr') : o.bond.slashedMicroCcd && o.bond.slashedMicroCcd !== '0'
           ? t('ocBondPaid', { a: ccd(o.bond.slashedMicroCcd), c: D.customer || 'Customer B' }) : t('ocBondKept', { left: ccd(o.bond.remainingMicroCcd) });

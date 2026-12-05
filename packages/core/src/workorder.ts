@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { taggedHash, toHex } from './canonical.js';
+import { BudgetSchema } from './money.js';
 
 /**
  * L2 work order ("mandate"): company A authorises one agent to perform a scoped set of
@@ -32,7 +33,8 @@ export const WorkOrderSchema = z.object({
      */
     method: z.enum(['account-cred', 'id-name']).optional(),
   }).optional(),
-  budget: z.object({ maxSpendMicroCcd: z.string().regex(/^\d+$/) }).optional(),
+  /** x402 spending limit, in CCD or a PLT such as EUDemo (see money.ts). */
+  budget: BudgetSchema.optional(),
   /** Multi-level delegation: how many levels of sub-agents the agent may hand work to (absent = none). */
   delegation: z.object({ maxDepth: z.number().int().min(1).max(3) }).optional(),
   notBefore: z.number().int(),

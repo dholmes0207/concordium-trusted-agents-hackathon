@@ -4,6 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { randomBytes } from 'node:crypto';
 import { taggedHash, toHex } from './canonical.js';
 import { resourceMatches, ScopeSchema, type WorkOrder } from './workorder.js';
+import { BudgetSchema, budgetAsset, budgetMax } from './money.js';
 
 /**
  * Multi-level delegation. An agent holding a work order (or a delegation) hands a narrower part of
@@ -24,7 +25,7 @@ export const DelegationSchema = z.object({
   delegator: agentRef,
   agent: agentRef,
   scope: ScopeSchema,
-  budget: z.object({ maxSpendMicroCcd: z.string().regex(/^\d+$/) }).optional(),
+  budget: BudgetSchema.optional(),
   purpose: z.string().max(200).optional(),
   notBefore: z.number().int(),
   expiresAt: z.number().int(),
@@ -71,7 +72,7 @@ export function patternCovers(parent: string, child: string): boolean {
 export type AttenuationReason =
   | 'delegation_not_allowed' | 'delegation_too_deep' | 'delegation_wrong_delegator' | 'delegation_wrong_audience'
   | 'delegation_wrong_parent' | 'delegation_outlives_parent' | 'delegation_scope_wider_than_parent'
-  | 'delegation_budget_exceeds_parent';
+  | 'delegation_budget_exceeds_parent' | 'delegation_budget_asset_differs';
 
 /**
  * Checks that `child` only narrows `parent`. `parentHash`/`parentDepth` locate the parent in the chain,
@@ -99,7 +100,10 @@ export function checkAttenuation(
     if (!covered) return { ok: false, reason: 'delegation_scope_wider_than_parent' };
   }
   if (child.budget) {
-    if (parentBudgetLeft === null || BigInt(child.budget.maxSpendMicroCcd) > parentBudgetLeft) return { ok: false, reason: 'delegation_budget_exceeds_parent' };
+    if (parentBudgetLeft === null || !parent.budget) return { ok: false, reason: 'delegation_budget_exceeds_parent' };
+    // A sub-agent spends from every link above it, so it must spend the same asset.
+    if (budgetAsset(child.budget) !== budgetAsset(parent.budget)) return { ok: false, reason: 'delegation_budget_asset_differs' };
+    if (budgetMax(child.budget) > parentBudgetLeft) return { ok: false, reason: 'delegation_budget_exceeds_parent' };
   }
   return { ok: true };
 }

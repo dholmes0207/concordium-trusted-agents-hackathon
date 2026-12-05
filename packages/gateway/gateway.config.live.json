@@ -9,7 +9,7 @@
   "audit": { "intervalSeconds": 300 },
   "approvals": { "holdSeconds": 300 },
   "gatewayAccountKey": "gateway-B.export",
-  "payments": { "priceMicroCcd": "500000", "payTo": "2zmbEkwHcYCMz6369NicRQmu1bpxGS33KRM2PE4QAxUfQLWch8", "maxTimeoutSeconds": 540 },
+  "payments": { "asset": "EUDemo", "amount": "500000", "payTo": "2zmbEkwHcYCMz6369NicRQmu1bpxGS33KRM2PE4QAxUfQLWch8", "maxTimeoutSeconds": 540 },
   "outcomes": { "checkAfterSeconds": 30, "refundStake": false },
   "bond": { "contract": "<13261,0>", "required": true },
   "access": { "enabled": true, "sessionHours": 8 },

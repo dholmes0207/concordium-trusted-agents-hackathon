@@ -54,4 +54,5 @@ export async function checkDeployOutcome(ops: OpsCall, service: string, version:
 }
 
 /** Sends the stake back; returns the transfer's transaction hash. */
-export type StakeRefunder = (to: string, microCcd: bigint, memo: string) => Promise<{ txHash: string }>;
+/** Sends the agent's stake back: `amount` in the smallest unit of `asset` (CCD or a PLT such as EUDemo). */
+export type StakeRefunder = (to: string, amount: bigint, asset: string, memo: string) => Promise<{ txHash: string }>;

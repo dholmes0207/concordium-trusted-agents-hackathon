@@ -13,3 +13,4 @@ export * from './chain.js';
 export * from './delegation.js';
 export * from './provider.js';
 export * from './bond.js';
+export * from './money.js';

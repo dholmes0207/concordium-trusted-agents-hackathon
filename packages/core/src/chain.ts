@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AccountAddress, CcdAmount, DataBlob, Transaction, TransactionExpiry, buildAccountSigner, parseWallet,
+  Token, TokenId, TokenAmount, CborMemo,
 } from '@concordium/web-sdk';
 import { Encoder } from 'cbor-x';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
@@ -82,5 +83,25 @@ export async function sendTransfer(to: string, microCcd: bigint, senderKey: stri
   const outcome = await c.waitForTransactionFinalization(hash);
   const s = outcome.summary as any;
   if (s.transactionType !== 'transferWithMemo') throw new Error(`transfer failed: ${JSON.stringify(s.rejectReason ?? s).slice(0, 300)}`);
+  return { txHash: hash.toString(), block: outcome.blockHash.toString(), explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}` };
+}
+
+/**
+ * Sends `amount` (smallest unit) of a protocol-level token such as EUDemo from `senderKey` to `to`, with a CBOR
+ * text memo, e.g. "MGATE stake refund <requestId>". Both accounts must be on the token's allow list. The sender
+ * pays the fee in CCD. Waits for finalization.
+ */
+export async function sendTokenTransfer(to: string, amount: bigint, tokenId: string, senderKey: string, memo: string): Promise<{ txHash: string; block: string; explorer: string }> {
+  const c = grpc();
+  const sender = loadAccount(senderKey);
+  const token = await Token.fromId(c, TokenId.fromString(tokenId));
+  const hash = await Token.transfer(token, sender.address, {
+    recipient: AccountAddress.fromBase58(to),
+    amount: TokenAmount.create(amount, token.info.state.decimals),
+    memo: CborMemo.fromString(memo.slice(0, 200)),
+  }, sender.signer, undefined, { autoScale: false, validate: true });
+  const outcome = await c.waitForTransactionFinalization(hash);
+  const s = outcome.summary as any;
+  if (s.transactionType !== 'tokenUpdate') throw new Error(`token transfer failed: ${JSON.stringify(s.rejectReason ?? s, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 300)}`);
   return { txHash: hash.toString(), block: outcome.blockHash.toString(), explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}` };
 }

@@ -191,6 +191,9 @@ test('budgets: a delegation cannot exceed what the parent has left, and sub-agen
   const wo = makeWo({ budget: { maxSpendMicroCcd: '1000000' } }); anchor('MGATE-WO', woHash(wo)); // 1 CCD = two deploys
   const tooBig = await signDelegation(makeDl(woHash(wo), { budget: { maxSpendMicroCcd: '2000000' } }), leadKey);
   assert.equal((await status(asSub(wo, [tooBig]))).reason, 'delegation_budget_exceeds_parent');
+  // A sub-agent spends from its parent's budget, so it must spend the same asset (here: CCD, not EUDemo).
+  const otherAsset = await signDelegation(makeDl(woHash(wo), { budget: { asset: 'EUDemo', maxSpend: '100000' } }), leadKey);
+  assert.equal((await status(asSub(wo, [otherAsset]))).reason, 'delegation_budget_asset_differs');
   const deployer = await signDelegation(makeDl(woHash(wo), {
     scope: { actions: [{ action: 'deploy.prod', resources: ['svc:payments'], approval: 'required' }] }, budget: { maxSpendMicroCcd: '500000' } }), leadKey);
   const subDeploy = call(asSub(wo, [deployer]), 'deploy_prod', { service: 'payments', version: 'v2.2.1' }, payment());

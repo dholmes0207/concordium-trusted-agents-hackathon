@@ -1,5 +1,6 @@
 // Company A's work-order tool.
-//   pnpm wo issue  [--hours 8] [--sponsor] [--approver <credId|did> | --approver-name "First Last"] [--budget-micro-ccd 10000000] [--delegation-depth 1]
+//   pnpm wo issue  [--hours 8] [--sponsor] [--approver <credId|did> | --approver-name "First Last"]
+//                  [--budget 10 --budget-asset EUDemo | --budget-micro-ccd 10000000] [--delegation-depth 1]
 //                                              build a work order for agent 1505, anchor MGATE-WO;
 //                                              --approver names the engineer who may approve (salted commitment), by account
 //                                              credential (Browser Wallet); --approver-name by first and last name, which the
@@ -24,6 +25,7 @@ import {
   WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, approverName, grpc, type WorkOrder,
   ProviderAttestationSchema, ProviderRecordSchema, providerHash, providerHashBytes, providerSigningMessage,
   BondClient, bondAddressString, BOND_CONTRACT_TESTNET, type BondAddress, type BondState,
+  makeBudget, parseAmount,
 } from '@mandate-gate/core';
 
 
@@ -78,7 +80,10 @@ function demoOrder(hours: number, commitment?: string, method?: 'account-cred' |
     ] },
     notBefore: now - 60,
     expiresAt: now + hours * 3600,
-    budget: { maxSpendMicroCcd: opt('--budget-micro-ccd', '10000000') }, // x402: 10 CCD per work order (D4)
+    // x402 budget: 10 EUDemo (stablecoin PLT) by default; --budget-micro-ccd keeps the older CCD budget.
+    budget: opt('--budget-micro-ccd', '')
+      ? makeBudget('CCD', opt('--budget-micro-ccd', ''))
+      : makeBudget(opt('--budget-asset', 'EUDemo'), parseAmount(opt('--budget', '10'), opt('--budget-asset', 'EUDemo'))),
     // The agent may hand narrower parts of this order to company A's sub-agents (0 = not allowed).
     ...(Number(opt('--delegation-depth', '1')) > 0 ? { delegation: { maxDepth: Number(opt('--delegation-depth', '1')) } } : {}),
     ...(commitment ? { approval: { scheme: 'mgate/approver/v1' as const, approverCommitment: commitment, ...(method === 'id-name' ? { method } : {}) } } : {}),

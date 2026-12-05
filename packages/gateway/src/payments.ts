@@ -6,8 +6,9 @@ import { CCD_GRPC, CCD_TESTNET_CAIP2, loadAccount } from '@mandate-gate/core';
 import type { SerialQueue } from './txqueue.js';
 
 /**
- * x402 extension: level-2 actions cost a fixed price in CCD, paid from the agent's own wallet,
- * capped by the work order's budget. The gateway runs its own facilitator: the agent's payment is a
+ * x402 extension: level-2 actions cost a fixed price, paid from the agent's own wallet in CCD or in a
+ * protocol-level token (PLT) such as the EUDemo stablecoin, capped by the work order's budget in that asset.
+ * With a PLT, the agent's wallet needs no CCD at all: the customer sponsors the fee. The gateway runs its own facilitator: the agent's payment is a
  * V1 sponsored transfer signed by the agent wallet only; the gateway account (customer B) verifies it
  * (9 rules), co-signs as sponsor (pays the fee), submits it and waits for finalization.
  *
@@ -16,12 +17,23 @@ import type { SerialQueue } from './txqueue.js';
  * unsettled transaction simply expires).
  */
 export interface PaymentsConfig {
-  /** Price of one level-2 action in microCCD, e.g. "500000" = 0.5 CCD. */
-  priceMicroCcd: string;
+  /** Asset of the price: "CCD" (default) or a PLT token id such as "EUDemo". Both payer and payee must be allowed to hold it. */
+  asset?: string;
+  /** Price of one level-2 action in the asset's smallest unit, e.g. "500000" = 0.5 EUDemo (6 decimals). */
+  amount?: string;
+  /** Older form of the price, in microCCD (used when `amount` is absent). */
+  priceMicroCcd?: string;
   /** Recipient (customer B). */
   payTo: string;
   /** Seconds the signed transfer stays valid: hold time + margin, at most 600 (facilitator rule 7). */
   maxTimeoutSeconds?: number;
+}
+
+/** Price of one level-2 action from the config: asset and amount in its smallest unit. */
+export function priceOf(cfg: PaymentsConfig): { asset: string; amount: string } {
+  const amount = cfg.amount ?? cfg.priceMicroCcd;
+  if (!amount || !/^\d+$/.test(amount)) throw new Error('payments: set "amount" (smallest unit of "asset") or "priceMicroCcd"');
+  return { asset: cfg.amount ? (cfg.asset ?? 'CCD') : 'CCD', amount };
 }
 
 export interface PaymentProcessor {
@@ -43,8 +55,9 @@ export class X402Processor implements PaymentProcessor {
     this.scheme = new ExactConcordiumScheme({ signer, requireFinalization: true, finalizationTimeoutMs: 60_000 });
   }
   requirements(): PaymentRequirements {
+    const { asset, amount } = priceOf(this.cfg);
     return {
-      scheme: 'exact', network: CCD_TESTNET_CAIP2 as `${string}:${string}`, asset: 'CCD', amount: this.cfg.priceMicroCcd,
+      scheme: 'exact', network: CCD_TESTNET_CAIP2 as `${string}:${string}`, asset, amount,
       payTo: this.cfg.payTo, maxTimeoutSeconds: this.cfg.maxTimeoutSeconds ?? 540, extra: { feePayer: this.sponsor },
     };
   }
@@ -67,10 +80,13 @@ export class BudgetBook {
     if (auditFile && existsSync(auditFile)) {
       for (const l of readFileSync(auditFile, 'utf8').split('\n')) {
         if (!l.trim()) continue;
-        const r = JSON.parse(l) as { kind: string; data: { workOrderHash?: string; chain?: string[]; amountMicroCcd?: string; signature?: string } };
-        if (r.kind === 'payment' && r.data.workOrderHash && r.data.amountMicroCcd) {
+        const r = JSON.parse(l) as { kind: string; data: { workOrderHash?: string; chain?: string[]; amount?: string; amountMicroCcd?: string; signature?: string } };
+        // `amountMicroCcd`: records written before PLT support (always CCD). A work order has one asset, so
+        // spending is counted per work order in that asset's smallest unit.
+        const amount = r.data.amount ?? r.data.amountMicroCcd;
+        if (r.kind === 'payment' && r.data.workOrderHash && amount) {
           // A sub-agent's payment counts against every link of its delegation chain.
-          for (const h of r.data.chain ?? [r.data.workOrderHash]) this.add(h, BigInt(r.data.amountMicroCcd));
+          for (const h of r.data.chain ?? [r.data.workOrderHash]) this.add(h, BigInt(amount));
           if (r.data.signature) this.used.add(r.data.signature);
         }
       }
