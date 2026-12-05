@@ -25,16 +25,25 @@ export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400
 }
 
 /**
- * Wraps a gRPC client so that its read-only calls (get…, invokeContract, waitFor…) are retried on transient node
- * errors. Calls that send something (sendAccountTransaction, sendBlockItem, …) are passed through unchanged.
+ * Wraps a gRPC client so that its read-only calls (get…, invokeContract, waitFor…) that return a promise are retried on
+ * transient node errors; streaming calls are passed through. Calls that send something (sendAccountTransaction, sendBlockItem, …) are passed through unchanged.
  */
 export function withReadRetry<T extends object>(client: T): T {
   return new Proxy(client, {
     get(target, prop, receiver) {
       const v = Reflect.get(target, prop, receiver);
       if (typeof v !== 'function') return v;
-      if (typeof prop === 'string' && /^(get|invoke|waitFor)/.test(prop)) return (...a: unknown[]) => retryRead(() => v.apply(target, a));
-      return v.bind(target);
+      if (typeof prop !== 'string' || !/^(get|invoke|waitFor)/.test(prop)) return v.bind(target);
+      // Only promise results are retried. Streaming calls (getBlockTransactionEvents, getFinalizedBlocks, …) return an
+      // async iterable, which must be handed back unchanged.
+      return (...a: unknown[]) => {
+        const first = v.apply(target, a);
+        if (!first || typeof (first as Promise<unknown>).then !== 'function') return first;
+        return (first as Promise<unknown>).catch((e) => {
+          if (!isTransient(e)) throw e;
+          return retryRead(() => v.apply(target, a) as Promise<unknown>, 3);
+        });
+      };
     },
   });
 }

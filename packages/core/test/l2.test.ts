@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorkOrderSchema, workOrderHash, checkScope, resourceMatches, approvalDigest, consentText, approverCommitment, type WorkOrder,
-  makeBudget, parseAmount, budgetAsset, budgetMax, formatAmount, BudgetSchema } from '../src/index.js';
+  makeBudget, parseAmount, budgetAsset, budgetMax, formatAmount, BudgetSchema, withReadRetry } from '../src/index.js';
 
 const now = Math.floor(Date.now() / 1000);
 const wo: WorkOrder = {
@@ -65,4 +65,20 @@ test('budgets: CCD keeps its original shape, a PLT such as EUDemo names its asse
   assert.throws(() => parseAmount('0.0000001', 'EUDemo'));
   // A budget that mixes both shapes is not a budget.
   assert.equal(BudgetSchema.safeParse({ asset: 'EUDemo', maxSpend: '1', maxSpendMicroCcd: '1' }).success, false);
+});
+
+test('read retry: promise reads survive a 502, streaming reads stay iterable, sends are never retried', async () => {
+  let reads = 0, sends = 0;
+  const client = withReadRetry({
+    async getAccountInfo() { reads++; if (reads === 1) throw new Error('Received HTTP status code 502'); return 'info'; },
+    async *getBlockTransactionEvents() { yield 'a'; yield 'b'; },
+    async sendAccountTransaction() { sends++; throw new Error('Received HTTP status code 502'); },
+  });
+  assert.equal(await client.getAccountInfo(), 'info');
+  assert.equal(reads, 2);
+  const got: string[] = [];
+  for await (const x of client.getBlockTransactionEvents()) got.push(x);
+  assert.deepEqual(got, ['a', 'b']);
+  await assert.rejects(client.sendAccountTransaction(), /502/);
+  assert.equal(sends, 1);
 });
