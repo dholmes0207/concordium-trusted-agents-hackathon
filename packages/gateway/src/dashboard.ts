@@ -3,8 +3,8 @@ export const DASHBOARD_HTML = String.raw`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MandateGate dashboard</title>
 <style>
-:root{--bg:#0c0d12;--card:#16181e;--card2:#1e2129;--fg:#eceef3;--muted:#8d93a3;--faint:#5f6575;--line:#262a33;--line2:#343944;
---ok:#5fd4a8;--okbg:#10291f;--bad:#ff6f7d;--badbg:#341a1e;--wait:#f5b945;--waitbg:#33280f;--acc:#9a83ff;--accbg:#231d42;--off:#363b47;
+:root{--bg:#0f0f11;--card:#161618;--card2:#1c1c1f;--fg:#ececee;--muted:#a1a1aa;--faint:#71717a;--line:#27272a;--line2:#34343a;
+--ok:#5bc98a;--okbg:#122419;--bad:#f08a80;--badbg:#2a1514;--wait:#e2b34a;--waitbg:#29210f;--acc:#8ea6ff;--accbg:#1a2040;--off:#34343a;
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:12px}
 :root[data-theme=light]{--bg:#f4f5f7;--card:#fff;--card2:#f7f8fa;--fg:#17191d;--muted:#5d6470;--faint:#9097a3;--line:#e3e6eb;--line2:#d3d7de;
 --ok:#12855a;--okbg:#e3f5ec;--bad:#c62f2f;--badbg:#fdeaea;--wait:#a86a00;--waitbg:#fdf2dc;--acc:#2563eb;--accbg:#e8efff;--off:#d0d4db}
@@ -117,7 +117,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .me .ava{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--mono);color:#0c0d12}
 .me .nm{font-size:13px;font-weight:600;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rchip{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
-.r-owner{background:rgba(240,100,195,.15);color:#f064c3}.r-approver{background:rgba(245,185,69,.15);color:#f5b945}.r-developer{background:rgba(90,176,255,.15);color:#5ab0ff}.r-auditor{background:rgba(127,214,194,.15);color:#7fd6c2}.r-viewer{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.r-owner{background:var(--accbg);color:var(--acc)}.r-approver{background:var(--waitbg);color:var(--wait)}.r-developer{background:var(--card2);color:var(--fg);border:1px solid var(--line)}.r-auditor{background:var(--okbg);color:var(--ok)}.r-viewer{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
 .menu{position:fixed;top:56px;right:16px;z-index:25;min-width:240px;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px}
 .menu .hd{padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}.menu .hd b{display:block}
 .menu button{display:flex;width:100%;gap:10px;align-items:center;background:none;border:0;color:var(--fg);font:inherit;font-size:13.5px;padding:9px 12px;border-radius:8px;cursor:pointer;text-align:left}.menu button:hover{background:var(--card2)}
@@ -133,7 +133,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .toast.bad{border-left-color:var(--bad)}.toast.wait{border-left-color:var(--wait)}.toast.ok{border-left-color:var(--ok)}
 </style></head><body>
 <header>
-  <div class="brand"><span style="width:26px;height:26px;border-radius:8px;background:linear-gradient(90deg,#f064c3,#a46bff 50%,#5ab0ff);display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>MandateGate <small id="aud"></small></div>
+  <div class="brand"><span style="width:22px;height:22px;border-radius:6px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font:600 12px var(--mono)">M</span>MandateGate <small id="aud"></small></div>
   <span class="sp"></span>
   <span class="pill"><span id="live" class="live"></span><span id="livetxt">…</span></span>
   <span class="pill mono" id="height">–</span>
@@ -838,7 +838,7 @@ const AX = {
     ev_user_created: '{a} đã thêm {t} với vai trò {r}', ev_role_changed: '{a} đã đổi {t} thành {r}', ev_user_disabled: '{a} đã khoá {t}', ev_user_enabled: '{a} đã mở khoá {t}', ev_password_reset: '{a} đã đặt lại mật khẩu của {t}', ev_password_changed: '{a} đã đổi mật khẩu', ev_approval_rejected: '{a} đã từ chối một yêu cầu duyệt' },
 };
 const ax = (k, v) => { let s = (AX[LANG] || AX.en)[k] ?? AX.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = String(s).replace('{' + a + '}', b); return s; };
-const ROLE_COLOR = { owner: '#f064c3', approver: '#f5b945', developer: '#5ab0ff', auditor: '#7fd6c2', viewer: '#8d93a3' };
+const ROLE_COLOR = { owner: '#8ea6ff', approver: '#e2b34a', developer: '#a1a1aa', auditor: '#5bc98a', viewer: '#71717a' };
 const ALL_PERMS = ['dashboard.view', 'audit.read', 'approvals.decide', 'agents.stop', 'console.use', 'errors.read', 'providers.onboard', 'users.manage'];
 const ROLE_MATRIX = { owner: ALL_PERMS, approver: ['dashboard.view', 'audit.read', 'agents.stop', 'approvals.decide'], developer: ['dashboard.view', 'audit.read', 'errors.read', 'console.use'], auditor: ['dashboard.view', 'audit.read'], viewer: ['dashboard.view'] };
 const userInitials = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();

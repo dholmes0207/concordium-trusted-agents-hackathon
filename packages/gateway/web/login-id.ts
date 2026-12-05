@@ -36,13 +36,13 @@ const TT = {
 };
 
 const CSS = `.mgid-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
-.mgid{width:100%;max-width:420px;max-height:calc(100vh - 32px);overflow-y:auto;background:#16181e;color:#eceef3;border:1px solid #2a2e37;border-radius:18px;padding:22px;font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.mgid{width:100%;max-width:420px;max-height:calc(100vh - 32px);overflow-y:auto;background:#161618;color:#ececee;border:1px solid #27272a;border-radius:12px;padding:22px;font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .mgid h3{margin:0 0 6px;font-size:18px}.mgid p{margin:0 0 14px;color:#8d93a3;font-size:13px}
-.mgid button{display:block;width:100%;height:44px;margin-top:10px;border-radius:999px;font:600 14px system-ui,sans-serif;cursor:pointer;border:1px solid #343944;background:#1f222a;color:#eceef3}
-.mgid button.main{border:0;background:linear-gradient(90deg,#f064c3,#a46bff 50%,#5ab0ff);color:#fff}.mgid button:disabled{opacity:.5;cursor:default}
+.mgid button{display:block;width:100%;height:42px;margin-top:10px;border-radius:8px;font:500 14px system-ui,sans-serif;cursor:pointer;border:1px solid #34343a;background:#1c1c1f;color:#ececee}
+.mgid button.main{border:0;background:#8ea6ff;color:#0f0f11}.mgid button:disabled{opacity:.5;cursor:default}
 .mgid .qr{text-align:center;margin-top:14px}.mgid .qr img{background:#fff;padding:10px;border-radius:12px;max-width:100%}
-.mgid a.open{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:999px;background:#9a83ff;color:#fff;font-weight:600;text-decoration:none}
-.mgid .st{min-height:20px;margin-top:12px;font-size:13px}.mgid .st.bad{color:#ff6f7d}.mgid .st.ok{color:#5fd4a8}[hidden]{display:none!important}`;
+.mgid a.open{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:8px;background:#8ea6ff;color:#0f0f11;font-weight:600;text-decoration:none}
+.mgid .st{min-height:20px;margin-top:12px;font-size:13px}.mgid .st.bad{color:#f08a80}.mgid .st.ok{color:#5bc98a}[hidden]{display:none!important}`;
 
 const within = <X,>(p: Promise<X>, ms: number, err: string) => Promise.race([p, new Promise<X>((_, rej) => setTimeout(() => rej(new Error(err)), ms))]);
 

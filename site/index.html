@@ -4,125 +4,138 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MandateGate</title>
-<meta name="description" content="MandateGate: no proof on Concordium, no action. A customer-side checkpoint for AI agents, with live verification on Concordium testnet.">
+<meta name="description" content="MandateGate: no proof on Concordium, no action. The customer's checkpoint for AI agents, verified live on Concordium testnet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
 </head>
 <body class="landing">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
-  <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
-</svg>
+<div class="wrap">
+  <nav class="top" aria-label="Main">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">M</span>MandateGate</a>
+    <span class="net">testnet</span>
+    <div class="links">
+      <a href="dashboard/#/checks">Live checks</a>
+      <a href="dashboard/#/bond">Performance bond</a>
+      <a href="dashboard/#/verify">For judges</a>
+      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">GitHub</a>
+      <a class="btn sm" href="dashboard/">Dashboard</a>
+    </div>
+  </nav>
 
-<header>
-  <span class="ring" aria-hidden="true"></span><span class="ring two" aria-hidden="true"></span>
-  <span class="orb a" aria-hidden="true"></span><span class="orb b" aria-hidden="true"></span><span class="orb c" aria-hidden="true"></span>
-  <div class="wrap">
-    <nav class="top" aria-label="Main">
-      <a class="brand" href="./"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/></svg></span>MandateGate</a>
-      <div class="links">
-        <a href="dashboard/#/checks">Live checks</a>
-        <a href="dashboard/#/bond">Performance bond</a>
-        <a href="dashboard/#/verify">For judges</a>
-        <a class="icon-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon" title="Source on GitHub" aria-label="Source on GitHub"><svg class="i"><use href="#i-gh"/></svg></a>
-        <a class="btn" href="dashboard/"><svg class="i"><use href="#i-grid"/></svg>Open dashboard</a>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>No proof on Concordium, no action.</h1>
+        <p class="lead">MandateGate is the customer's checkpoint for AI agents. Every call is checked on Concordium before it reaches production.</p>
+        <div class="cta">
+          <a class="btn primary" href="dashboard/">Open dashboard <i class="ph ph-arrow-right"></i></a>
+          <a class="btn" href="dashboard/#/verify">Try to break it</a>
+        </div>
       </div>
-    </nav>
-    <div class="hero-body">
-      <span class="eyebrow"><b>Concordium testnet</b>Trusted AI agents, checked live</span>
-      <h1><span class="g">No proof on Concordium.</span><br>No action.</h1>
-      <p class="sub">Before an AI agent touches a customer's production systems, it must prove who it is, what it may do,
-        which engineer approved it, and that its provider has money at stake.</p>
-      <div class="cta">
-        <a class="pill-btn grad" href="dashboard/">Open the dashboard<svg class="i"><use href="#i-arrow"/></svg></a>
-        <a class="pill-btn" href="dashboard/#/verify">Try to break it</a>
+
+      <article class="receipt" aria-labelledby="rc-title" aria-live="polite">
+        <header><b id="rc-title">Verification receipt</b><span id="rc-time">reading testnet…</span></header>
+        <dl>
+          <dt>agent</dt><dd id="rc-agent">#1505</dd>
+          <dt>owner</dt><dd id="rc-owner">…</dd>
+          <dt>registry</dt><dd>CIS-8004 &lt;12802,0&gt;</dd>
+          <dt>key</dt><dd title="0xA3198Ee065B9f633aa36030C34310836Bf37c650 · eip155:84532">0xA3198Ee065B9f633aa36030C34310836Bf37c650</dd>
+        </dl>
+        <ol id="rc-checks"></ol>
+        <footer><span id="rc-sum">Running 6 checks in your browser</span><a href="dashboard/#/checks">Details</a></footer>
+      </article>
+    </section>
+  </main>
+</div>
+
+<section class="band">
+  <div class="wrap checks5">
+    <div>
+      <h2>Five checks on every call</h2>
+      <p class="intro">The provider's agent stays unchanged. It can only act through the customer's gateway, and the gateway refuses what it cannot prove.</p>
+    </div>
+    <ol>
+      <li><b>Identity</b><span>Registered in the Concordium Agent Registry. Each call is signed with the agent's CIS-8 key.</span></li>
+      <li><b>Mandate</b><span>A scoped work order from the agent's owner, anchored on chain and revocable at any block.</span></li>
+      <li><b>Bond</b><span>The provider has CCD at stake in our contract. A failed deploy pays the customer.</span></li>
+      <li><b>Approval</b><span>Risky actions wait for the engineer named in the work order to approve with Concordium ID.</span></li>
+      <li><b>Audit</b><span>Every decision is hash-chained and anchored before the action runs.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap stake">
+    <div>
+      <h2>The provider has money at stake</h2>
+      <p class="intro">A bond per work order, held by our Rust contract. It checks the Agent Registry before accepting a bond, and pays the customer when a deploy turns out unhealthy.</p>
+      <p style="margin-top:16px"><a href="https://ccdexplorer.io/testnet/instance/13261/0">Contract &lt;13261,0&gt; on CCDExplorer</a></p>
+    </div>
+    <div>
+      <div class="num" id="b-bonded">…<small>CCD bonded</small></div>
+      <div class="facts">
+        <div><b id="b-bonds">…</b>bonds posted</div>
+        <div><b id="b-customers">…</b>customers</div>
+        <div><b id="b-slashed">…</b>CCD paid to customers</div>
       </div>
-      <div class="hero-status"><span class="status" id="status" role="status" aria-live="polite"><i></i><span id="status-text">Checking agent #1505 on testnet…</span></span></div>
     </div>
   </div>
-</header>
+</section>
 
-<main class="wrap">
-  <section class="section" aria-labelledby="how">
-    <div class="stripe">
-      <h2 class="big-h" id="how">Five checks on every call</h2>
-      <p class="lead">The provider's agent stays unchanged. Every tool call goes through the customer's gateway, which checks all five on Concordium before anything runs.</p>
-      <ol class="pipe">
-        <li data-n="1"><b>Identity</b><span>Registered in the Agent Registry, call signed with its CIS-8 key.</span></li>
-        <li data-n="2"><b>Mandate</b><span>A scoped work order from its owner, anchored and revocable.</span></li>
-        <li data-n="3" class="hl"><b>Bond</b><span>CCD at stake in our contract; a failed deploy pays the customer.</span></li>
-        <li data-n="4"><b>Approval</b><span>The named engineer approves each risky action with Concordium ID.</span></li>
-        <li data-n="5"><b>Audit</b><span>Every decision hash-chained and anchored before it runs.</span></li>
-      </ol>
+<section class="band">
+  <div class="wrap">
+    <h2>Check it yourself</h2>
+    <p class="intro">No wallet needed, and nothing is spent.</p>
+    <div class="cmdgrid">
+      <div class="cmdbox"><pre><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></pre>
+        <p>Re-checks 19 facts on chain from a public node: ownership, work orders, approval proofs, the payment, the audit anchor and the bond.</p></div>
+      <div class="cmdbox"><pre><code>pnpm attacks</code><button class="copy" type="button" data-copy="pnpm install && pnpm attacks">Copy</button></pre>
+        <p>Runs 17 attacks against the real gateway and its dashboard. Every one is refused, and CI runs it on every push.</p></div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="section" aria-labelledby="see" style="padding-top:0">
-    <h2 class="big-h" id="see">See it on testnet</h2>
-    <p class="lead">Each part of the dashboard reads Concordium testnet from your browser. Nothing here is a screenshot.</p>
-    <div class="features">
-      <article class="feature">
-        <span class="ico bg-mint c-mint"><svg class="i"><use href="#i-shield"/></svg></span>
-        <h3>Live identity checks</h3>
-        <p>Registry, status, card URL and bytes, owner, and Concordium's own badge check. <b class="c-mint" id="f-checks"></b></p>
-        <a class="more" href="dashboard/#/checks">Open checks<svg class="i"><use href="#i-arrow"/></svg></a>
-      </article>
-      <article class="feature">
-        <span class="ico bg-amber c-amber"><svg class="i"><use href="#i-lock"/></svg></span>
-        <h3>Performance bond</h3>
-        <p>The provider stakes CCD per work order in our Rust contract. Its record covers all customers. <b class="c-amber" id="f-bond"></b></p>
-        <a class="more" href="dashboard/#/bond">Open the bond<svg class="i"><use href="#i-arrow"/></svg></a>
-      </article>
-      <article class="feature">
-        <span class="ico bg-violet c-violet"><svg class="i"><use href="#i-chain"/></svg></span>
-        <h3>On-chain record</h3>
-        <p>Registration, card pin, key binding, the bond contract, posting and release: every step is a finalized transaction.</p>
-        <a class="more" href="dashboard/#/record">Open the record<svg class="i"><use href="#i-arrow"/></svg></a>
-      </article>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:0">
-    <div class="final">
-      <h2>Judges: check it yourself in five minutes</h2>
-      <p class="sub" style="font-size:15px">Re-check 19 facts on chain and run 17 attacks against the real gateway. No wallet, nothing spent.</p>
-      <div class="cta">
-        <a class="pill-btn solid" href="dashboard/#/verify">Open the judge tools<svg class="i"><use href="#i-arrow"/></svg></a>
-        <a class="pill-btn" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">Read JUDGING.md</a>
-      </div>
-    </div>
-  </section>
-
-  <footer>
-    <span>Built for the Concordium Trusted Agents Hackathon · Encode Club × Concordium</span>
+<div class="wrap">
+  <footer class="foot">
+    <span>Built for the Concordium Trusted Agents Hackathon by Encode Club and Concordium.</span>
     <nav>
+      <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a>
       <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a>
       <a href="https://testnet-agent-registry.concordium.com/dashboard">Agent Registry</a>
     </nav>
   </footer>
-</main>
+</div>
 
 <script src="assets/chain.js"></script>
 <script>
 (async () => {
   const $ = (id) => document.getElementById(id);
-  const [c, b] = await Promise.allSettled([MG.runChecks(1505), MG.bondRecord(1505)]);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const NAMES = ['Trusted registry', 'Active', 'Same URL', 'Same bytes', 'Same owner', 'Concordium badge check'];
+  $('rc-checks').innerHTML = NAMES.map((n) => `<li><span class="w">·</span><span>${n}</span><span class="r">…</span></li>`).join('');
+  for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+  });
+  const [c, bd] = await Promise.allSettled([MG.runChecks(1505), MG.bondRecord(1505)]);
   if (c.status === 'fulfilled') {
     const r = c.value;
-    $('status').className = 'status ' + (r.ok ? 'ok' : 'bad');
-    $('status-text').textContent = r.ok ? `Agent #1505 verified by Concordium · ${r.passed} of ${r.checks.length} checks passed just now`
-      : `Agent #1505: ${r.passed} of ${r.checks.length} checks passed`;
-    $('f-checks').textContent = `${r.passed}/${r.checks.length} passing now.`;
+    $('rc-agent').textContent = '#1505 ' + (r.card?.name ? '· ' + r.card.name : '');
+    $('rc-owner').textContent = r.owner || '…'; $('rc-owner').title = r.owner || '';
+    $('rc-checks').innerHTML = r.checks.map((x, i) => `<li class="in" style="--i:${i}"><span class="${x.state === 'ok' ? 'y' : 'n'}"><i class="ph ph-${x.state === 'ok' ? 'check' : 'x'}"></i></span><span title="${esc(x.detail)}">${esc(x.title)}</span><span class="r">${esc(x.source)}</span></li>`).join('');
+    $('rc-sum').innerHTML = `<b class="${r.ok ? '' : 'bad'}">${r.passed} of ${r.checks.length} passed</b>`;
+    $('rc-time').textContent = r.at.toLocaleTimeString();
   } else {
-    $('status').className = 'status bad'; $('status-text').textContent = 'Could not reach the Agent Registry just now';
+    $('rc-sum').textContent = 'Could not reach the Agent Registry just now';
   }
-  if (b.status === 'fulfilled') $('f-bond').textContent = `${b.value.bonded.toLocaleString()} CCD bonded so far.`;
+  if (bd.status === 'fulfilled') {
+    const b = bd.value;
+    $('b-bonded').innerHTML = `${b.bonded.toLocaleString()}<small>CCD bonded</small>`;
+    $('b-bonds').textContent = b.bonds; $('b-customers').textContent = b.customers; $('b-slashed').textContent = b.slashed.toLocaleString();
+  }
 })();
 </script>
 </body>

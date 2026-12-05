@@ -3,44 +3,41 @@ export const LOGIN_HTML = String.raw`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sign in · MandateGate</title>
 <style>
-:root{--bg:#0c0d12;--panel:#15171d;--panel2:#1d2028;--line:#2a2e37;--text:#eceef3;--muted:#8d93a3;--faint:#636979;--mint:#7fd6c2;--red:#ff6f7d;--amber:#f5b945;
---grad:linear-gradient(90deg,#f064c3,#a46bff 50%,#5ab0ff);color-scheme:dark}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--bg:#fafafa;--panel:#ffffff;--panel2:#f4f4f5;--line:#e4e4e7;--text:#18181b;--muted:#5b5b63;--faint:#8a8a93;--mint:#157a3c;--red:#b42318;--amber:#93600a;--acc:#2346c9;--accink:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f11;--panel:#161618;--panel2:#1c1c1f;--line:#27272a;--text:#ececee;--muted:#a1a1aa;--faint:#71717a;--mint:#5bc98a;--red:#f08a80;--amber:#e2b34a;--acc:#8ea6ff;--accink:#0f0f11}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:14px/1.55 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(380px,.9fr);min-height:100vh}
-.art{position:relative;overflow:hidden;padding:48px;display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid var(--line)}
-.art::before{content:"";position:absolute;inset:auto -20% -30% -20%;height:70%;background:radial-gradient(40% 60% at 30% 50%,rgba(240,100,195,.35),transparent 70%),radial-gradient(40% 60% at 70% 50%,rgba(90,176,255,.3),transparent 70%),radial-gradient(30% 50% at 50% 40%,rgba(139,108,255,.45),transparent 70%);filter:blur(24px)}
+.art{position:relative;padding:48px;display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid var(--line);background:var(--panel)}
 .art>*{position:relative}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
-.logo{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center}
-.logo svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.2}
-h1{font-size:clamp(30px,3.6vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px}
-.g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.logo{width:24px;height:24px;border-radius:6px;background:var(--text);color:var(--bg);display:grid;place-items:center;font:600 12px ui-monospace,Menlo,monospace}
+h1{font-size:clamp(28px,3.2vw,40px);line-height:1.1;letter-spacing:-.03em;font-weight:600;margin:0 0 14px}
 .art p{color:var(--muted);max-width:46ch;margin:0}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:28px;max-width:560px}
-.role{background:rgba(23,25,31,.75);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.role b{display:flex;align-items:center;gap:8px;font-size:13.5px}.role span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.dot{width:8px;height:8px;border-radius:50%}
+.role{border-top:1px solid var(--line);padding:12px 0 0}
+.role b{display:block;font-size:13.5px}.role span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.dot{display:none}
 .foot{color:var(--faint);font-size:12px}
 .side{display:flex;align-items:center;justify-content:center;padding:32px}
 form{width:100%;max-width:360px}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}.seg button.on{background:var(--panel2);color:var(--text);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}.seg button.on{background:var(--panel2);color:var(--text);font-weight:600}
 h2{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}.sub{color:var(--muted);margin:0 0 24px}
 label{display:block;font-size:12.5px;color:var(--muted);margin:14px 0 6px}
-input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;padding:0 14px;outline:none}
-input:focus{border-color:#a46bff;box-shadow:0 0 0 3px rgba(164,107,255,.2)}
-button.main{width:100%;height:46px;margin-top:22px;border:0;border-radius:999px;background:var(--grad);color:#fff;font:600 14.5px system-ui,sans-serif;cursor:pointer}
+input{width:100%;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;padding:0 14px;outline:none}
+input:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
+button.main{width:100%;height:44px;margin-top:22px;border:0;border-radius:8px;background:var(--acc);color:var(--accink);font:600 14.5px system-ui,sans-serif;cursor:pointer}
 button.main:disabled{opacity:.6;cursor:default}
-button.alt{width:100%;height:46px;margin-top:12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}button.alt:hover{border-color:#a46bff}
+button.alt{width:100%;height:44px;margin-top:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}button.alt:hover{border-color:var(--text)}
 .or{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;margin:20px 0 0}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .msg{min-height:20px;margin-top:14px;font-size:13px}.msg.bad{color:var(--red)}.msg.ok{color:var(--mint)}
-.hint{margin-top:22px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12.5px}
+.hint{margin-top:22px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:12.5px}
 .hint code{font-family:ui-monospace,Menlo,monospace;color:var(--text);font-size:12px}
 [hidden]{display:none!important}
 @media (max-width:860px){body{grid-template-columns:1fr}.art{padding:28px 20px;border-right:0;border-bottom:1px solid var(--line)}.roles{grid-template-columns:1fr}.side{padding:28px 16px 40px}}
 </style></head><body>
 <section class="art">
-  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/></svg></span>MandateGate</div>
+  <div class="brand"><span class="logo">M</span>MandateGate</div>
   <div>
     <h1 data-t="hero"></h1>
     <p data-t="heroSub"></p>
@@ -56,7 +53,7 @@ button.alt{width:100%;height:46px;margin-top:12px;border-radius:999px;border:1px
     <label for="p" data-t="pass"></label><input id="p" name="password" type="password" autocomplete="current-password" required>
     <button class="main" id="go" type="submit" data-t="signin"></button>
     <div id="idbox" hidden><div class="or" data-t="or"></div>
-    <button class="alt" id="idlogin" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a46bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span data-t="withId"></span></button></div>
+    <button class="alt" id="idlogin" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span data-t="withId"></span></button></div>
     <div class="msg" id="msg" role="alert"></div>
     <div class="hint" data-t="hint"></div>
   </form>
@@ -70,7 +67,7 @@ button.alt{width:100%;height:46px;margin-top:12px;border-radius:999px;border:1px
 </section>
 <script>
 const T = {
-  en: { hero: '<span class="g">Your agents,</span><br>your rules.', heroSub: 'Sign in to the customer gateway. What you see and what you can do depends on your role.',
+  en: { hero: 'Your agents, your rules.', heroSub: 'Sign in to the customer gateway. What you see and what you can do depends on your role.',
     secure: 'Secure sign-in · session cookie only', title: 'Sign in', or: 'or', withId: 'Sign in with Concordium ID', sub: 'Use the account your administrator gave you.', user: 'Username', pass: 'Password', signin: 'Sign in',
     hint: 'First start? The owner account <code>admin</code> and its one-time password are in <code>.data/gateway/initial-admin.txt</code> on the gateway machine.',
     invalid: 'Wrong username or password.', locked: 'Too many attempts. Try again in {m} min.', failed: 'Could not reach the gateway.',
@@ -78,7 +75,7 @@ const T = {
     mismatch: 'The two passwords differ.', foot: 'Concordium Trusted Agents · customer gateway',
     roles: [['owner', '#f064c3', 'Owner', 'Team, roles, providers, kill switch, everything.'], ['approver', '#f5b945', 'Approver', 'Approves risky actions with Concordium ID; can stop agents.'],
       ['developer', '#5ab0ff', 'Developer', 'Agent console, audit trail, error log.'], ['auditor', '#7fd6c2', 'Auditor', 'Read-only audit trail and on-chain proofs.'], ['viewer', '#8d93a3', 'Viewer', 'A plain overview for newcomers.']] },
-  vi: { hero: '<span class="g">Agent của bạn,</span><br>luật của bạn.', heroSub: 'Đăng nhập vào gateway của khách hàng. Bạn thấy gì và làm được gì tuỳ theo vai trò.',
+  vi: { hero: 'Agent của bạn, luật của bạn.', heroSub: 'Đăng nhập vào gateway của khách hàng. Bạn thấy gì và làm được gì tuỳ theo vai trò.',
     secure: 'Đăng nhập an toàn · chỉ dùng cookie phiên', title: 'Đăng nhập', or: 'hoặc', withId: 'Đăng nhập bằng Concordium ID', sub: 'Dùng tài khoản do quản trị viên cấp.', user: 'Tên đăng nhập', pass: 'Mật khẩu', signin: 'Đăng nhập',
     hint: 'Lần chạy đầu? Tài khoản chủ <code>admin</code> và mật khẩu dùng một lần nằm ở <code>.data/gateway/initial-admin.txt</code> trên máy chạy gateway.',
     invalid: 'Sai tên đăng nhập hoặc mật khẩu.', locked: 'Thử sai quá nhiều lần. Thử lại sau {m} phút.', failed: 'Không kết nối được gateway.',
@@ -95,7 +92,7 @@ function paint() {
   const t = T[LANG]; document.documentElement.lang = LANG;
   document.querySelectorAll('[data-t]').forEach((el) => { el.innerHTML = t[el.dataset.t]; });
   document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === LANG));
-  $('#roles').innerHTML = t.roles.map(([, c, n, d]) => '<div class="role"><b><span class="dot" style="background:' + c + '"></span>' + n + '</b><span>' + d + '</span></div>').join('');
+  $('#roles').innerHTML = t.roles.map(([, c, n, d]) => '<div class="role"><b>' + n + '</b><span>' + d + '</span></div>').join('');
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) { LANG = b.dataset.lang; try { localStorage.setItem('mg-lang', LANG); } catch {} paint(); } });
 $('#login').addEventListener('submit', async (e) => {
