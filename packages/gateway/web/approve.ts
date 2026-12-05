@@ -184,7 +184,15 @@ async function approveWithIdApp() {
 }
 
 async function reject() {
-  const resp = await fetch(`/approvals/${id}/reject`, { method: 'POST' });
+  // With sign-in on, rejecting needs an approver's session and its CSRF token.
+  const me = await fetch('/auth/me').then((r) => (r.ok ? r.json() : null)).catch(() => null) as { csrf?: string } | null;
+  const resp = await fetch(`/approvals/${id}/reject`, { method: 'POST', headers: me?.csrf ? { 'x-csrf-token': me.csrf } : {} });
+  if (resp.status === 401 || resp.status === 403) {
+    $('#status').textContent = document.documentElement.lang === 'vi'
+      ? 'Cần đăng nhập với vai trò Người duyệt hoặc Chủ sở hữu để từ chối.'
+      : 'Sign in as an approver or owner to reject.';
+    return;
+  }
   await resp.json();
   await load();
 }

@@ -17,7 +17,8 @@
     "sub-agent": "pnpm --filter @mandate-gate/agent-proxy watcher",
     "demo:prep": "sh infra/demo-prep.sh",
     "verify:testnet": "pnpm --filter @mandate-gate/gateway verify:testnet",
-    "attacks": "pnpm --filter @mandate-gate/gateway attacks"
+    "attacks": "pnpm --filter @mandate-gate/gateway attacks",
+    "users": "pnpm --filter @mandate-gate/gateway users"
   },
   "devDependencies": {
     "typescript": "^5.6.3",

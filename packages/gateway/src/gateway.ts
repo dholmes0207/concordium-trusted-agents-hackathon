@@ -20,6 +20,8 @@ import { BudgetBook, paymentSignature, type PaymentProcessor, type PaymentsConfi
 import type { PaymentPayload } from '@x402/core/types';
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { DASHBOARD_HTML } from './dashboard.js';
+import { LOGIN_HTML } from './login-page.js';
+import { AccessControl, ROLES, clientIp, type AccessConfig, type Permission, type Role, type User } from './access.js';
 import { ONBOARDING_PAGE } from './onboarding-page.js';
 import type { ProviderBook } from './providers.js';
 import { checkDeployOutcome, type OutcomesConfig, type StakeRefunder } from './outcomes.js';
@@ -67,6 +69,8 @@ export interface GatewayConfig {
    * contract; their outcomes are recorded there (an unhealthy one pays part of the bond to the customer).
    */
   bond?: BondConfig;
+  /** Sign-in and roles for the dashboard (owner, approver, developer, auditor, viewer). Off: open dashboard. */
+  access?: AccessConfig;
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
 
@@ -124,6 +128,8 @@ export class Gateway {
   /** Onboarding proof requests in flight (id → what they are for). */
   private onboardingReqs = new Map<string, { hash: string; mode: 'person' | 'business'; vraTx: string; createdAt: number }>();
 
+  readonly access?: AccessControl;
+
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
     anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
     extra: { providers?: ProviderBook; proofs?: ProofBackend; refunder?: StakeRefunder; bonds?: BondBackend } = {}) {
@@ -146,6 +152,11 @@ export class Gateway {
     // Every audit record is also pushed to dashboard listeners.
     const append = this.audit.append.bind(this.audit);
     this.audit.append = (kind, data) => { const rec = append(kind, data); this.emit({ type: 'audit', record: rec }); return rec; };
+    if (cfg.access?.enabled) {
+      this.access = new AccessControl(cfg.access, cfg.dataDir);
+      // Sign-ins, sign-outs and every change to users or roles are audit records, in the same hash chain.
+      this.access.onEvent = (e) => { this.audit.append('access', { ...e }); };
+    }
     for (const p of approvals?.recover() ?? []) {
       this.audit.append('decision', { approvalId: p.id, action: p.subject.action, decision: 'deny', reason: 'approval_interrupted_by_restart', digest: p.digest });
     }
@@ -493,10 +504,10 @@ export class Gateway {
    * Customer B's kill switch: stops a work order at this gateway at once, whatever company A does.
    * Recorded in the audit log and anchored immediately, so the stop itself is on chain.
    */
-  async suspendWorkOrder(hash: string, note = 'kill switch'): Promise<{ seq: number; anchorTx?: string }> {
+  async suspendWorkOrder(hash: string, note = 'kill switch', actor?: { username: string; role: string }): Promise<{ seq: number; anchorTx?: string }> {
     if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('bad work order hash');
     this.suspended.add(hash);
-    const rec = this.audit.append('revocation', { by: 'customer', workOrderHash: hash, note });
+    const rec = this.audit.append('revocation', { by: 'customer', workOrderHash: hash, note, ...(actor ? { actor: actor.username, actorRole: actor.role } : {}) });
     let anchorTx: string | undefined;
     if (this.anchorer) anchorTx = (await this.anchorer.anchorNow()).txHash;
     return { seq: rec.seq, anchorTx };
@@ -614,13 +625,21 @@ export class Gateway {
 
   private async dashboardRoutes(req: IncomingMessage, res: import('node:http').ServerResponse) {
     const url = new URL(req.url!, 'http://x');
+    const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     if (url.pathname === '/dashboard' && req.method === 'GET') {
+      if (!this.allowed(req, res, 'dashboard.view', { html: true })) return;
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(DASHBOARD_HTML); return;
     }
     if (url.pathname === '/dashboard/state' && req.method === 'GET') {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(this.dashboardState())); return;
+      const who = this.allowed(req, res, 'dashboard.view');
+      if (!who) return;
+      const st = this.dashboardState();
+      if (who !== 'open' && !this.access!.can(who, 'errors.read')) st.errors = null;
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(st)); return;
     }
+    if (url.pathname === '/dashboard/users' || url.pathname.startsWith('/dashboard/users/')) { await this.userRoutes(req, res, url); return; }
     if (url.pathname === '/dashboard/events' && req.method === 'GET') {
+      if (!this.allowed(req, res, 'dashboard.view')) return;
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(': connected\n\n');
       const l = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
@@ -630,6 +649,7 @@ export class Gateway {
       return;
     }
     if (url.pathname === '/dashboard/log' && req.method === 'POST') {
+      if (!this.allowed(req, res, 'dashboard.view', { csrf: true })) return;
       const now = Date.now();
       this.uiLogTimes = this.uiLogTimes.filter((t) => now - t < 60_000);
       if (this.uiLogTimes.length < 60) {
@@ -639,19 +659,115 @@ export class Gateway {
       res.writeHead(204).end(); return;
     }
     if (url.pathname === '/dashboard/errors' && req.method === 'GET') {
+      if (!this.allowed(req, res, 'errors.read')) return;
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(this.readErrors(), null, 2)); return;
     }
     if (url.pathname === '/dashboard/suspend' && req.method === 'POST') {
+      const who = this.allowed(req, res, 'agents.stop', { csrf: true });
+      if (!who) return;
       try {
         const body = (await readJson(req, 4096)) as { workOrderHash?: string };
-        const out = await this.suspendWorkOrder(String(body.workOrderHash ?? ''));
+        const out = await this.suspendWorkOrder(String(body.workOrderHash ?? ''), 'kill switch', who === 'open' ? undefined : who);
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, ...out }));
       } catch (e) {
         res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: false, error: (e as Error).message }));
       }
       return;
     }
+    void json;
     res.writeHead(404).end();
+  }
+
+  /**
+   * Access check for one route. Returns 'open' when sign-in is off, the user when allowed; otherwise answers
+   * (redirect to /login for pages, 401/403 JSON for the API) and returns null.
+   */
+  private allowed(req: IncomingMessage, res: import('node:http').ServerResponse, perm: Permission, opts: { csrf?: boolean; html?: boolean } = {}): User | 'open' | null {
+    if (!this.access) return 'open';
+    const who = this.access.who(req);
+    if (!who) {
+      if (opts.html) res.writeHead(302, { location: '/login?next=' + encodeURIComponent(req.url ?? '/dashboard'), 'cache-control': 'no-store' }).end();
+      else res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end('{"error":"sign_in_required"}');
+      return null;
+    }
+    if (!this.access.can(who.user, perm)) {
+      this.audit.append('access', { event: 'forbidden', actor: who.user.username, detail: { role: who.user.role, need: perm, path: new URL(req.url!, 'http://x').pathname } });
+      res.writeHead(403, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ error: 'forbidden', need: perm, role: who.user.role }));
+      return null;
+    }
+    if (opts.csrf && req.headers['x-csrf-token'] !== who.session.csrf) {
+      res.writeHead(403, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end('{"error":"csrf"}');
+      return null;
+    }
+    return who.user;
+  }
+
+  /** /login, /auth/login, /auth/logout, /auth/me, /auth/password. */
+  private async authRoutes(req: IncomingMessage, res: import('node:http').ServerResponse) {
+    const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
+      res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }).end(JSON.stringify(body));
+    const url = new URL(req.url!, 'http://x');
+    const a = this.access;
+    if (url.pathname === '/login' && req.method === 'GET') {
+      if (!a) { res.writeHead(302, { location: '/dashboard' }).end(); return; }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }).end(LOGIN_HTML); return;
+    }
+    if (url.pathname === '/auth/me' && req.method === 'GET') {
+      if (!a) return json(200, { access: false });
+      const who = a.who(req);
+      if (!who) return json(401, { error: 'sign_in_required' });
+      const { passwordHash: _h, ...user } = who.user;
+      return json(200, { access: true, user, permissions: a.permissionsOf(who.user), csrf: who.session.csrf, expires: new Date(who.session.expires).toISOString() });
+    }
+    if (!a) return json(404, { error: 'access_disabled' });
+    if (url.pathname === '/auth/login' && req.method === 'POST') {
+      let body: { username?: string; password?: string };
+      try { body = (await readJson(req, 4096)) as typeof body; } catch { return json(400, { error: 'bad_request' }); }
+      const r = a.login(String(body.username ?? ''), String(body.password ?? ''), clientIp(req));
+      if (!r.ok) return json(r.error === 'locked' ? 429 : 401, r.error === 'locked' ? { error: 'locked', retryAfterSeconds: r.retryAfterSeconds } : { error: 'invalid_credentials' });
+      return json(200, { ok: true, mustChangePassword: r.user.mustChangePassword, role: r.user.role, csrf: r.session.csrf },
+        { 'set-cookie': a.cookie(req, r.token, (this.cfg.access?.sessionHours ?? 8) * 3600) });
+    }
+    if (url.pathname === '/auth/logout' && req.method === 'POST') {
+      a.logout(req);
+      return json(200, { ok: true }, { 'set-cookie': a.clearCookie() });
+    }
+    if (url.pathname === '/auth/password' && req.method === 'POST') {
+      const who = a.who(req);
+      if (!who) return json(401, { error: 'sign_in_required' });
+      if (req.headers['x-csrf-token'] !== who.session.csrf) return json(403, { error: 'csrf' });
+      let body: { current?: string; next?: string };
+      try { body = (await readJson(req, 4096)) as typeof body; } catch { return json(400, { error: 'bad_request' }); }
+      try { a.changeOwnPassword(who.user, String(body.current ?? ''), String(body.next ?? '')); return json(200, { ok: true }); }
+      catch (e) { return json(400, { error: (e as Error).message }); }
+    }
+    return json(404, { error: 'not_found' });
+  }
+
+  /** Team and access (owners only): list users, add one, change a role, disable, reset a password. */
+  private async userRoutes(req: IncomingMessage, res: import('node:http').ServerResponse, url: URL) {
+    const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+    if (!this.access) return json(404, { error: 'access_disabled' });
+    const write = req.method !== 'GET';
+    const who = this.allowed(req, res, 'users.manage', { csrf: write });
+    if (!who || who === 'open') return;
+    if (url.pathname === '/dashboard/users' && req.method === 'GET') return json(200, { users: this.access.list(), roles: ROLES });
+    let body: Record<string, unknown>;
+    try { body = (await readJson(req, 4096)) as Record<string, unknown>; } catch { return json(400, { error: 'bad_request' }); }
+    try {
+      if (url.pathname === '/dashboard/users' && req.method === 'POST') {
+        return json(200, this.access.addUser({ username: String(body.username ?? ''), name: String(body.name ?? ''), role: body.role as Role }, who.username));
+      }
+      const id = url.pathname.split('/')[3] ?? '';
+      if (req.method === 'POST') {
+        return json(200, this.access.updateUser(id, {
+          role: body.role === undefined ? undefined : body.role as Role,
+          disabled: body.disabled === undefined ? undefined : !!body.disabled,
+          resetPassword: !!body.resetPassword, name: body.name === undefined ? undefined : String(body.name),
+        }, who));
+      }
+    } catch (e) { return json(400, { error: (e as Error).message }); }
+    return json(405, { error: 'method_not_allowed' });
   }
 
   /**
@@ -701,10 +817,16 @@ export class Gateway {
     const max = this.cfg.maxBodyBytes ?? 65_536;
     this.baseUrl = this.cfg.approvalBaseUrl ?? `http://${host}:${port}`;
     const server = createServer(async (req, res) => {
+      res.setHeader('x-content-type-options', 'nosniff');
+      res.setHeader('referrer-policy', 'same-origin');
+      if (req.url === '/login' || req.url?.startsWith('/login?') || req.url?.startsWith('/auth/')) { await this.authRoutes(req, res); return; }
       if (req.url?.startsWith('/approvals') || req.url === '/approve.js') { await this.approvalRoutes(req, res, max); return; }
       if (req.url?.startsWith('/dashboard')) { await this.dashboardRoutes(req, res); return; }
       if (req.url?.startsWith('/onboarding')) { await this.onboardingRoutes(req, res, max); return; }
-      if (req.url?.startsWith('/agent/')) { this.agentProxy(req, res); return; }
+      if (req.url?.startsWith('/agent/')) {
+        if (!this.allowed(req, res, 'console.use', { csrf: req.method !== 'GET' })) return;
+        this.agentProxy(req, res); return;
+      }
       if (req.url !== '/mcp') { res.writeHead(404).end(); return; }
       if (req.method !== 'POST') { res.writeHead(405).end(); return; }
       let body: unknown;
@@ -732,6 +854,7 @@ export class Gateway {
     const send = (code: number, body: unknown, type = 'application/json') =>
       res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }).end(type === 'application/json' ? JSON.stringify(body) : String(body));
     const url = new URL(req.url!, 'http://x');
+    if (!this.allowed(req, res, 'providers.onboard', { html: url.pathname === '/onboarding', csrf: req.method !== 'GET' })) return;
     if (url.pathname === '/onboarding' && req.method === 'GET') return send(200, ONBOARDING_PAGE, 'text/html; charset=utf-8');
     if (url.pathname === '/onboarding.js' && req.method === 'GET') {
       if (!existsSync(ONBOARD_BUNDLE)) return send(503, '// run: pnpm --filter @mandate-gate/gateway build:web', 'text/javascript');
@@ -811,13 +934,21 @@ export class Gateway {
       if (!existsSync(WEB_BUNDLE)) return send(503, '// run: pnpm --filter @mandate-gate/gateway build:web', 'text/javascript');
       return send(200, readFileSync(WEB_BUNDLE, 'utf8'), 'text/javascript');
     }
-    if (parts.length === 1 && req.method === 'GET') return send(200, this.approvals.list().map(publicView));
+    if (parts.length === 1 && req.method === 'GET') {
+      if (!this.allowed(req, res, 'dashboard.view')) return;
+      return send(200, this.approvals.list().map(publicView));
+    }
     const p = this.approvals.get(parts[1] ?? '');
     if (!p) return send(404, { error: 'unknown_approval' });
     if (parts.length === 2 && req.method === 'GET') return send(200, APPROVAL_PAGE, 'text/html; charset=utf-8');
     if (parts[2] === 'data' && req.method === 'GET') return send(200, { ...publicView(p), request: p.requestJson ?? null, needsSalt: !!p.approverCommitment, approverMethod: p.approverCommitment ? p.approverMethod ?? 'account-cred' : null, display: this.cfg.display ?? {},
       walletConnect: this.cfg.walletConnect?.projectId ? { projectId: this.cfg.walletConnect.projectId, chainId: this.cfg.walletConnect.chainId ?? 'ccd:4221332d34e1694168c2a0c0b3fd0f27' } : null });
-    if (parts[2] === 'reject' && req.method === 'POST') return send(200, publicView(this.approvals.reject(p.id)!));
+    if (parts[2] === 'reject' && req.method === 'POST') {
+      const who = this.allowed(req, res, 'approvals.decide', { csrf: true });
+      if (!who) return;
+      if (who !== 'open') this.audit.append('access', { event: 'approval_rejected', actor: who.username, detail: { approvalId: p.id, role: who.role } });
+      return send(200, publicView(this.approvals.reject(p.id)!));
+    }
     if (parts[2] === 'presentation' && req.method === 'POST') {
       let body: { presentation?: unknown; salt?: string };
       try { body = (await readJson(req, max * 4)) as typeof body; } catch (e) { return send(413, { error: (e as Error).message }); }

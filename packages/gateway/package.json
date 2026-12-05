@@ -22,7 +22,8 @@
     "verify-audit": "tsx scripts/verify-audit.ts",
     "demo:up": "tsx scripts/demo-up.ts",
     "verify:testnet": "tsx src/verify-testnet.ts",
-    "attacks": "tsx src/attacks.ts"
+    "attacks": "tsx src/attacks.ts",
+    "users": "tsx src/users-cli.ts"
   },
   "dependencies": {
     "@concordium/browser-wallet-api-helpers": "3.3.0",

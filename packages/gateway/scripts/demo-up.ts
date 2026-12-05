@@ -42,4 +42,4 @@ for (let i = 0; i < 300; i++) {
   if (st === 'active' || st === 'revoked') { console.log(` ${st}.`); break; }
   await new Promise((r) => setTimeout(r, 1000));
 }
-console.log('\nReady. Dashboard: http://127.0.0.1:7400/dashboard\nOpen Claude Code in demo/claude-agent and give it the incident. Ctrl+C to stop.\n');
+console.log('\nReady. Dashboard: http://127.0.0.1:7400/dashboard (sign in; accounts: pnpm users list, one per role: pnpm users demo)\nOpen Claude Code in demo/claude-agent and give it the incident. Ctrl+C to stop.\n');

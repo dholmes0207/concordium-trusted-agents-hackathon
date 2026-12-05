@@ -48,10 +48,18 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
     for (const p of list) console.log(`provider ${p.name}: ${p.ok ? 'confirmed by owner account on chain' : 'NOT accepted (' + p.reasons.join(', ') + ')'} · agents ${p.agents.map((a) => '#' + a).join(', ')}`);
     if (!list.length) console.log('provider records: none found' + (cfg.providers?.required ? ' (agents will be refused: providers.required)' : ''));
   }
+  // Sign-in: on first start with no users, create the owner account `admin` with a one-time password in a 600 file.
+  if (gw.access) {
+    const boot = gw.access.bootstrap();
+    if (boot) console.log(`\n🔑 dashboard sign-in is on. First owner account: admin · one-time password in ${boot.file} (change it at first sign-in)\n`);
+    else console.log(`dashboard sign-in on: ${gw.access.list().filter((u) => !u.disabled).length} active account(s)`);
+  }
   // Default: this computer only. MGATE_LISTEN_HOST (e.g. the LAN address) lets a phone on the same network open the
-  // approval and onboarding pages, so the ID App can be opened by deep link; the dashboard has no login, so only on a trusted network.
+  // approval and onboarding pages, so the ID App can be opened by deep link.
   const host = process.env.MGATE_LISTEN_HOST ?? '127.0.0.1';
-  if (host !== '127.0.0.1') console.warn(`⚠  listening on ${host}: anyone on this network can open the dashboard (and its kill switch). Use only on a trusted network.`);
+  if (host !== '127.0.0.1') console.warn(gw.access
+    ? `listening on ${host}: the dashboard needs sign-in; use https (a reverse proxy) outside a trusted network.`
+    : `⚠  listening on ${host}: anyone on this network can open the dashboard (and its kill switch). Turn on "access" or use only on a trusted network.`);
   const server = await gw.listen(port, host);
   console.log(`MandateGate listening on http://127.0.0.1:${port}/mcp (audience ${cfg.audience})` +
     `${approvals ? ', approvals on' : ''}${anchorSender ? ', audit anchors on' : ''}` +

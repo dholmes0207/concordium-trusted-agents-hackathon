@@ -3,8 +3,8 @@ export const DASHBOARD_HTML = String.raw`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MandateGate dashboard</title>
 <style>
-:root{--bg:#0f1115;--card:#171a21;--card2:#1d212a;--fg:#e8e9ec;--muted:#9097a3;--faint:#5d6470;--line:#262b35;--line2:#343a46;
---ok:#3ecf8e;--okbg:#123326;--bad:#ff6b6b;--badbg:#3a1618;--wait:#f5b942;--waitbg:#3a2c0c;--acc:#6ea8ff;--accbg:#16243d;--off:#3a404c;
+:root{--bg:#0c0d12;--card:#16181e;--card2:#1e2129;--fg:#eceef3;--muted:#8d93a3;--faint:#5f6575;--line:#262a33;--line2:#343944;
+--ok:#5fd4a8;--okbg:#10291f;--bad:#ff6f7d;--badbg:#341a1e;--wait:#f5b945;--waitbg:#33280f;--acc:#9a83ff;--accbg:#231d42;--off:#363b47;
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:12px}
 :root[data-theme=light]{--bg:#f4f5f7;--card:#fff;--card2:#f7f8fa;--fg:#17191d;--muted:#5d6470;--faint:#9097a3;--line:#e3e6eb;--line2:#d3d7de;
 --ok:#12855a;--okbg:#e3f5ec;--bad:#c62f2f;--badbg:#fdeaea;--wait:#a86a00;--waitbg:#fdf2dc;--acc:#2563eb;--accbg:#e8efff;--off:#d0d4db}
@@ -113,10 +113,27 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .btn.ghost{border-color:var(--line2);color:var(--fg)}.btn.ghost:hover{background:var(--card2)}.btn.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
 .toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:30;max-width:360px}
 .toast{background:var(--card);border:1px solid var(--line2);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:in .25s ease forwards;opacity:0}
+.me{display:inline-flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px;cursor:pointer;font:inherit;color:var(--fg)}
+.me .ava{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--mono);color:#0c0d12}
+.me .nm{font-size:13px;font-weight:600;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rchip{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.r-owner{background:rgba(240,100,195,.15);color:#f064c3}.r-approver{background:rgba(245,185,69,.15);color:#f5b945}.r-developer{background:rgba(90,176,255,.15);color:#5ab0ff}.r-auditor{background:rgba(127,214,194,.15);color:#7fd6c2}.r-viewer{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.menu{position:fixed;top:56px;right:16px;z-index:25;min-width:240px;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px}
+.menu .hd{padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}.menu .hd b{display:block}
+.menu button{display:flex;width:100%;gap:10px;align-items:center;background:none;border:0;color:var(--fg);font:inherit;font-size:13.5px;padding:9px 12px;border-radius:8px;cursor:pointer;text-align:left}.menu button:hover{background:var(--card2)}
+.modal.wide{max-width:760px}.modal{max-height:calc(100vh - 32px);overflow-y:auto}.modal .x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+.ut{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.ut th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}.ut td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ut select,.fld input,.fld select{font:inherit;font-size:13px;background:var(--card2);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:6px 8px}
+.ut .lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:12.5px;cursor:pointer;padding:2px 4px}.ut .lnk.bad{color:var(--bad)}
+.fld{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.fld label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.secret{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--okbg);color:var(--ok);font-size:13px}.secret code{font-family:var(--mono);font-size:14px;color:var(--fg);user-select:all}
+.can{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}.can li{display:flex;gap:8px;font-size:13.5px}.can .y{color:var(--ok)}.can .n{color:var(--faint)}
+.gl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.gl div{background:var(--card2);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted)}.gl b{display:block;color:var(--fg);font-size:13.5px;margin-bottom:2px}
+@media (max-width:640px){.gl{grid-template-columns:1fr}.me .nm{display:none}}
 .toast.bad{border-left-color:var(--bad)}.toast.wait{border-left-color:var(--wait)}.toast.ok{border-left-color:var(--ok)}
 </style></head><body>
 <header>
-  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>MandateGate <small id="aud"></small></div>
+  <div class="brand"><span style="width:26px;height:26px;border-radius:8px;background:linear-gradient(90deg,#f064c3,#a46bff 50%,#5ab0ff);display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>MandateGate <small id="aud"></small></div>
   <span class="sp"></span>
   <span class="pill"><span id="live" class="live"></span><span id="livetxt">…</span></span>
   <span class="pill mono" id="height">–</span>
@@ -125,6 +142,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
   <span class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="vi">VI</button></span>
   <a class="pill" id="errs" href="/dashboard/errors" target="_blank" rel="noopener" style="display:none;color:var(--bad);border-color:var(--bad)" title="Error log"></a>
   <button class="icon-btn" id="theme" title="Light / dark">◐</button>
+  <span id="me-slot"></span>
 </header>
 <div class="shell">
 <aside class="console" id="console">
@@ -147,6 +165,20 @@ main{max-width:1320px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 </div>
 <div id="modal"></div><div class="toasts" id="toasts"></div>
 <script>
+/* ---------- access: who is signed in, what they may do; CSRF header on every write; back to /login when the session ends ---------- */
+let ME = null, PERMS = null, CSRF = '';
+const can = (p) => !PERMS || PERMS.includes(p);
+const rawFetch = window.fetch.bind(window);
+window.fetch = async (u, o) => {
+  o = Object.assign({}, o || {});
+  if (CSRF && o.method && o.method !== 'GET') o.headers = Object.assign({}, o.headers || {}, { 'x-csrf-token': CSRF });
+  const r = await rawFetch(u, o);
+  if (r.status === 401 && PERMS) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); }
+  return r;
+};
+const meReady = rawFetch('/auth/me').then((r) => r.ok ? r.json() : null).then((j) => {
+  if (j && j.access) { ME = j.user; PERMS = j.permissions; CSRF = j.csrf; }
+}).catch(() => undefined);
 /* Error reporting: browser errors go to the gateway's error log (.data/gateway/errors.jsonl), see /dashboard/errors. */
 // Error reporting: never throws, never reports its own failures (the gateway may be down), at most 10 per minute.
 let reportTimes = [];
@@ -334,9 +366,11 @@ function groups(state) {
     const g = { key, at: first.at, seq: first.seq, action, resource: src.data.resource || '', agent: src.data.agent || null, params: (req && req.data.params) || null,
       runtime: src.data.agentRuntime ? src.data.agentRuntime.model : null, chain: req ? req.data.delegationChain : null,
       reason: deny ? deny.data.reason : null, recs, links: [] };
+    const acc = f('access');
+    if (acc) { g.kind = 'access'; g.acc = acc.data; return g; }
     const onb = f('onboarding');
     if (onb) { g.kind = 'onb'; g.onb = onb.data; g.links.push(['l_onbReq', onb.data.vraTx]); if (onb.data.vaaTx) g.links.push(['l_onbVer', onb.data.vaaTx]); return g; }
-    if (rev) { g.kind = 'kill'; const a = anchorFor(rev.seq); if (a) g.links.push(['l_stop', a.txHash]); g.target = rev.data.workOrderHash; return g; }
+    if (rev) { g.kind = 'kill'; g.actor = rev.data.actor || null; const a = anchorFor(rev.seq); if (a) g.links.push(['l_stop', a.txHash]); g.target = rev.data.workOrderHash; return g; }
     if (payReq && !apReq && !allow && !deny) { g.kind = 'payreq'; g.amount = payReq.data.amountMicroCcd; return g; }
     g.kind = 'call';
     const lvl2 = LEVEL2.has(action);
@@ -468,7 +502,7 @@ function woCard(w, kids) {
     h += '<ul class="perms">' + w.actions.map((a) => '<li><span class="pv">' + t(PERM[a.action] || a.action) + '</span><span class="muted"> · ' + esc(a.resources.map(svcName).join(', ')) + (a.maxPerHour ? ' · ' + t('perHour', { n: a.maxPerHour }) : '') + '</span>' + (a.approval === 'required' ? ' <span class="chip c-wait">' + t('needsApproval') + '</span>' : '') + '</li>').join('') + '</ul>';
     if (!isDl && w.maxDepth) h += '<div class="muted small" style="margin-top:8px">↳ ' + t('canDelegate') + '</div>';
   }
-  if (live) h += '<button class="btn" data-stop="' + esc(w.hash) + '" data-who="' + esc(audit() ? (isDl ? 'sub-agent #' : 'agent #') + w.agent : to) + '" data-kids="' + kids.length + '">' + (audit() ? (isDl ? 'Stop this sub-agent' : 'Stop this agent') : t('stopAgent', { x: to })) + '</button>';
+  if (live && can('agents.stop')) h += '<button class="btn" data-stop="' + esc(w.hash) + '" data-who="' + esc(audit() ? (isDl ? 'sub-agent #' : 'agent #') + w.agent : to) + '" data-kids="' + kids.length + '">' + (audit() ? (isDl ? 'Stop this sub-agent' : 'Stop this agent') : t('stopAgent', { x: to })) + '</button>';
   return h;
 }
 function renderWos(state) {
@@ -491,7 +525,7 @@ function renderPending(state) {
       const what = audit()
         ? '<span class="mono">' + esc(p.action) + '</span> on ' + esc(p.resource) + ' (' + esc(Object.entries(p.params || {}).map(([k, v]) => k + ' ' + v).join(', ')) + ') · agent #' + esc(p.agent)
         : '<b>' + esc(agentName(p.agent)) + '</b> · ' + esc(phrase(p.action, p.resource, p.params));
-      return '<section class="card appr"><div class="appr-row">' + ringSvg(left / total, 'var(--wait)', 56) + '<div style="min-width:0"><div style="font-weight:600;font-size:15px">' + t('waitTitle') + '</div><div class="small" style="margin-top:2px">' + what + '</div><div class="small" style="color:var(--wait);margin-top:2px">' + mmss + ' ' + t('left') + (p.vraTx ? ' · ' + t('reqRecorded') + ' ' + txl(p.vraTx) : '') + '</div></div></div><a class="btn primary" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="/approvals/' + esc(p.id) + '?lang=' + LANG + '">' + t('approveBtn') + '</a></section>';
+      return '<section class="card appr"><div class="appr-row">' + ringSvg(left / total, 'var(--wait)', 56) + '<div style="min-width:0"><div style="font-weight:600;font-size:15px">' + t('waitTitle') + '</div><div class="small" style="margin-top:2px">' + what + '</div><div class="small" style="color:var(--wait);margin-top:2px">' + mmss + ' ' + t('left') + (p.vraTx ? ' · ' + t('reqRecorded') + ' ' + txl(p.vraTx) : '') + '</div></div></div>' + (can('approvals.decide') ? '<a class="btn primary" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="/approvals/' + esc(p.id) + '?lang=' + LANG + '">' + t('approveBtn') + '</a>' : '<div class="small muted" style="margin-top:10px">' + esc(ax('waitEngineer')) + '</div>') + '</section>';
     }).join('');
   };
   draw(); tick = setInterval(draw, 1000);
@@ -500,20 +534,27 @@ function renderPending(state) {
 /* ---------- activity ---------- */
 const open = new Set();
 function renderFeed(gs, state) {
-  const list = audit() ? gs : gs.filter((g) => g.kind !== 'payreq');
+  const TEAM = new Set(['user_created', 'role_changed', 'user_disabled', 'user_enabled', 'password_reset']);
+  const list = audit() ? gs : gs.filter((g) => g.kind !== 'payreq' && (g.kind !== 'access' || TEAM.has(g.acc.event)));
   if (!list.length) { $('#feed').innerHTML = '<div class="empty">' + t('noActivity') + '</div>'; return; }
   $('#feed').innerHTML = list.slice(0, 60).map((g) => {
     let chip, body;
     if (g.kind === 'kill') {
       const target = state.byHash[g.target];
       chip = '<span class="chip c-bad">' + t('st_stopped') + '</span>';
-      body = audit() ? '<b>kill switch</b> <span>work order ' + short(g.target, 10) + '</span>' : '<b class="sent">' + esc(t('killRow', { c: D.customer || 'Customer B', x: target ? agentName(target.agent) : '?' })) + '</b>';
+      body = audit() ? '<b>kill switch</b> <span>work order ' + short(g.target, 10) + (g.actor ? ' · by ' + esc(g.actor) : '') + '</span>' : '<b class="sent">' + esc(t('killRow', { c: D.customer || 'Customer B', x: target ? agentName(target.agent) : '?' })) + '</b>' + (g.actor ? ' <span class="sentv">· ' + esc(ax('byWhom', { a: g.actor })) + '</span>' : '');
     } else if (g.kind === 'onb') {
       const o = g.onb, v = o.credentialType === 'identity' ? t('viaIdApp') : t('viaWallet');
       chip = '<span class="chip c-ok">' + t('st_onb') + '</span>';
       body = audit()
         ? '<b>onboarding</b> <span>provider ' + esc(o.provider || '') + ' · ' + short(String(o.providerHash || ''), 10) + ' · ' + esc(o.kind) + ' · ' + esc(o.credentialType) + ' credential</span>'
         : '<b class="sent">' + esc(t('onbRow', { p: o.provider || '?' })) + '</b> <span class="sentv">' + esc(o.kind === 'business' ? t('onbBiz', { n: o.legalName || '' }) : t('onbBy', { v })) + '</span>';
+    } else if (g.kind === 'access') {
+      const a = g.acc, bad = /failed|locked|forbidden/.test(a.event);
+      chip = '<span class="chip ' + (bad ? 'c-bad' : 'c-acc') + '">' + esc(ax('accessChip')) + '</span>';
+      body = audit()
+        ? '<b>access</b> <span>' + esc(a.event) + (a.actor ? ' · ' + esc(a.actor) : '') + (a.target ? ' → ' + esc(a.target) : '') + (a.detail ? ' · ' + esc(Object.entries(a.detail).map(([k, v]) => k + ' ' + v).join(', ')) : '') + (a.ip ? ' · ' + esc(a.ip) : '') + '</span>'
+        : '<b class="sent">' + esc(ax('ev_' + a.event, { a: a.actor || '?', t: a.target || '?', r: ax((a.detail && (a.detail.to || a.detail.role)) || '') })) + '</b>';
     } else if (g.kind === 'payreq') {
       chip = '<span class="chip c-acc">x402</span>';
       body = '<b>' + esc(g.action) + '</b> <span>payment of ' + ccd(g.amount) + ' asked · the agent pays and retries</span>';
@@ -575,7 +616,12 @@ function render(state) {
   const gs = groups(state);
   renderLive(gs.find((g) => g.kind === 'call'));
   renderAgents(state); renderWos(state); renderPending(state); renderFeed(gs, state);
+  if (!can('providers.onboard')) $('#onb-link').parentElement.hidden = true;
+  renderMe();
   if (typeof renderConsole === 'function') renderConsole();
+}
+function applyAccess() {
+  if (!can('audit.read')) { document.querySelectorAll('[data-view="audit"]').forEach((b) => (b.hidden = true)); if (VIEW === 'audit') VIEW = 'overview'; }
 }
 async function refresh() { try { render(await (await fetch('/dashboard/state')).json()); } catch (e) { console.error(e); report('refresh', e.message || e, { stack: e.stack }); } }
 let timer; const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 200); };
@@ -616,7 +662,7 @@ es.onmessage = (m) => {
     if (r.kind === 'execution' && d.ok) toast(t('toastDone'), 'ok');
   } catch {}
 };
-refresh(); setInterval(refresh, 15000);
+meReady.finally(() => { applyAccess(); refresh(); setInterval(refresh, 15000); maybeGuide(); });
 
 /* ---------- agent console (HolmesGPT through the gateway) ---------- */
 const TOOL_ACTION = { logs_read: 'logs.read', service_status: 'service.status', service_restart: 'service.restart', service_scale: 'service.scale', deploy_prod: 'deploy.prod', data_delete: 'data.delete' };
@@ -746,5 +792,129 @@ document.addEventListener('click', async (e) => {
   const rj = e.target.closest('[data-reject]'); if (rj) { await fetch('/approvals/' + rj.dataset.reject + '/reject', { method: 'POST' }); refresh(); }
 });
 setInterval(() => { if (consoleOn && chat.some((x) => x.role === 'tool' && x.status === 'running')) renderConsole(); }, 1000);
-initConsole();
+/* ---------- access UI: user menu, team & roles (owner), role guide, password ---------- */
+const AX = {
+  en: { owner: 'Owner', approver: 'Approver', developer: 'Developer', auditor: 'Auditor', viewer: 'Viewer',
+    guide: 'Guide for my role', team: 'Team & access', password: 'Change password', signout: 'Sign out', signedAs: 'Signed in as',
+    waitEngineer: 'Waiting for the engineer named in the work order to approve with Concordium ID.',
+    yourRole: 'Your role: {r}', youCan: 'What you can do here', close: 'Close',
+    p: { 'dashboard.view': 'See agents, permissions and activity live', 'audit.read': 'Open the technical audit view', 'errors.read': 'Read the gateway error log',
+      'agents.stop': 'Stop an agent at once (kill switch, recorded on chain)', 'console.use': 'Talk to the agent in the Agent console', 'approvals.decide': 'Open and decide approval requests',
+      'providers.onboard': 'Confirm which company operates the agents', 'users.manage': 'Add people, change roles, reset passwords' },
+    glossary: 'The words on this page', g: [['Agent', 'An AI that works on your systems for a provider. Every agent here is registered on Concordium.'],
+      ['Permission (work order)', 'What the provider allowed its agent to do, for how long, and what needs approval. Anchored on chain, can be revoked.'],
+      ['Approval', 'Risky actions wait until the named engineer approves them with Concordium ID.'],
+      ['Bond', 'Money the provider puts at stake. A failed deploy pays part of it to you.'],
+      ['Activity', 'Every request and decision, in order. Each is recorded and anchored on Concordium.'],
+      ['Stop', 'The kill switch. Every further action by that agent is refused at once.']],
+    users: 'People with access', add: 'Add a person', username: 'Username', name: 'Name', role: 'Role', status: 'Status', last: 'Last sign-in', never: 'never',
+    active: 'active', disabled: 'disabled', reset: 'Reset password', disable: 'Disable', enable: 'Enable', create: 'Add',
+    tempPass: 'One-time password for {u} (shown once, they must change it at sign-in):', copy: 'Copy', saved: 'Saved', you: 'you',
+    cur: 'Current password', nw: 'New password (10+ characters)', save: 'Save', pwChanged: 'Password changed', matrix: 'Roles at a glance',
+    accessChip: 'Access', byWhom: 'by {a}', ev_login: '{a} signed in', ev_logout: '{a} signed out', ev_login_failed: 'Failed sign-in for {t}', ev_login_locked: 'Sign-in locked for {t}', ev_forbidden: '{a} was refused an action outside their role',
+    ev_user_created: '{a} added {t} as {r}', ev_role_changed: '{a} made {t} {r}', ev_user_disabled: '{a} disabled {t}', ev_user_enabled: '{a} enabled {t}', ev_password_reset: '{a} reset the password of {t}', ev_password_changed: '{a} changed their password', ev_approval_rejected: '{a} rejected an approval request' },
+  vi: { owner: 'Chủ sở hữu', approver: 'Người duyệt', developer: 'Lập trình viên', auditor: 'Kiểm toán', viewer: 'Người xem',
+    guide: 'Hướng dẫn cho vai trò của tôi', team: 'Đội ngũ & quyền', password: 'Đổi mật khẩu', signout: 'Đăng xuất', signedAs: 'Đang đăng nhập',
+    waitEngineer: 'Đang chờ kỹ sư có tên trong phiếu giao việc duyệt bằng Concordium ID.',
+    yourRole: 'Vai trò của bạn: {r}', youCan: 'Bạn làm được gì ở đây', close: 'Đóng',
+    p: { 'dashboard.view': 'Xem agent, quyền hạn và hoạt động theo thời gian thực', 'audit.read': 'Mở chế độ xem audit kỹ thuật', 'errors.read': 'Đọc nhật ký lỗi của gateway',
+      'agents.stop': 'Dừng agent ngay (kill switch, ghi lên chain)', 'console.use': 'Trò chuyện với agent trong Agent console', 'approvals.decide': 'Mở và quyết định các yêu cầu duyệt',
+      'providers.onboard': 'Xác nhận công ty nào vận hành các agent', 'users.manage': 'Thêm người, đổi vai trò, đặt lại mật khẩu' },
+    glossary: 'Các khái niệm trên trang', g: [['Agent', 'AI làm việc trên hệ thống của bạn thay cho nhà cung cấp. Mọi agent ở đây đều đăng ký trên Concordium.'],
+      ['Quyền hạn (phiếu giao việc)', 'Nhà cung cấp cho agent làm gì, trong bao lâu, việc gì cần duyệt. Neo trên chain, thu hồi được.'],
+      ['Duyệt', 'Hành động rủi ro phải chờ kỹ sư có tên duyệt bằng Concordium ID.'],
+      ['Cọc', 'Tiền nhà cung cấp đặt cược. Deploy hỏng thì một phần được trả cho bạn.'],
+      ['Hoạt động', 'Mọi yêu cầu và quyết định theo thứ tự, đều được ghi và neo trên Concordium.'],
+      ['Dừng', 'Kill switch. Mọi hành động tiếp theo của agent đó bị từ chối ngay.']],
+    users: 'Những người có quyền truy cập', add: 'Thêm người', username: 'Tên đăng nhập', name: 'Họ tên', role: 'Vai trò', status: 'Trạng thái', last: 'Đăng nhập gần nhất', never: 'chưa',
+    active: 'đang hoạt động', disabled: 'đã khoá', reset: 'Đặt lại mật khẩu', disable: 'Khoá', enable: 'Mở khoá', create: 'Thêm',
+    tempPass: 'Mật khẩu dùng một lần cho {u} (chỉ hiện một lần, người đó phải đổi khi đăng nhập):', copy: 'Sao chép', saved: 'Đã lưu', you: 'bạn',
+    cur: 'Mật khẩu hiện tại', nw: 'Mật khẩu mới (từ 10 ký tự)', save: 'Lưu', pwChanged: 'Đã đổi mật khẩu', matrix: 'Tóm tắt các vai trò',
+    accessChip: 'Truy cập', byWhom: 'do {a}', ev_login: '{a} đã đăng nhập', ev_logout: '{a} đã đăng xuất', ev_login_failed: 'Đăng nhập thất bại: {t}', ev_login_locked: 'Tạm khoá đăng nhập: {t}', ev_forbidden: '{a} bị từ chối một thao tác ngoài vai trò',
+    ev_user_created: '{a} đã thêm {t} với vai trò {r}', ev_role_changed: '{a} đã đổi {t} thành {r}', ev_user_disabled: '{a} đã khoá {t}', ev_user_enabled: '{a} đã mở khoá {t}', ev_password_reset: '{a} đã đặt lại mật khẩu của {t}', ev_password_changed: '{a} đã đổi mật khẩu', ev_approval_rejected: '{a} đã từ chối một yêu cầu duyệt' },
+};
+const ax = (k, v) => { let s = (AX[LANG] || AX.en)[k] ?? AX.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = String(s).replace('{' + a + '}', b); return s; };
+const ROLE_COLOR = { owner: '#f064c3', approver: '#f5b945', developer: '#5ab0ff', auditor: '#7fd6c2', viewer: '#8d93a3' };
+const ALL_PERMS = ['dashboard.view', 'audit.read', 'approvals.decide', 'agents.stop', 'console.use', 'errors.read', 'providers.onboard', 'users.manage'];
+const ROLE_MATRIX = { owner: ALL_PERMS, approver: ['dashboard.view', 'audit.read', 'agents.stop', 'approvals.decide'], developer: ['dashboard.view', 'audit.read', 'errors.read', 'console.use'], auditor: ['dashboard.view', 'audit.read'], viewer: ['dashboard.view'] };
+const userInitials = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
+function renderMe() {
+  if (!ME) { $('#me-slot').innerHTML = ''; return; }
+  $('#me-slot').innerHTML = '<button class="me" id="me-btn" aria-haspopup="menu"><span class="ava" style="background:' + ROLE_COLOR[ME.role] + '">' + esc(userInitials(ME.name)) + '</span><span class="nm">' + esc(ME.name) + '</span><span class="rchip r-' + ME.role + '">' + esc(ax(ME.role)) + '</span></button>';
+}
+function closeMenu() { const m = document.getElementById('menu'); if (m) m.remove(); }
+function modal(html, wide) {
+  $('#modal').innerHTML = '<div class="overlay" id="ov"><div class="card modal' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
+  $('#ov').addEventListener('click', (e) => { if (e.target.id === 'ov' || e.target.closest('[data-close]')) $('#modal').innerHTML = ''; });
+}
+function guide() {
+  const mine = ROLE_MATRIX[ME ? ME.role : 'owner'];
+  let h = '<h3>' + esc(ME ? ax('yourRole', { r: ax(ME.role) }) : ax('guide')) + '<button class="x" data-close aria-label="' + ax('close') + '">×</button></h3>';
+  h += '<div class="muted small">' + esc(ax('youCan')) + '</div><ul class="can">' + ALL_PERMS.map((p) => '<li><span class="' + (mine.includes(p) ? 'y">✓' : 'n">–') + '</span><span' + (mine.includes(p) ? '' : ' class="muted"') + '>' + esc(ax('p')[p]) + '</span></li>').join('') + '</ul>';
+  h += '<div class="label" style="margin-top:18px">' + esc(ax('glossary')) + '</div><div class="gl">' + ax('g').map(([a, b]) => '<div><b>' + esc(a) + '</b>' + esc(b) + '</div>').join('') + '</div>';
+  h += '<div class="acts"><button class="btn primary" data-close>' + ax('close') + '</button></div>';
+  modal(h, true);
+}
+function maybeGuide() {
+  if (!ME) return;
+  const k = 'mg-guide-' + ME.username;
+  if (!store.get(k)) { store.set(k, '1'); guide(); }
+}
+async function team(secret) {
+  const r = await fetch('/dashboard/users'); if (!r.ok) return;
+  const { users, roles } = await r.json();
+  const ago = (iso) => iso ? new Date(iso).toLocaleString() : ax('never');
+  let h = '<h3>' + esc(ax('team')) + '<button class="x" data-close aria-label="' + ax('close') + '">×</button></h3><div class="muted small">' + esc(ax('users')) + '</div>';
+  h += '<div style="overflow-x:auto"><table class="ut"><thead><tr><th>' + ax('name') + '</th><th>' + ax('role') + '</th><th>' + ax('status') + '</th><th>' + ax('last') + '</th><th></th></tr></thead><tbody>';
+  h += users.map((u) => '<tr><td><b>' + esc(u.name) + '</b>' + (ME && u.id === ME.id ? ' <span class="muted small">(' + ax('you') + ')</span>' : '') + '<div class="muted small mono">' + esc(u.username) + '</div></td>'
+    + '<td><select data-role="' + esc(u.id) + '">' + roles.map((x) => '<option value="' + x + '"' + (x === u.role ? ' selected' : '') + '>' + esc(ax(x)) + '</option>').join('') + '</select></td>'
+    + '<td><span class="chip ' + (u.disabled ? 'c-bad' : 'c-ok') + '">' + ax(u.disabled ? 'disabled' : 'active') + '</span></td><td class="small muted">' + esc(ago(u.lastLoginAt)) + '</td>'
+    + '<td style="white-space:nowrap"><button class="lnk" data-reset="' + esc(u.id) + '" data-un="' + esc(u.username) + '">' + ax('reset') + '</button>' + (ME && u.id === ME.id ? '' : '<button class="lnk' + (u.disabled ? '' : ' bad') + '" data-toggle="' + esc(u.id) + '" data-dis="' + (u.disabled ? '0' : '1') + '">' + ax(u.disabled ? 'enable' : 'disable') + '</button>') + '</td></tr>').join('');
+  h += '</tbody></table></div>';
+  h += '<form class="fld" id="adduser"><label>' + ax('username') + '<input name="username" required pattern="[a-z0-9][a-z0-9._-]{1,31}" autocapitalize="none" placeholder="minh.tran"></label><label>' + ax('name') + '<input name="name" placeholder="Trần Minh"></label><label>' + ax('role') + '<select name="role">' + roles.map((x) => '<option value="' + x + '"' + (x === 'viewer' ? ' selected' : '') + '>' + esc(ax(x)) + '</option>').join('') + '</select></label><button class="btn primary" style="width:auto;margin:0">' + ax('create') + '</button></form>';
+  if (secret) h += '<div class="secret">' + esc(ax('tempPass', { u: secret.u })) + '<br><code>' + esc(secret.p) + '</code> <button class="lnk" type="button" data-copy="' + esc(secret.p) + '">' + ax('copy') + '</button></div>';
+  h += '<div class="label" style="margin-top:18px">' + esc(ax('matrix')) + '</div><div style="overflow-x:auto"><table class="ut"><thead><tr><th></th>' + roles.map((x) => '<th><span class="rchip r-' + x + '">' + esc(ax(x)) + '</span></th>').join('') + '</tr></thead><tbody>'
+    + ALL_PERMS.map((p) => '<tr><td class="small">' + esc(ax('p')[p]) + '</td>' + roles.map((x) => '<td style="text-align:center">' + (ROLE_MATRIX[x].includes(p) ? '<span style="color:var(--ok)">✓</span>' : '<span class="muted">–</span>') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  modal(h, true);
+  const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) { toast(esc(j.error || r.status), 'bad'); return null; } return j; };
+  document.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => { const j = await post('/dashboard/users/' + sel.dataset.role, { role: sel.value }); if (j) toast(ax('saved'), 'ok'); team(); }));
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => { if (await post('/dashboard/users/' + b.dataset.toggle, { disabled: b.dataset.dis === '1' })) team(); }));
+  document.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => { const j = await post('/dashboard/users/' + b.dataset.reset, { resetPassword: true }); if (j) team({ u: b.dataset.un, p: j.password }); }));
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '✓'; } catch {} }));
+  $('#adduser').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const j = await post('/dashboard/users', { username: f.get('username'), name: f.get('name'), role: f.get('role') });
+    if (j) team({ u: j.user.username, p: j.password });
+  });
+}
+function passwordForm() {
+  modal('<h3>' + ax('password') + '<button class="x" data-close aria-label="' + ax('close') + '">×</button></h3><form id="pwf" class="fld" style="border:0;margin:0;padding:0;flex-direction:column;align-items:stretch"><label>' + ax('cur') + '<input type="password" name="current" autocomplete="current-password" required></label><label>' + ax('nw') + '<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn primary" style="margin-top:6px">' + ax('save') + '</button></form>');
+  $('#pwf').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const r = await fetch('/auth/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ current: f.get('current'), next: f.get('next') }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { $('#modal').innerHTML = ''; toast(ax('pwChanged'), 'ok'); } else toast(esc(j.error || r.status), 'bad');
+  });
+}
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('#me-btn')) {
+    if (document.getElementById('menu')) { closeMenu(); return; }
+    const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = '<div class="hd"><span class="muted small">' + esc(ax('signedAs')) + '</span><b>' + esc(ME.name) + '</b><span class="muted small mono">' + esc(ME.username) + '</span> <span class="rchip r-' + ME.role + '">' + esc(ax(ME.role)) + '</span></div>'
+      + '<button data-act="guide">' + ax('guide') + '</button>' + (can('users.manage') ? '<button data-act="team">' + ax('team') + '</button>' : '')
+      + '<button data-act="password">' + ax('password') + '</button><button data-act="signout" style="color:var(--bad)">' + ax('signout') + '</button>';
+    document.body.appendChild(m); return;
+  }
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    closeMenu();
+    if (a.dataset.act === 'guide') guide();
+    if (a.dataset.act === 'team') team();
+    if (a.dataset.act === 'password') passwordForm();
+    if (a.dataset.act === 'signout') { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; }
+    return;
+  }
+  if (!e.target.closest('#menu')) closeMenu();
+});
+meReady.finally(() => { if (can('console.use')) initConsole(); });
 </script></body></html>`;

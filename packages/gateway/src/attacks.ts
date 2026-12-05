@@ -21,6 +21,7 @@ import type { BondBackend, BondInfo } from './bonds.js';
 import { checkApprovalDigest } from '../web/digest-check.js';
 
 const OPS_PORT = 17491, GW_PORT = 17490, BASE = `http://127.0.0.1:${GW_PORT}`;
+const DASH_PORT = 17492, DASH = `http://127.0.0.1:${DASH_PORT}`; // a second gateway with dashboard sign-in on
 const ISSUER = '3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s'; // company A
 const ENGINEER = 'did:ccd:testnet:cred:' + 'ab'.repeat(48);
 const MALLORY = 'did:ccd:testnet:cred:' + 'cd'.repeat(48);
@@ -128,6 +129,32 @@ const ATTACKS: Attack[] = [
       await post(`/approvals/${p.id}/reject`, {}); return (await out).reason!; } },
 ];
 
+/** Attacks on the customer's own dashboard (sign-in and roles on): who may press the kill switch. */
+type Jar = { cookie?: string; csrf?: string };
+async function dash(path: string, jar: Jar, body?: unknown, withCsrf = true) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (jar.cookie) headers.cookie = jar.cookie;
+  if (withCsrf && jar.csrf) headers['x-csrf-token'] = jar.csrf;
+  const r = await fetch(DASH + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, json: await r.json().catch(() => ({})) as Record<string, any>, cookie: r.headers.get('set-cookie')?.split(';')[0] };
+}
+async function signIn(username: string, password: string): Promise<Jar & { status: number; error?: string }> {
+  const r = await dash('/auth/login', {}, { username, password });
+  return { status: r.status, cookie: r.cookie, csrf: r.json.csrf, error: r.json.error };
+}
+const STOP = { workOrderHash: 'f'.repeat(64) };
+const creds = { owner: '', viewer: '' };
+const DASH_ATTACKS: Attack[] = [
+  { title: 'Kill switch without signing in', how: 'someone who can reach the gateway posts to the kill switch directly', expect: 'sign_in_required',
+    run: async () => String((await dash('/dashboard/suspend', {}, STOP)).json.error) },
+  { title: 'A viewer presses the kill switch', how: 'a signed-in newcomer with the viewer role tries to stop an agent', expect: 'forbidden',
+    run: async () => { const v = await signIn('newcomer', creds.viewer); const r = await dash('/dashboard/suspend', v, STOP); return `${r.json.error} (needs ${r.json.need}, has ${r.json.role})`; } },
+  { title: 'Cross-site request', how: "another website makes the owner's browser post to the kill switch (the cookie goes along, the CSRF token does not)", expect: 'csrf',
+    run: async () => { const o = await signIn('owner', creds.owner); return String((await dash('/dashboard/suspend', o, STOP, false)).json.error); } },
+  { title: 'Password guessing', how: 'six wrong passwords in a row for the owner account', expect: 'locked',
+    run: async () => { let last = ''; for (let i = 0; i < 6; i++) last = String((await signIn('owner', 'guess-' + i)).error); return last; } },
+];
+
 async function main() {
   const ops = await startMockOps(OPS_PORT);
   const gateway = new Gateway({
@@ -135,10 +162,14 @@ async function main() {
     trustedAgents: [{ tokenId: '1505', address: agentAddr }], mandates: { trustedIssuers: [ISSUER] }, bond: { contract: '<13261,0>' },
   }, index, undefined, undefined, new ApprovalService(approvalsBackend, 10), undefined, { bonds: bondBackend });
   const gw = await gateway.listen(GW_PORT);
+  const dashGateway = new Gateway({ audience: 'mgate:customer-b', mockOpsUrl: `http://127.0.0.1:${OPS_PORT}`, dataDir: mkdtempSync(join(tmpdir(), 'mgate-attacks-dash-')), trustedAgents: [], access: { enabled: true } });
+  creds.owner = dashGateway.access!.addUser({ username: 'owner', name: 'Owner', role: 'owner' }, 'attacks', undefined, false).password;
+  creds.viewer = dashGateway.access!.addUser({ username: 'newcomer', name: 'Newcomer', role: 'viewer' }, 'attacks', undefined, false).password;
+  const dgw = await dashGateway.listen(DASH_PORT);
   const json = process.argv.includes('--json');
   if (!json) console.log('MandateGate judge mode: attacks against a real gateway (chain side in memory; nothing is spent)\n');
   const out: Array<{ title: string; refused: boolean; reason: string; expected: string }> = [];
-  for (const [i, a] of ATTACKS.entries()) {
+  for (const [i, a] of [...ATTACKS, ...DASH_ATTACKS].entries()) {
     let reason: string;
     try { reason = await a.run(); } catch (e) { reason = 'error: ' + (e as Error).message; }
     const refused = reason === a.expect || reason.includes(a.expect);
@@ -153,7 +184,7 @@ async function main() {
   const all = out.every((o) => o.refused) && ok;
   if (json) console.log(JSON.stringify({ ok: all, attacks: out, honestDeploy: ok }, null, 2));
   else console.log(`${ok ? '✓' : '✗'} The honest path still works: a bonded deploy approved by the named engineer runs.\n\n${out.filter((o) => o.refused).length}/${out.length} attacks refused · every decision is in the audit log`);
-  clearInterval(tick); gw.close(); ops.close();
+  clearInterval(tick); gw.close(); dgw.close(); ops.close();
   process.exit(all ? 0 : 1);
 }
 main();
