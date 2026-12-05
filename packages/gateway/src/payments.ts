@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
 import { ExactConcordiumScheme } from '@x402/concordium/exact/facilitator';
 import { toConcordiumFacilitatorSigner } from '@x402/concordium';
-import { CCD_GRPC, CCD_TESTNET_CAIP2, loadAccount } from '@mandate-gate/core';
+import { CCD_GRPC, CCD_TESTNET_CAIP2, loadAccount, retryRead } from '@mandate-gate/core';
 import type { SerialQueue } from './txqueue.js';
 
 /**
@@ -40,20 +40,6 @@ export interface PaymentProcessor {
   requirements(): PaymentRequirements;
   verify(payload: PaymentPayload, req: PaymentRequirements): Promise<{ ok: true; payer: string } | { ok: false; reason: string }>;
   settle(payload: PaymentPayload, req: PaymentRequirements): Promise<{ ok: true; payer: string; txHash: string } | { ok: false; reason: string }>;
-}
-
-/** Public nodes sometimes answer 502 / UNAVAILABLE for a moment. */
-export const isTransient = (e: unknown) =>
-  /\b(502|503|504)\b|UNAVAILABLE|unavailable|ECONNRESET|DEADLINE_EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
-
-/** Retries a read-only chain call on transient node errors (never used for submitting a transaction). */
-export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400): Promise<T> {
-  for (let i = 1; ; i++) {
-    try { return await f(); } catch (e) {
-      if (i >= tries || !isTransient(e)) throw e;
-      await new Promise((r) => setTimeout(r, delayMs * i));
-    }
-  }
 }
 
 /**

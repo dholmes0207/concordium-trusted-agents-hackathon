@@ -1,4 +1,4 @@
-import { decodeAnchor, toHex } from '@mandate-gate/core';
+import { decodeAnchor, toHex, withReadRetry } from '@mandate-gate/core';
 
 /**
  * L2 chain index. Follows finalized blocks and records MandateGate anchors sent by the
@@ -85,7 +85,7 @@ export class MandateIndex {
  */
 export async function pollingChainSource(host: string, port: number, intervalMs = 1000): Promise<ChainSource> {
   const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
-  const client = new ConcordiumGRPCNodeClient(host, port, credentials.createSsl());
+  const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
   const eventsOf = async (hash: any): Promise<RegisterDataEvent[]> => {
     const out: RegisterDataEvent[] = [];
     for await (const item of client.getBlockTransactionEvents(hash)) {
@@ -116,7 +116,7 @@ export async function pollingChainSource(host: string, port: number, intervalMs 
 /** Streaming chain source over the Concordium node gRPC API (kept for comparison). */
 export async function grpcChainSource(host: string, port: number): Promise<ChainSource> {
   const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
-  const client = new ConcordiumGRPCNodeClient(host, port, credentials.createSsl());
+  const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
   return {
     async *blocks(fromHeight?: bigint) {
       const iter = fromHeight !== undefined

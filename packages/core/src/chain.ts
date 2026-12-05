@@ -10,7 +10,36 @@ import { KEYS_DIR, CCD_GRPC } from './config.js';
 import { encodeAnchor, decodeAnchor, type Anchor } from './anchor.js';
 import { toHex } from './canonical.js';
 
-export const grpc = () => new ConcordiumGRPCNodeClient(CCD_GRPC.host, CCD_GRPC.port, credentials.createSsl());
+/** Public nodes sometimes answer 502 / UNAVAILABLE for a moment. */
+export const isTransient = (e: unknown) =>
+  /\b(502|503|504)\b|UNAVAILABLE|unavailable|ECONNRESET|DEADLINE_EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
+
+/** Retries a read-only call on transient node errors (never used for submitting a transaction). */
+export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= tries || !isTransient(e)) throw e;
+      await new Promise((r) => setTimeout(r, delayMs * i));
+    }
+  }
+}
+
+/**
+ * Wraps a gRPC client so that its read-only calls (get…, invokeContract, waitFor…) are retried on transient node
+ * errors. Calls that send something (sendAccountTransaction, sendBlockItem, …) are passed through unchanged.
+ */
+export function withReadRetry<T extends object>(client: T): T {
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver);
+      if (typeof v !== 'function') return v;
+      if (typeof prop === 'string' && /^(get|invoke|waitFor)/.test(prop)) return (...a: unknown[]) => retryRead(() => v.apply(target, a));
+      return v.bind(target);
+    },
+  });
+}
+
+export const grpc = () => withReadRetry(new ConcordiumGRPCNodeClient(CCD_GRPC.host, CCD_GRPC.port, credentials.createSsl()));
 
 /** Loads a Browser Wallet `.export` from ~/ccd-keys. Key material is never printed. */
 export function loadAccount(file: string) {
