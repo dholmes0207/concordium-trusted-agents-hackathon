@@ -19,7 +19,7 @@
 | 🔒 **Performance bond contract** | [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0) · Rust, verifiable build ([source](contracts/mgate-bond/src/lib.rs)) |
 | 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
 
-> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway. 88 TypeScript tests and 7 contract tests.
+> **Status (5 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays 0.5 CCD via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway, and people can sign in with the Concordium ID App instead of a password. 89 TypeScript tests and 7 contract tests.
 
 ---
 
@@ -107,7 +107,7 @@ Prerequisites: Node.js 22 (`.nvmrc`), pnpm 12. Keys never live in the repository
 
 ```bash
 pnpm install
-pnpm test             # 88 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, sign-in and roles, fake chain)
+pnpm test             # 89 offline tests: envelope, audit chain, work orders, gateway end to end (L1–L4, bond, sign-in and roles, fake chain)
 pnpm typecheck
 pnpm verify:testnet   # re-checks the on-chain evidence from a public node (no keys)
 pnpm attacks          # judge mode: 17 attacks against the gateway and its dashboard, each refused
@@ -161,6 +161,12 @@ pnpm users demo                                               # one account per 
 | Developer | agent console, audit view, error log |
 | Auditor | read-only audit view and on-chain proofs |
 | Viewer | the plain overview, with a guide for newcomers |
+
+**Sign in with Concordium ID.** A signed-in person can link their Concordium identity (menu → *Link Concordium ID*):
+the ID App or the Browser Wallet proves first name, last name and date of birth to this gateway (Verify & Access V1,
+request and result anchored on chain), and the gateway keeps only a salted SHA-256 of them. From then on *Sign in with
+Concordium ID* on `/login` signs that person in with a fresh proof, no password. Each sign-in costs two testnet
+transactions from the gateway account (VRA and VAA), so requests are single use and rate-limited.
 
 Every check is done by the gateway, not the page. Passwords are scrypt hashes; sessions are HttpOnly, SameSite=Strict
 cookies with a CSRF token on every write; failed sign-ins are rate-limited; sign-ins, refusals and every change to

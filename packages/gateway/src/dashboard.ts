@@ -534,7 +534,7 @@ function renderPending(state) {
 /* ---------- activity ---------- */
 const open = new Set();
 function renderFeed(gs, state) {
-  const TEAM = new Set(['user_created', 'role_changed', 'user_disabled', 'user_enabled', 'password_reset']);
+  const TEAM = new Set(['user_created', 'role_changed', 'user_disabled', 'user_enabled', 'password_reset', 'id_linked', 'id_unlinked']);
   const list = audit() ? gs : gs.filter((g) => g.kind !== 'payreq' && (g.kind !== 'access' || TEAM.has(g.acc.event)));
   if (!list.length) { $('#feed').innerHTML = '<div class="empty">' + t('noActivity') + '</div>'; return; }
   $('#feed').innerHTML = list.slice(0, 60).map((g) => {
@@ -811,6 +811,8 @@ const AX = {
     active: 'active', disabled: 'disabled', reset: 'Reset password', disable: 'Disable', enable: 'Enable', create: 'Add',
     tempPass: 'One-time password for {u} (shown once, they must change it at sign-in):', copy: 'Copy', saved: 'Saved', you: 'you',
     cur: 'Current password', nw: 'New password (10+ characters)', save: 'Save', pwChanged: 'Password changed', matrix: 'Roles at a glance',
+    linkId: 'Link Concordium ID (sign in with the ID App)', idLinked: 'Concordium ID linked', unlink: 'unlink', unlinkId: 'Unlink ID', idLinkedToast: 'Concordium ID linked: you can now sign in with the ID App', idUnlinked: 'Concordium ID unlinked', idUnavailable: 'Concordium ID is not available on this gateway', idLinkedTip: 'Can sign in with the Concordium ID App',
+    ev_id_linked: '{a} linked a Concordium ID', ev_id_unlinked: '{a} unlinked the Concordium ID of {t}',
     accessChip: 'Access', byWhom: 'by {a}', ev_login: '{a} signed in', ev_logout: '{a} signed out', ev_login_failed: 'Failed sign-in for {t}', ev_login_locked: 'Sign-in locked for {t}', ev_forbidden: '{a} was refused an action outside their role',
     ev_user_created: '{a} added {t} as {r}', ev_role_changed: '{a} made {t} {r}', ev_user_disabled: '{a} disabled {t}', ev_user_enabled: '{a} enabled {t}', ev_password_reset: '{a} reset the password of {t}', ev_password_changed: '{a} changed their password', ev_approval_rejected: '{a} rejected an approval request' },
   vi: { owner: 'Chủ sở hữu', approver: 'Người duyệt', developer: 'Lập trình viên', auditor: 'Kiểm toán', viewer: 'Người xem',
@@ -830,6 +832,8 @@ const AX = {
     active: 'đang hoạt động', disabled: 'đã khoá', reset: 'Đặt lại mật khẩu', disable: 'Khoá', enable: 'Mở khoá', create: 'Thêm',
     tempPass: 'Mật khẩu dùng một lần cho {u} (chỉ hiện một lần, người đó phải đổi khi đăng nhập):', copy: 'Sao chép', saved: 'Đã lưu', you: 'bạn',
     cur: 'Mật khẩu hiện tại', nw: 'Mật khẩu mới (từ 10 ký tự)', save: 'Lưu', pwChanged: 'Đã đổi mật khẩu', matrix: 'Tóm tắt các vai trò',
+    linkId: 'Liên kết Concordium ID (đăng nhập bằng ID App)', idLinked: 'Đã liên kết Concordium ID', unlink: 'huỷ liên kết', unlinkId: 'Huỷ liên kết ID', idLinkedToast: 'Đã liên kết Concordium ID: từ giờ có thể đăng nhập bằng ID App', idUnlinked: 'Đã huỷ liên kết Concordium ID', idUnavailable: 'Gateway này chưa bật Concordium ID', idLinkedTip: 'Đăng nhập được bằng Concordium ID App',
+    ev_id_linked: '{a} đã liên kết Concordium ID', ev_id_unlinked: '{a} đã huỷ liên kết Concordium ID của {t}',
     accessChip: 'Truy cập', byWhom: 'do {a}', ev_login: '{a} đã đăng nhập', ev_logout: '{a} đã đăng xuất', ev_login_failed: 'Đăng nhập thất bại: {t}', ev_login_locked: 'Tạm khoá đăng nhập: {t}', ev_forbidden: '{a} bị từ chối một thao tác ngoài vai trò',
     ev_user_created: '{a} đã thêm {t} với vai trò {r}', ev_role_changed: '{a} đã đổi {t} thành {r}', ev_user_disabled: '{a} đã khoá {t}', ev_user_enabled: '{a} đã mở khoá {t}', ev_password_reset: '{a} đã đặt lại mật khẩu của {t}', ev_password_changed: '{a} đã đổi mật khẩu', ev_approval_rejected: '{a} đã từ chối một yêu cầu duyệt' },
 };
@@ -842,6 +846,7 @@ function renderMe() {
   if (!ME) { $('#me-slot').innerHTML = ''; return; }
   $('#me-slot').innerHTML = '<button class="me" id="me-btn" aria-haspopup="menu"><span class="ava" style="background:' + ROLE_COLOR[ME.role] + '">' + esc(userInitials(ME.name)) + '</span><span class="nm">' + esc(ME.name) + '</span><span class="rchip r-' + ME.role + '">' + esc(ax(ME.role)) + '</span></button>';
 }
+async function reloadMe() { try { const j = await (await rawFetch('/auth/me')).json(); if (j.access) { ME = j.user; PERMS = j.permissions; CSRF = j.csrf; renderMe(); } } catch {} }
 function closeMenu() { const m = document.getElementById('menu'); if (m) m.remove(); }
 function modal(html, wide) {
   $('#modal').innerHTML = '<div class="overlay" id="ov"><div class="card modal' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
@@ -866,10 +871,10 @@ async function team(secret) {
   const ago = (iso) => iso ? new Date(iso).toLocaleString() : ax('never');
   let h = '<h3>' + esc(ax('team')) + '<button class="x" data-close aria-label="' + ax('close') + '">×</button></h3><div class="muted small">' + esc(ax('users')) + '</div>';
   h += '<div style="overflow-x:auto"><table class="ut"><thead><tr><th>' + ax('name') + '</th><th>' + ax('role') + '</th><th>' + ax('status') + '</th><th>' + ax('last') + '</th><th></th></tr></thead><tbody>';
-  h += users.map((u) => '<tr><td><b>' + esc(u.name) + '</b>' + (ME && u.id === ME.id ? ' <span class="muted small">(' + ax('you') + ')</span>' : '') + '<div class="muted small mono">' + esc(u.username) + '</div></td>'
+  h += users.map((u) => '<tr><td><b>' + esc(u.name) + '</b>' + (ME && u.id === ME.id ? ' <span class="muted small">(' + ax('you') + ')</span>' : '') + '<div class="muted small mono">' + esc(u.username) + (u.idLinked ? ' <span class="chip c-ok" title="' + esc(ax('idLinkedTip')) + '">Concordium ID</span>' : '') + '</div></td>'
     + '<td><select data-role="' + esc(u.id) + '">' + roles.map((x) => '<option value="' + x + '"' + (x === u.role ? ' selected' : '') + '>' + esc(ax(x)) + '</option>').join('') + '</select></td>'
     + '<td><span class="chip ' + (u.disabled ? 'c-bad' : 'c-ok') + '">' + ax(u.disabled ? 'disabled' : 'active') + '</span></td><td class="small muted">' + esc(ago(u.lastLoginAt)) + '</td>'
-    + '<td style="white-space:nowrap"><button class="lnk" data-reset="' + esc(u.id) + '" data-un="' + esc(u.username) + '">' + ax('reset') + '</button>' + (ME && u.id === ME.id ? '' : '<button class="lnk' + (u.disabled ? '' : ' bad') + '" data-toggle="' + esc(u.id) + '" data-dis="' + (u.disabled ? '0' : '1') + '">' + ax(u.disabled ? 'enable' : 'disable') + '</button>') + '</td></tr>').join('');
+    + '<td style="white-space:nowrap"><button class="lnk" data-reset="' + esc(u.id) + '" data-un="' + esc(u.username) + '">' + ax('reset') + '</button>' + (u.idLinked ? '<button class="lnk" data-unlinkid="' + esc(u.id) + '">' + ax('unlinkId') + '</button>' : '') + (ME && u.id === ME.id ? '' : '<button class="lnk' + (u.disabled ? '' : ' bad') + '" data-toggle="' + esc(u.id) + '" data-dis="' + (u.disabled ? '0' : '1') + '">' + ax(u.disabled ? 'enable' : 'disable') + '</button>') + '</td></tr>').join('');
   h += '</tbody></table></div>';
   h += '<form class="fld" id="adduser"><label>' + ax('username') + '<input name="username" required pattern="[a-z0-9][a-z0-9._-]{1,31}" autocapitalize="none" placeholder="minh.tran"></label><label>' + ax('name') + '<input name="name" placeholder="Trần Minh"></label><label>' + ax('role') + '<select name="role">' + roles.map((x) => '<option value="' + x + '"' + (x === 'viewer' ? ' selected' : '') + '>' + esc(ax(x)) + '</option>').join('') + '</select></label><button class="btn primary" style="width:auto;margin:0">' + ax('create') + '</button></form>';
   if (secret) h += '<div class="secret">' + esc(ax('tempPass', { u: secret.u })) + '<br><code>' + esc(secret.p) + '</code> <button class="lnk" type="button" data-copy="' + esc(secret.p) + '">' + ax('copy') + '</button></div>';
@@ -880,6 +885,7 @@ async function team(secret) {
   document.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => { const j = await post('/dashboard/users/' + sel.dataset.role, { role: sel.value }); if (j) toast(ax('saved'), 'ok'); team(); }));
   document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => { if (await post('/dashboard/users/' + b.dataset.toggle, { disabled: b.dataset.dis === '1' })) team(); }));
   document.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => { const j = await post('/dashboard/users/' + b.dataset.reset, { resetPassword: true }); if (j) team({ u: b.dataset.un, p: j.password }); }));
+  document.querySelectorAll('[data-unlinkid]').forEach((b) => b.addEventListener('click', async () => { if (await post('/dashboard/users/' + b.dataset.unlinkid, { unlinkId: true })) team(); }));
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '✓'; } catch {} }));
   $('#adduser').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -902,6 +908,7 @@ document.addEventListener('click', async (e) => {
     const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
     m.innerHTML = '<div class="hd"><span class="muted small">' + esc(ax('signedAs')) + '</span><b>' + esc(ME.name) + '</b><span class="muted small mono">' + esc(ME.username) + '</span> <span class="rchip r-' + ME.role + '">' + esc(ax(ME.role)) + '</span></div>'
       + '<button data-act="guide">' + ax('guide') + '</button>' + (can('users.manage') ? '<button data-act="team">' + ax('team') + '</button>' : '')
+      + (ME.idLinked ? '<button data-act="unlinkid"><span style="color:var(--ok)">✓</span> ' + ax('idLinked') + ' <span class="muted small">· ' + ax('unlink') + '</span></button>' : '<button data-act="linkid">' + ax('linkId') + '</button>')
       + '<button data-act="password">' + ax('password') + '</button><button data-act="signout" style="color:var(--bad)">' + ax('signout') + '</button>';
     document.body.appendChild(m); return;
   }
@@ -911,10 +918,16 @@ document.addEventListener('click', async (e) => {
     if (a.dataset.act === 'guide') guide();
     if (a.dataset.act === 'team') team();
     if (a.dataset.act === 'password') passwordForm();
+    if (a.dataset.act === 'linkid') {
+      if (!window.MGConcordiumId) { toast(esc(ax('idUnavailable')), 'bad'); return; }
+      const r = await window.MGConcordiumId.start('link', { csrf: CSRF, lang: LANG });
+      if (r.ok) { await reloadMe(); toast(ax('idLinkedToast'), 'ok'); }
+    }
+    if (a.dataset.act === 'unlinkid') { const r = await fetch('/auth/id/unlink', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); if (r.ok) { await reloadMe(); toast(ax('idUnlinked'), 'ok'); } }
     if (a.dataset.act === 'signout') { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; }
     return;
   }
   if (!e.target.closest('#menu')) closeMenu();
 });
 meReady.finally(() => { if (can('console.use')) initConsole(); });
-</script></body></html>`;
+</script><script type="module" src="/login-id.js"></script></body></html>`;

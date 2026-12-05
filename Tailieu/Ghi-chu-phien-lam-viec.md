@@ -2,6 +2,20 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0w. ✅ Đăng nhập bằng Concordium ID (05/12, khuya)
+
+- Người dùng đang đăng nhập vào menu → **Liên kết Concordium ID** → đồng ý bằng ID App (quét QR, hoặc deep link trên điện thoại) hoặc Browser Wallet.
+  Proof (Verify & Access V1) tiết lộ **họ, tên, ngày sinh** cho gateway; gateway chỉ lưu SHA-256 có salt, không lưu giá trị.
+- Từ đó ở `/login` bấm **Đăng nhập bằng Concordium ID**, không cần mật khẩu. Yêu cầu dùng một lần, hết hạn sau 5 phút; giới hạn 10 yêu cầu/IP/15 phút
+  và 120 yêu cầu/giờ, vì mỗi lần tốn 2 giao dịch testnet từ gateway-B (VRA + VAA).
+- Chủ sở hữu thấy nhãn "Concordium ID" trong bảng Đội ngũ và có thể huỷ liên kết của người khác. Liên kết/huỷ liên kết là bản ghi audit.
+- Mã: `src/access.ts` (linkIdentity, loginWithIdentity), `src/gateway.ts` (`/auth/id/config|request|verify|unlink`), `web/login-id.ts` (hộp thoại dùng chung).
+- Test: 1 test mới (proof giả lập). Chưa thử với ID App thật: cần bạn thử (bước 4 bên dưới).
+
+### Việc cần bạn
+4. Sau khi `pnpm demo:up`: đăng nhập `admin` → menu → Liên kết Concordium ID → quét QR bằng ID App (danh tính testnet của bạn) → đồng ý.
+   Đăng xuất → **Đăng nhập bằng Concordium ID** → quét lại. Nếu ID App báo lỗi với thuộc tính ngày sinh (`dob`), báo mình để đổi sang chỉ họ + tên.
+
 ## 0v. ✅ Trang công khai mới + đăng nhập và phân quyền thật trong gateway (05/12, tối)
 
 - **Trang công khai (GitHub Pages):** tách thành trang giới thiệu `/` và dashboard `/dashboard/` có route riêng

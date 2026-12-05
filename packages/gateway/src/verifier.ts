@@ -6,7 +6,7 @@ import type { ApprovalBackend, PendingApproval } from './approvals.js';
 import type { SerialQueue } from './txqueue.js';
 
 /** What a person is asked to prove: a verified adult (approvals, representatives) or a business's legal name. */
-export type ProofMode = 'person' | 'named-person' | 'business';
+export type ProofMode = 'person' | 'named-person' | 'business' | 'login';
 
 export interface ProofRequestSpec {
   id: string; // ConnectionID
@@ -54,6 +54,8 @@ export class SdkApprovalBackend implements ApprovalBackend, ProofBackend {
     const claims = VerificationRequestV1.claimsBuilder()
       .addAccountOrIdentityClaims(idps, (b) => {
         if (spec.mode === 'business') { b.revealAttribute('legalName'); return; }
+        // Dashboard sign-in: name and date of birth, revealed to this gateway only, which keeps just a salted hash.
+        if (spec.mode === 'login') { b.revealAttribute('firstName').revealAttribute('lastName').revealAttribute('dob'); return; }
         b.addMinimumAge(18);
         // A named approver: first and last name are revealed to this gateway (to match the work order's commitment).
         if (spec.mode === 'named-person') b.revealAttribute('firstName').revealAttribute('lastName');

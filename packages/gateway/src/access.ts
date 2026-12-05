@@ -7,6 +7,10 @@
  * - Failed sign-ins are rate-limited: 5 per username and 20 per IP in 15 minutes; sessions expire.
  * - Permissions are checked on the server for every route; the page only hides what the server would refuse anyway.
  *
+ * - Sign-in with Concordium ID (optional, per person): a person links their Concordium identity once while signed in;
+ *   the proof reveals first name, last name and date of birth to this gateway, which keeps only a salted SHA-256 of
+ *   them. Later a fresh proof with the same attributes signs them in, no password needed.
+ *
  * The agent's own path (/mcp) is not affected: agents are authenticated by their signatures and work orders.
  */
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -39,8 +43,10 @@ export interface AccessConfig {
 export interface User {
   id: string; username: string; name: string; role: Role; passwordHash: string;
   disabled: boolean; mustChangePassword: boolean; createdAt: string; createdBy: string; lastLoginAt: string | null;
+  /** Concordium identity linked for sign-in: salted hash of first name, last name and date of birth (never the values). */
+  idBinding?: { salt: string; hash: string; linkedAt: string; via: 'account' | 'identity'; issuer: string } | null;
 }
-export type PublicUser = Omit<User, 'passwordHash'>;
+export type PublicUser = Omit<User, 'passwordHash' | 'idBinding'> & { idLinked: boolean; idLinkedAt: string | null };
 export interface Session { userId: string; csrf: string; expires: number; ip: string }
 export interface AccessEvent { event: string; actor?: string; target?: string; ip?: string; detail?: Record<string, unknown> }
 
@@ -68,7 +74,14 @@ export function generatePassword(): string {
   return [0, 1, 2, 3].map((g) => [0, 1, 2, 3].map((i) => A[b[g * 4 + i] % A.length]).join('')).join('-');
 }
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const pub = ({ passwordHash: _h, ...u }: User): PublicUser => u;
+const pub = ({ passwordHash: _h, idBinding, ...u }: User): PublicUser => ({ ...u, idLinked: !!idBinding, idLinkedAt: idBinding?.linkedAt ?? null });
+/** The attributes a sign-in proof reveals, normalised (case, spaces, accents kept). */
+export const ID_ATTRIBUTES = ['firstName', 'lastName', 'dob'] as const;
+export function identityHash(revealed: Record<string, string>, salt: string): string {
+  const parts = ID_ATTRIBUTES.map((k) => String(revealed[k] ?? '').trim().replace(/\s+/g, ' ').toUpperCase());
+  if (parts.some((p) => !p)) throw new Error('the proof did not reveal first name, last name and date of birth');
+  return createHash('sha256').update('MGATE/v1/login-id|' + salt + '|' + parts.join('|')).digest('hex');
+}
 
 export class AccessControl {
   private users: User[] = [];
@@ -108,6 +121,7 @@ export class AccessControl {
 
   /* ---------- users ---------- */
   list(): PublicUser[] { return this.users.map(pub); }
+  publicUser(u: User): PublicUser { return pub(u); }
   get(id: string) { return this.users.find((u) => u.id === id); }
 
   addUser(u: { username: string; name: string; role: Role }, by: string, password = generatePassword(), mustChange = true): { user: PublicUser; password: string } {
@@ -126,7 +140,7 @@ export class AccessControl {
   }
 
   /** Change role, enable/disable, or reset the password (a new random one, returned once). Owners cannot lock themselves out. */
-  updateUser(id: string, change: { role?: Role; disabled?: boolean; resetPassword?: boolean; name?: string }, by: User): { user: PublicUser; password?: string } {
+  updateUser(id: string, change: { role?: Role; disabled?: boolean; resetPassword?: boolean; name?: string; unlinkId?: boolean }, by: User): { user: PublicUser; password?: string } {
     const u = this.get(id);
     if (!u) throw new Error('no such user');
     const owners = () => this.users.filter((x) => x.role === 'owner' && !x.disabled);
@@ -143,6 +157,7 @@ export class AccessControl {
       if (u.disabled) this.endSessionsOf(u.id);
       this.onEvent({ event: u.disabled ? 'user_disabled' : 'user_enabled', actor: by.username, target: u.username });
     }
+    if (change.unlinkId) this.unlinkIdentity(u, by.username);
     if (change.name !== undefined) u.name = String(change.name).trim().slice(0, 80) || u.name;
     if (change.resetPassword) {
       password = generatePassword(); u.passwordHash = hashPassword(password); u.mustChangePassword = true;
@@ -188,13 +203,42 @@ export class AccessControl {
       return { ok: false, error: 'invalid' };
     }
     for (const k of keys) this.fails.delete(k);
+    return { ok: true, ...this.startSession(u, ip, 'password'), user: u };
+  }
+
+  private startSession(u: User, ip: string, method: 'password' | 'concordium-id') {
     const token = randomBytes(32).toString('base64url');
     const session: Session = { userId: u.id, csrf: randomBytes(24).toString('base64url'), expires: this.now() + (this.cfg.sessionHours ?? 8) * 3_600_000, ip };
     this.sessions.set(sha(token), session);
     u.lastLoginAt = new Date(this.now()).toISOString();
     this.save();
-    this.onEvent({ event: 'login', actor: u.username, ip, detail: { role: u.role } });
-    return { ok: true, token, session, user: u };
+    this.onEvent({ event: 'login', actor: u.username, ip, detail: { role: u.role, method } });
+    return { token, session };
+  }
+
+  /* ---------- Concordium ID ---------- */
+  /** Links a verified Concordium identity to this user (replacing an earlier link). Refused if another person already has it. */
+  linkIdentity(user: User, revealed: Record<string, string>, proof: { credentialType: 'account' | 'identity'; issuer: string }) {
+    if (this.findByIdentity(revealed)?.id && this.findByIdentity(revealed)!.id !== user.id) throw new Error('this Concordium identity is already linked to another account');
+    const salt = randomBytes(16).toString('hex');
+    user.idBinding = { salt, hash: identityHash(revealed, salt), linkedAt: new Date(this.now()).toISOString(), via: proof.credentialType, issuer: proof.issuer };
+    this.save();
+    this.onEvent({ event: 'id_linked', actor: user.username, target: user.username, detail: { via: proof.credentialType } });
+  }
+  unlinkIdentity(user: User, by: string) {
+    if (!user.idBinding) return;
+    user.idBinding = null; this.save();
+    this.onEvent({ event: 'id_unlinked', actor: by, target: user.username });
+  }
+  findByIdentity(revealed: Record<string, string>): User | undefined {
+    return this.users.find((u) => u.idBinding && identityHash(revealed, u.idBinding.salt) === u.idBinding.hash);
+  }
+  /** Sign-in from a verified Concordium ID proof: the person must have linked that identity before. */
+  loginWithIdentity(revealed: Record<string, string>, ip: string): { ok: true; token: string; session: Session; user: User } | { ok: false; error: 'not_linked' | 'disabled' } {
+    const u = this.findByIdentity(revealed);
+    if (!u) { this.onEvent({ event: 'login_failed', ip, detail: { method: 'concordium-id', reason: 'not_linked' } }); return { ok: false, error: 'not_linked' }; }
+    if (u.disabled) { this.onEvent({ event: 'login_failed', target: u.username, ip, detail: { method: 'concordium-id', reason: 'disabled' } }); return { ok: false, error: 'disabled' }; }
+    return { ok: true, ...this.startSession(u, ip, 'concordium-id'), user: u };
   }
 
   private endSessionsOf(userId: string) { for (const [k, s] of this.sessions) if (s.userId === userId) this.sessions.delete(k); }

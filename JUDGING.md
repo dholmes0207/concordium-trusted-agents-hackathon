@@ -71,7 +71,7 @@ cargo concordium verify-build --module contracts/dist/mgate_bond.wasm.v1   # "So
 ```
 
 ## The four criteria, briefly
-- **Depth of integration**: Agent Registry (CIS-8004) and badge; CIS-8 key binding; Register Data anchors; sponsored transactions; Verify & Access V1 from the Browser Wallet and the ID App, with a named approver; x402; our own smart contract that reads the Agent Registry; MCP.
+- **Depth of integration**: Agent Registry (CIS-8004) and badge; sign-in to the customer's dashboard with the Concordium ID App; CIS-8 key binding; Register Data anchors; sponsored transactions; Verify & Access V1 from the Browser Wallet and the ID App, with a named approver; x402; our own smart contract that reads the Agent Registry; MCP.
 - **Credible path to production**: [docs/path-to-production.md](docs/path-to-production.md) has measured fees per action, the business identity route (Global FinReg), and the move from the bond contract to Protocol-Level Locks.
-- **It works**: a real Kubernetes cluster and the real HolmesGPT. Every claim is checkable on chain (`pnpm verify:testnet`). 88 TypeScript tests and 7 contract tests run in CI.
+- **It works**: a real Kubernetes cluster and the real HolmesGPT. Every claim is checkable on chain (`pnpm verify:testnet`). 89 TypeScript tests and 7 contract tests run in CI.
 - **Usefulness**: managed-service providers already let AI agents touch customers' production systems. The customer can now check every step, and the provider has money at stake that it only gets back when its deploys turn out healthy.

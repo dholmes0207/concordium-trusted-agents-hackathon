@@ -129,6 +129,9 @@ export class Gateway {
   private onboardingReqs = new Map<string, { hash: string; mode: 'person' | 'business'; vraTx: string; createdAt: number }>();
 
   readonly access?: AccessControl;
+  /** Pending Concordium ID requests for dashboard sign-in or linking (single use, 5 minutes). */
+  private idRequests = new Map<string, { purpose: 'login' | 'link'; userId?: string; created: number; ip: string }>();
+  private idRequestTimes = new Map<string, number[]>();
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
     anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
@@ -716,7 +719,7 @@ export class Gateway {
       if (!a) return json(200, { access: false });
       const who = a.who(req);
       if (!who) return json(401, { error: 'sign_in_required' });
-      const { passwordHash: _h, ...user } = who.user;
+      const user = a.publicUser(who.user);
       return json(200, { access: true, user, permissions: a.permissionsOf(who.user), csrf: who.session.csrf, expires: new Date(who.session.expires).toISOString() });
     }
     if (!a) return json(404, { error: 'access_disabled' });
@@ -732,6 +735,7 @@ export class Gateway {
       a.logout(req);
       return json(200, { ok: true }, { 'set-cookie': a.clearCookie() });
     }
+    if (url.pathname.startsWith('/auth/id/')) return this.idAuthRoutes(req, res, url, json);
     if (url.pathname === '/auth/password' && req.method === 'POST') {
       const who = a.who(req);
       if (!who) return json(401, { error: 'sign_in_required' });
@@ -740,6 +744,80 @@ export class Gateway {
       try { body = (await readJson(req, 4096)) as typeof body; } catch { return json(400, { error: 'bad_request' }); }
       try { a.changeOwnPassword(who.user, String(body.current ?? ''), String(body.next ?? '')); return json(200, { ok: true }); }
       catch (e) { return json(400, { error: (e as Error).message }); }
+    }
+    return json(404, { error: 'not_found' });
+  }
+
+  /**
+   * Sign-in with Concordium ID. `request` anchors a Verify & Access V1 request (VRA) asking for first name, last name and
+   * date of birth; `verify` checks the presentation on chain (and anchors a VAA), then either signs the linked person in
+   * or, for a signed-in person, links that identity to their account. Requests are single use and rate-limited, since
+   * each one is a transaction paid by the gateway account.
+   */
+  private async idAuthRoutes(req: IncomingMessage, res: import('node:http').ServerResponse, url: URL, json: (code: number, body: unknown, headers?: Record<string, string>) => void) {
+    const a = this.access!;
+    const available = !!this.proofs;
+    if (url.pathname === '/auth/id/config' && req.method === 'GET') {
+      return json(200, { available, walletConnect: this.cfg.walletConnect?.projectId ? { projectId: this.cfg.walletConnect.projectId, chainId: this.cfg.walletConnect.chainId ?? 'ccd:4221332d34e1694168c2a0c0b3fd0f27' } : null });
+    }
+    if (!available) return json(404, { error: 'concordium_id_unavailable' });
+    let body: Record<string, unknown>;
+    try { body = (await readJson(req, 65_536 * 4)) as Record<string, unknown>; } catch { return json(400, { error: 'bad_request' }); }
+    const who = a.who(req);
+    const needSession = () => {
+      if (!who) { json(401, { error: 'sign_in_required' }); return false; }
+      if (req.headers['x-csrf-token'] !== who.session.csrf) { json(403, { error: 'csrf' }); return false; }
+      return true;
+    };
+    const now = Date.now();
+    for (const [k, v] of this.idRequests) if (now - v.created > 300_000) this.idRequests.delete(k);
+
+    if (url.pathname === '/auth/id/request' && req.method === 'POST') {
+      const purpose = body.purpose === 'link' ? 'link' : 'login';
+      if (purpose === 'link' && !needSession()) return;
+      const ip = clientIp(req);
+      const recent = (k: string, max: number, win: number) => { const l = (this.idRequestTimes.get(k) ?? []).filter((t) => now - t < win); this.idRequestTimes.set(k, l); return l.length >= max ? null : l; };
+      const perIp = recent('ip:' + ip, 10, 900_000), all = recent('all', 120, 3_600_000);
+      if (!perIp || !all) return json(429, { error: 'too_many_requests' });
+      perIp.push(now); all.push(now);
+      const id = 'login_' + randomBytes(12).toString('hex');
+      const resourceId = createHash('sha256').update(`MGATE/v1/${purpose}|${this.cfg.audience}|${id}`).digest('hex');
+      const context = purpose === 'link'
+        ? `Link my Concordium identity to my MandateGate account (${who!.user.username}) at ${this.cfg.display?.customer ?? this.cfg.audience}`
+        : `Sign in to the MandateGate dashboard of ${this.cfg.display?.customer ?? this.cfg.audience}`;
+      try {
+        const r = await this.proofs!.createProof({ id, nonceHex: randomBytes(32).toString('hex'), resourceId, context, mode: 'login', tag: purpose === 'link' ? 'id-link' : 'id-login' });
+        this.idRequests.set(id, { purpose, userId: who?.user.id, created: now, ip });
+        return json(200, { id, request: r.requestJson, vraTx: r.vraTx });
+      } catch (e) { this.logError('id-login', 'request failed: ' + (e as Error).message); return json(502, { error: 'request_failed', message: (e as Error).message }); }
+    }
+    if (url.pathname === '/auth/id/verify' && req.method === 'POST') {
+      const id = String(body.id ?? '');
+      const p = this.idRequests.get(id);
+      if (!p) return json(404, { error: 'unknown_or_expired_request' });
+      this.idRequests.delete(id); // single use, whatever the outcome
+      if (p.purpose === 'link' && (!needSession() || who!.user.id !== p.userId)) { if (!res.headersSent) json(403, { error: 'not_your_request' }); return; }
+      let proof;
+      try { proof = await this.proofs!.verifyProof(id, body.presentation); }
+      catch (e) {
+        a.onEvent({ event: 'login_failed', ip: clientIp(req), detail: { method: 'concordium-id', reason: (e as Error).message } });
+        return json(401, { error: 'proof_not_accepted', message: (e as Error).message });
+      }
+      try {
+        if (p.purpose === 'link') {
+          a.linkIdentity(who!.user, proof.revealed, proof);
+          return json(200, { ok: true, linked: true, vaaTx: proof.vaaTx ?? null });
+        }
+        const r = a.loginWithIdentity(proof.revealed, clientIp(req));
+        if (!r.ok) return json(401, { error: r.error });
+        return json(200, { ok: true, role: r.user.role, csrf: r.session.csrf, vaaTx: proof.vaaTx ?? null },
+          { 'set-cookie': a.cookie(req, r.token, (this.cfg.access?.sessionHours ?? 8) * 3600) });
+      } catch (e) { return json(400, { error: (e as Error).message }); }
+    }
+    if (url.pathname === '/auth/id/unlink' && req.method === 'POST') {
+      if (!needSession()) return;
+      a.unlinkIdentity(who!.user, who!.user.username);
+      return json(200, { ok: true });
     }
     return json(404, { error: 'not_found' });
   }
@@ -763,7 +841,7 @@ export class Gateway {
         return json(200, this.access.updateUser(id, {
           role: body.role === undefined ? undefined : body.role as Role,
           disabled: body.disabled === undefined ? undefined : !!body.disabled,
-          resetPassword: !!body.resetPassword, name: body.name === undefined ? undefined : String(body.name),
+          resetPassword: !!body.resetPassword, unlinkId: !!body.unlinkId, name: body.name === undefined ? undefined : String(body.name),
         }, who));
       }
     } catch (e) { return json(400, { error: (e as Error).message }); }
@@ -819,6 +897,10 @@ export class Gateway {
     const server = createServer(async (req, res) => {
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('referrer-policy', 'same-origin');
+      if (req.url === '/login-id.js') {
+        if (!existsSync(LOGIN_ID_BUNDLE)) { res.writeHead(503, { 'content-type': 'text/javascript' }).end('// run: pnpm --filter @mandate-gate/gateway build:web'); return; }
+        res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(readFileSync(LOGIN_ID_BUNDLE, 'utf8')); return;
+      }
       if (req.url === '/login' || req.url?.startsWith('/login?') || req.url?.startsWith('/auth/')) { await this.authRoutes(req, res); return; }
       if (req.url?.startsWith('/approvals') || req.url === '/approve.js') { await this.approvalRoutes(req, res, max); return; }
       if (req.url?.startsWith('/dashboard')) { await this.dashboardRoutes(req, res); return; }
@@ -961,6 +1043,7 @@ export class Gateway {
 
 const WEB_BUNDLE = fileURLToPath(new URL('../dist-web/approve.js', import.meta.url));
 const ONBOARD_BUNDLE = fileURLToPath(new URL('../dist-web/onboard.js', import.meta.url));
+const LOGIN_ID_BUNDLE = fileURLToPath(new URL('../dist-web/login-id.js', import.meta.url));
 
 function publicView(p: PendingApproval) {
   return { id: p.id, status: p.status, reason: p.reason ?? null, digest: p.digest, subject: p.subject, params: p.params,

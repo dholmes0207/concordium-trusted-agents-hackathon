@@ -180,3 +180,78 @@ test('sessions expire', () => {
   t += 3_600_001;
   assert.equal(ac.who(fakeReq), null);
 });
+
+/* ---------- Sign-in with Concordium ID (Verify & Access V1 replaced by an in-memory stand-in) ---------- */
+import type { ProofBackend } from '../src/verifier.js';
+
+test('Concordium ID: link once while signed in, then sign in with a fresh proof; the gateway keeps only a salted hash', async () => {
+  const PORT = 17462, URL0 = `http://127.0.0.1:${PORT}`;
+  const asked: string[] = [];
+  const proofs: ProofBackend = {
+    async createProof(spec) { asked.push(spec.mode); return { requestJson: { id: spec.id, resourceId: spec.resourceId }, vraTx: 'vra_' + spec.id }; },
+    async verifyProof(_id, pres) {
+      const p = pres as { revealed?: Record<string, string>; bad?: boolean };
+      if (p.bad) throw new Error('resource_id_is_not_the_action_digest');
+      return { credentialId: 'did:ccd:testnet:encidcred:x', issuer: 'did:ccd:testnet:idp:0', credentialType: 'identity', revealed: p.revealed ?? {}, vaaTx: 'vaa' };
+    },
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'mgate-idlogin-'));
+  const g = new Gateway({ audience: 'mgate:customer-b', mockOpsUrl: `http://127.0.0.1:${OPS_PORT}`, dataDir: dir, trustedAgents: [], access: { enabled: true } },
+    undefined, undefined, undefined, undefined, undefined, { proofs });
+  const { password } = g.access!.addUser({ username: 'alex', name: 'Alex', role: 'approver' }, 'test', undefined, false);
+  const srv = await g.listen(PORT);
+  const call = async (path: string, body: unknown, jar: Jar = {}) => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (jar.cookie) headers.cookie = jar.cookie; if (jar.csrf) headers['x-csrf-token'] = jar.csrf;
+    const r = await fetch(URL0 + path, { method: 'POST', headers, body: JSON.stringify(body) });
+    return { status: r.status, json: await r.json() as any, cookie: r.headers.get('set-cookie')?.split(';')[0] };
+  };
+  const ALEX = { firstName: 'Alex', lastName: 'Tran', dob: '19900101' };
+  try {
+    assert.equal((await (await fetch(URL0 + '/auth/id/config')).json() as any).available, true);
+    // Not linked yet: a valid proof signs nobody in.
+    let rq = await call('/auth/id/request', { purpose: 'login' });
+    assert.equal(rq.status, 200);
+    assert.equal(asked.at(-1), 'login');
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: ALEX } })).json.error, 'not_linked');
+    // Linking needs a session and its CSRF token.
+    assert.equal((await call('/auth/id/request', { purpose: 'link' })).status, 401);
+    const pw = await call('/auth/login', { username: 'alex', password });
+    const jar = { cookie: pw.cookie, csrf: pw.json.csrf };
+    rq = await call('/auth/id/request', { purpose: 'link' }, jar);
+    const linked = await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: ALEX } }, jar);
+    assert.equal(linked.json.linked, true);
+    const stored = readFileSync(join(dir, 'users.json'), 'utf8');
+    assert.ok(!stored.includes('Tran') && !stored.includes('19900101'), 'no name or date of birth on disk');
+    const me = await (await fetch(URL0 + '/auth/me', { headers: { cookie: jar.cookie! } })).json() as any;
+    assert.equal(me.user.idLinked, true);
+    assert.equal(me.user.idBinding, undefined);
+    // Sign in with a fresh proof: same person (spacing and case do not matter), new session cookie.
+    rq = await call('/auth/id/request', { purpose: 'login' });
+    const ok = await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: { firstName: ' alex ', lastName: 'TRAN', dob: '19900101' } } });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.role, 'approver');
+    assert.match(ok.cookie!, /^mg_session=/);
+    // A request is single use; a different person or a failed proof signs nobody in.
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: ALEX } })).json.error, 'unknown_or_expired_request');
+    rq = await call('/auth/id/request', { purpose: 'login' });
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: { ...ALEX, dob: '19900102' } } })).json.error, 'not_linked');
+    rq = await call('/auth/id/request', { purpose: 'login' });
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { bad: true } })).json.error, 'proof_not_accepted');
+    // A proof that hides the attributes cannot sign in.
+    rq = await call('/auth/id/request', { purpose: 'login' });
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: { firstName: 'Alex' } } })).status, 400);
+    // A disabled person cannot sign in with their ID either.
+    const owner = g.access!.addUser({ username: 'boss', name: 'Boss', role: 'owner' }, 'test', undefined, false);
+    g.access!.updateUser(g.access!.list().find((u) => u.username === 'alex')!.id, { disabled: true }, { ...g.access!.get(owner.user.id)! });
+    rq = await call('/auth/id/request', { purpose: 'login' });
+    assert.equal((await call('/auth/id/verify', { id: rq.json.id, presentation: { revealed: ALEX } })).json.error, 'disabled');
+    // Requests cost a transaction each: rate-limited per IP.
+    let last = 0;
+    for (let i = 0; i < 12; i++) last = (await call('/auth/id/request', { purpose: 'login' })).status;
+    assert.equal(last, 429);
+    const ev = readFileSync(join(dir, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.kind === 'access');
+    assert.ok(ev.some((r) => r.data.event === 'id_linked'));
+    assert.ok(ev.some((r) => r.data.event === 'login' && r.data.detail.method === 'concordium-id'));
+  } finally { srv.close(); }
+});

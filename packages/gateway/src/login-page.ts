@@ -31,6 +31,8 @@ input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);bac
 input:focus{border-color:#a46bff;box-shadow:0 0 0 3px rgba(164,107,255,.2)}
 button.main{width:100%;height:46px;margin-top:22px;border:0;border-radius:999px;background:var(--grad);color:#fff;font:600 14.5px system-ui,sans-serif;cursor:pointer}
 button.main:disabled{opacity:.6;cursor:default}
+button.alt{width:100%;height:46px;margin-top:12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}button.alt:hover{border-color:#a46bff}
+.or{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;margin:20px 0 0}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .msg{min-height:20px;margin-top:14px;font-size:13px}.msg.bad{color:var(--red)}.msg.ok{color:var(--mint)}
 .hint{margin-top:22px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12.5px}
 .hint code{font-family:ui-monospace,Menlo,monospace;color:var(--text);font-size:12px}
@@ -53,6 +55,8 @@ button.main:disabled{opacity:.6;cursor:default}
     <label for="u" data-t="user"></label><input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="p" data-t="pass"></label><input id="p" name="password" type="password" autocomplete="current-password" required>
     <button class="main" id="go" type="submit" data-t="signin"></button>
+    <div id="idbox" hidden><div class="or" data-t="or"></div>
+    <button class="alt" id="idlogin" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a46bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span data-t="withId"></span></button></div>
     <div class="msg" id="msg" role="alert"></div>
     <div class="hint" data-t="hint"></div>
   </form>
@@ -67,7 +71,7 @@ button.main:disabled{opacity:.6;cursor:default}
 <script>
 const T = {
   en: { hero: '<span class="g">Your agents,</span><br>your rules.', heroSub: 'Sign in to the customer gateway. What you see and what you can do depends on your role.',
-    secure: 'Secure sign-in · session cookie only', title: 'Sign in', sub: 'Use the account your administrator gave you.', user: 'Username', pass: 'Password', signin: 'Sign in',
+    secure: 'Secure sign-in · session cookie only', title: 'Sign in', or: 'or', withId: 'Sign in with Concordium ID', sub: 'Use the account your administrator gave you.', user: 'Username', pass: 'Password', signin: 'Sign in',
     hint: 'First start? The owner account <code>admin</code> and its one-time password are in <code>.data/gateway/initial-admin.txt</code> on the gateway machine.',
     invalid: 'Wrong username or password.', locked: 'Too many attempts. Try again in {m} min.', failed: 'Could not reach the gateway.',
     chTitle: 'Choose a new password', chSub: 'Your password was set by an administrator. Choose your own before you continue.', newPass: 'New password (at least 10 characters)', again: 'Repeat it', save: 'Save and continue',
@@ -75,7 +79,7 @@ const T = {
     roles: [['owner', '#f064c3', 'Owner', 'Team, roles, providers, kill switch, everything.'], ['approver', '#f5b945', 'Approver', 'Approves risky actions with Concordium ID; can stop agents.'],
       ['developer', '#5ab0ff', 'Developer', 'Agent console, audit trail, error log.'], ['auditor', '#7fd6c2', 'Auditor', 'Read-only audit trail and on-chain proofs.'], ['viewer', '#8d93a3', 'Viewer', 'A plain overview for newcomers.']] },
   vi: { hero: '<span class="g">Agent của bạn,</span><br>luật của bạn.', heroSub: 'Đăng nhập vào gateway của khách hàng. Bạn thấy gì và làm được gì tuỳ theo vai trò.',
-    secure: 'Đăng nhập an toàn · chỉ dùng cookie phiên', title: 'Đăng nhập', sub: 'Dùng tài khoản do quản trị viên cấp.', user: 'Tên đăng nhập', pass: 'Mật khẩu', signin: 'Đăng nhập',
+    secure: 'Đăng nhập an toàn · chỉ dùng cookie phiên', title: 'Đăng nhập', or: 'hoặc', withId: 'Đăng nhập bằng Concordium ID', sub: 'Dùng tài khoản do quản trị viên cấp.', user: 'Tên đăng nhập', pass: 'Mật khẩu', signin: 'Đăng nhập',
     hint: 'Lần chạy đầu? Tài khoản chủ <code>admin</code> và mật khẩu dùng một lần nằm ở <code>.data/gateway/initial-admin.txt</code> trên máy chạy gateway.',
     invalid: 'Sai tên đăng nhập hoặc mật khẩu.', locked: 'Thử sai quá nhiều lần. Thử lại sau {m} phút.', failed: 'Không kết nối được gateway.',
     chTitle: 'Đặt mật khẩu mới', chSub: 'Mật khẩu hiện tại do quản trị viên đặt. Hãy đặt mật khẩu của riêng bạn trước khi tiếp tục.', newPass: 'Mật khẩu mới (ít nhất 10 ký tự)', again: 'Nhập lại', save: 'Lưu và tiếp tục',
@@ -83,7 +87,7 @@ const T = {
     roles: [['owner', '#f064c3', 'Chủ sở hữu', 'Đội ngũ, vai trò, nhà cung cấp, kill switch, mọi thứ.'], ['approver', '#f5b945', 'Người duyệt', 'Duyệt hành động rủi ro bằng Concordium ID; có thể dừng agent.'],
       ['developer', '#5ab0ff', 'Lập trình viên', 'Console agent, nhật ký audit, nhật ký lỗi.'], ['auditor', '#7fd6c2', 'Kiểm toán', 'Chỉ đọc nhật ký audit và bằng chứng on-chain.'], ['viewer', '#8d93a3', 'Người xem', 'Tổng quan dễ hiểu cho người mới.']] },
 };
-let LANG = (() => { try { return localStorage.getItem('mg-lang') || 'en'; } catch { return 'en'; } })();
+let LANG = (() => { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'vi') return q; try { return localStorage.getItem('mg-lang') || 'en'; } catch { return 'en'; } })();
 const $ = (s) => document.querySelector(s);
 let csrf = '';
 const next = (() => { const n = new URLSearchParams(location.search).get('next') || '/dashboard'; return n.startsWith('/') && !n.startsWith('//') ? n : '/dashboard'; })();
@@ -114,5 +118,12 @@ $('#change').addEventListener('submit', async (e) => {
   $('#p').value = ''; location.replace(next);
 });
 paint(); $('#u').focus();
+fetch('/auth/id/config').then((r) => r.json()).then((c) => { if (c.available) $('#idbox').hidden = false; }).catch(() => undefined);
+$('#idlogin').addEventListener('click', async () => {
+  if (!window.MGConcordiumId) return;
+  const r = await window.MGConcordiumId.start('login', { lang: LANG });
+  if (r.ok) location.replace(next);
+});
 </script>
+<script type="module" src="/login-id.js"></script>
 </body></html>`;
