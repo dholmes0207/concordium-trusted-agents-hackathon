@@ -30,16 +30,52 @@
     </div>
   </aside>
 
-  <div style="min-width:0">
+  <div class="main">
     <header class="topbar">
-      <a class="mark m-only" href="../" aria-label="MandateGate home" style="text-decoration:none">M</a>
-      <div><div class="crumb" id="crumb">Dashboard / Agent #1505</div><h1 id="title">Overview</h1></div>
+      <a class="brand m-only" href="../" aria-label="MandateGate home"><span class="mark" aria-hidden="true">M</span>MandateGate</a>
+      <nav class="crumb" id="crumb" aria-label="Breadcrumb"></nav>
       <span class="sp"></span>
       <span class="livepill" title="Every number on this page is read from Concordium testnet by your browser"><i></i><span>Live · Concordium testnet</span></span>
+      <a class="btn sm icon hide-sm" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon" aria-label="Source code on GitHub" title="Source code"><i class="ph ph-github-logo"></i></a>
       <button class="btn sm" id="recheck" type="button"><i class="ph ph-arrow-clockwise"></i>Refresh</button>
     </header>
     <nav class="mobile-nav" id="mnav" aria-label="Pages"></nav>
+
+    <section class="pagehead" aria-labelledby="title">
+      <div class="ph-main">
+        <h1 id="title">Overview</h1>
+        <p id="pdesc"></p>
+        <div class="chips" id="pchips"></div>
+      </div>
+      <div class="ph-act" id="pact"></div>
+    </section>
+
     <main class="view" id="view" aria-live="polite"></main>
+
+    <footer class="dfoot">
+      <div class="cols">
+        <div class="about">
+          <a class="brand" href="../"><span class="mark" aria-hidden="true">M</span>MandateGate</a>
+          <p>The customer's checkpoint for AI agents. No proof on Concordium, no action.</p>
+          <span class="status ok"><i></i>Read live from Concordium testnet <span id="fcheck"></span></span>
+        </div>
+        <div><h6>Dashboard</h6><nav id="fnav" aria-label="Dashboard pages"></nav></div>
+        <div><h6>Verify</h6><nav aria-label="Verify">
+          <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a>
+          <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source code</a>
+          <a href="https://testnet-agent-registry.concordium.com/dashboard">Agent Registry</a>
+          <a href="https://ccdexplorer.io/testnet">CCDExplorer (testnet)</a></nav></div>
+        <div><h6>On chain</h6><nav aria-label="Contracts">
+          <a href="https://ccdexplorer.io/testnet/instance/12802/0">Agent Registry <span class="mono">&lt;12802,0&gt;</span></a>
+          <a href="https://ccdexplorer.io/testnet/instance/13261/0">Bond contract <span class="mono">&lt;13261,0&gt;</span></a>
+          <a href="?agent=1505">DevOps agent <span class="mono">#1505</span></a>
+          <a href="?agent=1558">Watcher <span class="mono">#1558</span></a></nav></div>
+      </div>
+      <div class="legal">
+        <span>Built for the Concordium Trusted Agents Hackathon by Encode Club and Concordium.</span>
+        <span>Testnet demo · Apache-2.0</span>
+      </div>
+    </footer>
   </div>
 </div>
 
@@ -62,6 +98,33 @@
   for (const id of ['sw-1505', 'sw-1558']) $(id).href = $(id).getAttribute('href') + location.hash;
   const navHtml = ROUTES.map(([k, label, i]) => `<a href="${q}#/${k}" data-r="${k}">${ico(i)}${label}</a>`).join('');
   $('nav').innerHTML = navHtml; $('mnav').innerHTML = ROUTES.map(([k, label]) => `<a href="${q}#/${k}" data-r="${k}">${label}</a>`).join('');
+  $('fnav').innerHTML = ROUTES.map(([k, label]) => `<a href="${q}#/${k}">${label}</a>`).join('');
+
+  /* ---------- page header: one line on what the page shows, where the data comes from, and the link to check it ---------- */
+  const ext = (href, label, icon = 'arrow-square-out', primary = false) => `<a class="btn sm${primary ? ' primary' : ''}" href="${href}">${label}<i class="ph ph-${icon}"></i></a>`;
+  const HEAD = {
+    overview: () => ({ desc: `Live status of agent #${ID}, the ${A.role.toLowerCase()}. Your browser reads every number from Concordium testnet.`,
+      chips: ['registry', 'bond', 'checked'], act: ext(A.card, 'Agent Card') + ext(`${q}#/verify`, 'Check it yourself', 'arrow-right', true) }),
+    checks: () => ({ desc: 'Six checks against the Agent Registry, the Concordium badge API and the Agent Card. The card hash is computed on this page.',
+      chips: ['registry', 'checked'], act: ext('https://testnet-agent-registry.concordium.com/dashboard', 'Agent Registry') }),
+    bond: () => ({ desc: 'CCD the provider keeps at stake for each work order. A failed deploy pays the customer from it.',
+      chips: ['bond', 'module'], act: ext('https://ccdexplorer.io/testnet/instance/13261/0', 'Contract on CCDExplorer') }),
+    record: () => ({ desc: `Every on-chain step behind agent #${ID}, finalized on Concordium testnet.`,
+      chips: ['registry', 'bond', 'txs'], act: S.checks?.owner ? ext('https://ccdexplorer.io/testnet/account/' + S.checks.owner, 'Owner account') : '' }),
+    capabilities: () => ({ desc: 'Skills declared in the A2A Agent Card. Risky ones wait for the engineer named in the work order.',
+      chips: ['skills'], act: ext(A.card, 'Agent Card (JSON)') }),
+    verify: () => ({ desc: 'Two commands re-check everything from a public node. No wallet needed, nothing is spent.',
+      chips: ['attacks'], act: ext('https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md', 'JUDGING.md', 'arrow-square-out', true) }),
+  };
+  const CHIP = {
+    registry: () => `<span class="chip"><i class="ph ph-identification-badge"></i>Registry <b class="mono">&lt;12802,0&gt;</b></span>`,
+    bond: () => `<span class="chip"><i class="ph ph-lock-simple"></i>Bond contract <b class="mono">&lt;13261,0&gt;</b></span>`,
+    module: () => `<span class="chip"><i class="ph ph-cube"></i>Module <b class="mono">514a3eee…</b></span>`,
+    txs: () => `<span class="chip"><i class="ph ph-receipt"></i><b>${A.txs.length}</b> transactions</span>`,
+    skills: () => `<span class="chip"><i class="ph ph-list-checks"></i><b>${S.checks?.card?.skills?.length ?? '…'}</b> skills</span>`,
+    attacks: () => `<span class="chip"><i class="ph ph-shield-check"></i><b>17</b> attacks, all refused</span>`,
+    checked: () => `<span class="chip"><i class="ph ph-clock"></i>${S.checks ? 'Checked <b>' + S.checks.at.toLocaleTimeString() + '</b>' : 'Checking…'}</span>`,
+  };
 
   /* ---------- views ---------- */
   const tagFor = (s) => `<span class="tag ${s}">${s === 'ok' ? 'Passed' : s === 'bad' ? 'Failed' : 'Checking'}</span>`;
@@ -133,9 +196,16 @@
         <div class="meta" style="margin-top:20px"><span>Trusts registry <b>${S.bond ? '&lt;' + b().registry + '&gt;' : '…'}</b></span><span>Grace period <b>${S.bond ? b().graceSeconds / 60 + ' min' : '…'}</b></span>
           <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/contracts/mgate-bond">Rust source</a>
           <a href="https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611">Module 514a3eee… (verifiable build)</a></div></section>`,
-    record: () => `
-      <section class="panel s12"><div class="phd"><div><h2>On-chain record of agent #${ID}</h2><p>Finalized transactions on Concordium testnet. Open any of them on ccdexplorer.io.</p></div></div>
-        <table><thead><tr><th>Step</th><th class="hide-sm">Kind</th><th>Transaction</th></tr></thead><tbody>${txRows()}</tbody></table></section>`,
+    record: () => {
+      const n = (k) => A.txs.filter((t) => t[0] === k).length;
+      return `
+      <section class="panel s8"><div class="phd"><div><h2>Transactions</h2><p>Open any of them on ccdexplorer.io.</p></div></div>
+        <table><thead><tr><th>Step</th><th class="hide-sm">Kind</th><th>Transaction</th></tr></thead><tbody>${txRows()}</tbody></table></section>
+      <section class="panel s4"><div class="phd"><div><h2>At a glance</h2><p>Who owns the agent and where it lives</p></div></div>
+        <div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><div class="v">${n('Identity')}</div><div class="l">Identity steps</div></div><div class="kpi"><div class="v">${n('Bond')}</div><div class="l">Bond steps</div></div></div>
+        <dl class="ident" style="margin-top:18px"><dt>Owner</dt><dd title="${esc(S.checks?.owner)}">${esc(S.checks?.owner || '…')}</dd><dt>Registry</dt><dd>&lt;12802,0&gt;</dd><dt>Bond</dt><dd>${n('Bond') ? '&lt;13261,0&gt;' : 'acts under #1505'}</dd><dt>Key</dt><dd title="${A.key}">${A.key}</dd></dl>
+        <p class="note" style="margin-top:16px">${ID === 1558 ? 'The watcher has no bond of its own. It signs only under delegations from #1505.' : 'Identity first, then money at stake: the bond contract asks the Agent Registry who owns #1505 before it accepts a bond.'}</p></section>`;
+    },
     capabilities: () => `
       <section class="panel s12"><div class="phd"><div><h2>What the agent may do</h2><p>Declared in its A2A Agent Card. Every call goes through the customer's gateway and its work order.</p></div></div>
         <div class="skills">${(S.checks?.card?.skills || []).map((s) => {
@@ -173,7 +243,12 @@
   function render() {
     const r = route(), label = ROUTES.find((x) => x[0] === r)[1];
     $('title').textContent = label;
-    $('crumb').textContent = `Dashboard / Agent #${ID}`;
+    $('crumb').innerHTML = `<a href="${q}#/overview">Dashboard</a><span>/</span><span>Agent #${ID}</span><span>/</span><b>${label}</b>`;
+    const h = HEAD[r]();
+    $('pdesc').textContent = h.desc;
+    $('pchips').innerHTML = `<span class="chip"><i class="ph ph-robot"></i>Agent <b class="mono">#${ID}</b></span>` + h.chips.map((c) => CHIP[c]()).join('');
+    $('pact').innerHTML = h.act;
+    $('fcheck').textContent = S.checks ? '· checked ' + S.checks.at.toLocaleTimeString() : '';
     document.title = `${label} · MandateGate`;
     for (const a of document.querySelectorAll('[data-r]')) a.classList.toggle('on', a.dataset.r === r);
     for (const id of ['sw-1505', 'sw-1558']) $(id).href = id.replace('sw-', '?agent=') + '#/' + r;
