@@ -1,0 +1,73 @@
+# MandateGate for judges: five minutes, no wallet
+
+MandateGate is the customer-side checkpoint for AI agents that operate someone else's infrastructure.
+**No proof on Concordium, no action.** The provider's agent (HolmesGPT, unchanged) can read logs, restart and deploy
+on the customer's Kubernetes cluster only through the customer's gateway. The gateway checks on Concordium who the agent
+is, who authorised what, which named engineer approved the risky step, and that the provider has a **performance bond**
+at stake. Then it anchors the record.
+
+## 1. Watch (3 min)
+Demo video: *link in the README*.
+
+## 2. Check the evidence yourself (1 min, no keys)
+```bash
+pnpm install
+pnpm verify:testnet
+```
+This reads testnet from a public node and checks 19 things, including:
+- company A owns agents #1505 and #1558 in the Agent Registry;
+- the provider record, the work order and its revocation are anchored by the owner account, with fees sponsored by the customer;
+- an approval request (VRA) bound to the action digest, and the engineer's verified proof (VAA);
+- the x402 payment from the agent's wallet;
+- the audit head anchored *before* the deploy ran;
+- the bond contract `<13261,0>`: it runs the published module, it is bound to the Agent Registry, and the agent's record across all customers.
+
+Add `--json` to get machine-readable output. The exit code is 0 when every check passes.
+
+## 3. Try to break it (1 min, nothing spent)
+```bash
+pnpm attacks
+```
+This runs 13 attacks against the real gateway code. The chain side is replaced by in-memory stand-ins.
+
+| # | Attack | Refused with |
+|---|---|---|
+| 1 | Impersonation: another key claims to be agent #1505 | `key_not_bound_to_agent` |
+| 2 | Tampering: the signed version is changed in transit | `params_mismatch` |
+| 3 | Replay of a captured request | `replayed_request` |
+| 4 | Forged work order (never anchored) | `work_order_not_anchored` |
+| 5 | Prompt injection: delete customer data | `work_order_out_of_scope` |
+| 6 | Restart storm beyond the work order's limit | `rate_limited` |
+| 7 | Provider revoked the work order | `work_order_revoked` |
+| 8 | Customer pressed the kill switch | `work_order_suspended_by_customer` |
+| 9 | Deploy with no performance bond | `bond_missing` |
+| 10 | A verified person who is not the named engineer approves | `approver_not_named_in_work_order` |
+| 11 | Approval proof made for another action | `resource_id_is_not_the_action_digest` |
+| 12 | Compromised approval page shows a different action | the approve button is disabled (digest check in the browser) |
+| 13 | The engineer says no | `rejected_by_approver` |
+
+The script then shows that the honest path still works: a bonded deploy, approved by the named engineer, runs. CI runs
+this on every push.
+
+## 4. Read the code where it matters
+| What | Where |
+|---|---|
+| The decision pipeline (L1 → L2 → bond → L3 → x402 → L4 → execute → outcome) | [`packages/gateway/src/gateway.ts`](packages/gateway/src/gateway.ts) `handle()` |
+| Performance bond contract (Rust): the registry owner check, the payout on a failed deploy, the release back to the provider | [`contracts/mgate-bond/src/lib.rs`](contracts/mgate-bond/src/lib.rs) and its [tests](contracts/mgate-bond/tests/tests.rs) |
+| Approval digest D and its in-browser check ("what you see is what you sign") | [`packages/core/src/approval.ts`](packages/core/src/approval.ts), [`packages/gateway/web/digest-check.ts`](packages/gateway/web/digest-check.ts) |
+| Verify & Access V1 (wallet and ID App, named approver) | [`packages/gateway/src/verifier.ts`](packages/gateway/src/verifier.ts), [`approvals.ts`](packages/gateway/src/approvals.ts) |
+| Work orders and revocation followed block by block (fail closed) | [`packages/gateway/src/mandates.ts`](packages/gateway/src/mandates.ts) |
+| Outcome check after a deploy | [`packages/gateway/src/outcomes.ts`](packages/gateway/src/outcomes.ts) |
+
+## 5. Verify the contract's source
+The bond module was built as a verifiable build. Its source archive is published at
+[`contracts/dist/mgate-bond-0.1.0.tar`](contracts/dist/mgate-bond-0.1.0.tar), and the link is embedded in the module.
+```bash
+cargo concordium verify-build --module contracts/dist/mgate_bond.wasm.v1   # "Source and module match."
+```
+
+## The four criteria, briefly
+- **Depth of integration**: Agent Registry (CIS-8004) and badge; CIS-8 key binding; Register Data anchors; sponsored transactions; Verify & Access V1 from the Browser Wallet and the ID App, with a named approver; x402; our own smart contract that reads the Agent Registry; MCP.
+- **Credible path to production**: [docs/path-to-production.md](docs/path-to-production.md) has measured fees per action, the business identity route (Global FinReg), and the move from the bond contract to Protocol-Level Locks.
+- **It works**: a real Kubernetes cluster and the real HolmesGPT. Every claim is checkable on chain (`pnpm verify:testnet`). 78 TypeScript tests and 7 contract tests run in CI.
+- **Usefulness**: managed-service providers already let AI agents touch customers' production systems. The customer can now check every step, and the provider has money at stake that it only gets back when its deploys turn out healthy.

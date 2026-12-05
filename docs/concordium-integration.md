@@ -128,9 +128,31 @@
 - **How:** the agent talks stdio MCP to `agent-proxy`; the proxy talks streamable-HTTP MCP to the gateway with
   the same six tools plus a signed `auth` field. The gateway uses the hosted Agent Registry MCP for L1.
 
-### Smart contracts
-None of our own: MandateGate uses Concordium's deployed Agent Registry (`<12802,0>`) and CIS-8 key registry
-(`<12801,0>`), and protocol-level features (Register Data, sponsored transactions, Verify & Access).
+### Smart contracts: the performance bond (`mgate_bond`, our own)
+- **Why:** an agent that can deploy to a customer's production should have something at stake, held by neither side.
+  Contractors post performance bonds before working on a client's site; MandateGate does the same for AI agents.
+- **How:** [`contracts/mgate-bond`](../contracts/mgate-bond/src/lib.rs) (Rust, concordium-std 11), instance
+  [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0), module
+  [`514a3eee…`](https://ccdexplorer.io/testnet/module/514a3eee61d83feb145467d9bcc7fca2cf8f523c1775a2c3be6e4df5eb1bc611)
+  built as a **verifiable build** (source archive [`contracts/dist/mgate-bond-0.1.0.tar`](../contracts/dist/mgate-bond-0.1.0.tar),
+  `cargo concordium verify-build` → "Source and module match").
+  - `post` (payable): company A bonds agent #1505 for one work order and one customer. The contract calls the Agent
+    Registry's `balanceOf` (cross-contract, read only) and refuses anyone who does not own the agent token
+    (live test, 5 Dec: a `post` for agent #1505 sent from the customer's account was rejected with `NotAgentOwner`).
+  - `record_outcome`: only the customer named in the bond; per action (approval digest), once; evidence = SHA-256 of the
+    outcome record in the customer's audit log (which is anchored). Unhealthy: `slash_per_failure` goes to the customer at once.
+  - `release`: the customer at any time, anyone after expiry + grace (1 h). The rest always goes back to the provider.
+  - `view_agent`: an agent's record across **all** customers and bonds (bonds, customers, actions, healthy, failed,
+    CCD paid out). The dashboard shows it on the agent card; any future customer can read it before onboarding.
+- **Gateway:** `deploy.prod` needs a live bond for (agent, this customer, this work order); otherwise `bond_missing`,
+  `bond_expired`, `bond_exhausted`, `bond_released` or `bond_unverifiable` (fail closed).
+- **Evidence:** [deploy module](https://ccdexplorer.io/testnet/transaction/a31209048f6df7bdf79b985b63157931d024f74e130727977625049ab573b85c) ·
+  [init](https://ccdexplorer.io/testnet/transaction/0db6e2ac7c06cbe1cd1826a31d202df3751f6a31dd4b54dc6540e33f83c8238a) ·
+  [bond posted by the owner](https://ccdexplorer.io/testnet/transaction/57db5873f645b377498a743f8804d284a93928e833707452b259686e2410f969) ·
+  [released by the customer](https://ccdexplorer.io/testnet/transaction/a5da908a6178783ef5d099d49758aedb841efd764d44bb3f2a4f965808badd4d).
+
+We also use Concordium's deployed Agent Registry (`<12802,0>`) and CIS-8 key registry (`<12801,0>`), and protocol-level
+features (Register Data, sponsored transactions, Verify & Access).
 
 ## All on-chain links
 

@@ -44,7 +44,8 @@ action, every 5 minutes and at shutdown; Claude Code as the agent; 48 automated 
 |---|---|---|
 | Identity | Testnet identity provider; owner account confirmed by its own signature and anchor, not yet by a business identity | Real identity providers on mainnet; move the agents to an account created from the provider's business identity; require the `legalName`/LEI proof at onboarding |
 | Keys and custody | Plain key files | KMS/HSM signing for gateway sponsorship and anchors; agent key in the provider's KMS; x402 wallet with balance limits |
-| Payments | Test CCD; sponsorship fee observed around 5 test CCD per payment, more than the 0.5 CCD price; the payment is a stake returned after a healthy outcome (transfer) | Measure real mainnet fees (pegged to EUR cents); price per action from that; a stablecoin PLT (EURR/USDR) for prices in euros; Protocol-Level Locks to lock the stake on chain and release it by outcome instead of paying and refunding; settle in batches per work order so one fee covers many actions |
+| Payments | Test CCD; sponsorship fee observed around 5 test CCD per payment, more than the 0.5 CCD price | Measure real mainnet fees (pegged to EUR cents); price per action from that; a stablecoin PLT (EURR/USDR) for prices in euros; settle in batches per work order so one fee covers many actions |
+| Performance bond | Our contract `<13261,0>` holds the provider's CCD per work order, checks the Agent Registry owner, pays the customer per unhealthy deploy and returns the rest; the customer's gateway alone records outcomes (the contract trusts the customer's verdict, capped by `slash_per_failure` and by the bond) | Disputes: an arbiter or a second verdict (for example the provider's own check) before a payout above a threshold; bonds in a PLT stablecoin; when Protocol-Level Locks ship, lock the bond at protocol level instead of in our contract; independent audit of the contract before mainnet |
 | Revocation latency | About 15 s after finality | Own node close to the gateway, streaming finalized blocks; optional pre-flight revocation check for level-2 actions |
 | Availability | Gateway fails closed when the chain view is stale | Two nodes, alerts on lag, documented emergency mode decided by the customer (still fail closed by default) |
 | Compliance and privacy (GDPR, EU AI Act) | Audit records stay off chain; only hashes are anchored | Retention policy for audit files, data-processing agreement between A and B, mapping to Article 12 record-keeping |
@@ -72,7 +73,9 @@ action, every 5 minutes and at shutdown; Claude Code as the agent; 48 automated 
   | Approval verified, VAA (gateway) | 547–549 | 4.48–4.58 | Yes: the accountable record of who approved |
   | x402 payment, sponsored (gateway as sponsor) | 635 | ≈ 5.2 | Batch: one settlement per work order or per day |
   | Audit anchor before execution (gateway) | 524–535 | 4.38–4.44 | Yes, but one anchor can cover a burst of actions |
-  | Stake refund after a healthy outcome (gateway) | ≈ 600 (transfer with memo) | ≈ 5 | Replace with Protocol-Level Locks (lock and release) |
+  | Bond posted, with the Agent Registry check (company A, once per work order) | 2,341 | 22.8 | Once per work order, shared by all its actions |
+  | Outcome recorded in the bond (gateway, per bonded action) | measured in the live demo | | Yes for deploys; could be batched per work order |
+  | Bond released (customer, or anyone after expiry) | measured: one update | | Once per work order |
   | Work order / revocation / provider record (company A, often sponsored) | 531–664 | 4.25 or sponsored | Once per work order |
 
   Today about **2,270 NRG per privileged action** (four transactions), more than the 0.5 CCD price, which is why the
