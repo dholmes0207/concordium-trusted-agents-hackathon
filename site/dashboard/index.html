@@ -53,28 +53,12 @@
     <main class="view" id="view" aria-live="polite"></main>
 
     <footer class="dfoot">
-      <div class="cols">
-        <div class="about">
-          <a class="brand" href="../"><span class="mark" aria-hidden="true">M</span>MandateGate</a>
-          <p>The customer's checkpoint for AI agents. No proof on Concordium, no action.</p>
-          <span class="status ok"><i></i>Read live from Concordium testnet <span id="fcheck"></span></span>
-        </div>
-        <div><h6>Dashboard</h6><nav id="fnav" aria-label="Dashboard pages"></nav></div>
-        <div><h6>Verify</h6><nav aria-label="Verify">
-          <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a>
-          <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source code</a>
-          <a href="https://testnet-agent-registry.concordium.com/dashboard">Agent Registry</a>
-          <a href="https://ccdexplorer.io/testnet">CCDExplorer (testnet)</a></nav></div>
-        <div><h6>On chain</h6><nav aria-label="Contracts">
-          <a href="https://ccdexplorer.io/testnet/instance/12802/0">Agent Registry <span class="mono">&lt;12802,0&gt;</span></a>
-          <a href="https://ccdexplorer.io/testnet/instance/13261/0">Bond contract <span class="mono">&lt;13261,0&gt;</span></a>
-          <a href="?agent=1505">DevOps agent <span class="mono">#1505</span></a>
-          <a href="?agent=1558">Watcher <span class="mono">#1558</span></a></nav></div>
-      </div>
-      <div class="legal">
-        <span>Built for the Concordium Trusted Agents Hackathon by Encode Club and Concordium.</span>
-        <span>Testnet demo · Apache-2.0</span>
-      </div>
+      <span class="fbrand"><span class="mark" aria-hidden="true">M</span>MandateGate<span class="faint">· Concordium testnet</span></span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a>
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a>
+        <a href="https://testnet-agent-registry.concordium.com/dashboard">Agent Registry</a>
+      </nav>
     </footer>
   </div>
 </div>
@@ -98,7 +82,6 @@
   for (const id of ['sw-1505', 'sw-1558']) $(id).href = $(id).getAttribute('href') + location.hash;
   const navHtml = ROUTES.map(([k, label, i]) => `<a href="${q}#/${k}" data-r="${k}">${ico(i)}${label}</a>`).join('');
   $('nav').innerHTML = navHtml; $('mnav').innerHTML = ROUTES.map(([k, label]) => `<a href="${q}#/${k}" data-r="${k}">${label}</a>`).join('');
-  $('fnav').innerHTML = ROUTES.map(([k, label]) => `<a href="${q}#/${k}">${label}</a>`).join('');
 
   /* ---------- page header: one line on what the page shows, where the data comes from, and the link to check it ---------- */
   const ext = (href, label, icon = 'arrow-square-out', primary = false) => `<a class="btn sm${primary ? ' primary' : ''}" href="${href}">${label}<i class="ph ph-${icon}"></i></a>`;
@@ -248,7 +231,6 @@
     $('pdesc').textContent = h.desc;
     $('pchips').innerHTML = `<span class="chip"><i class="ph ph-robot"></i>Agent <b class="mono">#${ID}</b></span>` + h.chips.map((c) => CHIP[c]()).join('');
     $('pact').innerHTML = h.act;
-    $('fcheck').textContent = S.checks ? '· checked ' + S.checks.at.toLocaleTimeString() : '';
     document.title = `${label} · MandateGate`;
     for (const a of document.querySelectorAll('[data-r]')) a.classList.toggle('on', a.dataset.r === r);
     for (const id of ['sw-1505', 'sw-1558']) $(id).href = id.replace('sw-', '?agent=') + '#/' + r;
