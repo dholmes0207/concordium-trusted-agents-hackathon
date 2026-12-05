@@ -34,7 +34,8 @@ const AGENT_TOKEN_ID = process.env.MGATE_AGENT_TOKEN_ID ?? '1505';
 const AUDIENCE = process.env.MGATE_AUDIENCE ?? 'mgate:customer-b';
 const [cmd, rawArg] = process.argv.slice(2);
 // pnpm --filter runs us inside packages/issuer: resolve file paths against where the user typed the command.
-const arg = rawArg && resolve(process.env.INIT_CWD ?? process.cwd(), rawArg);
+// A flag in second place (e.g. `bond-post --ccd 5`) means no file was given.
+const arg = rawArg && !rawArg.startsWith('--') ? resolve(process.env.INIT_CWD ?? process.cwd(), rawArg) : undefined;
 const flag = (n: string) => process.argv.includes(n);
 const opt = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 
