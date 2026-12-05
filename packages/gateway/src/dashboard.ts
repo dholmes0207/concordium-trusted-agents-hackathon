@@ -180,7 +180,7 @@ const TXT = {
     agents: 'Agents', workOrders: 'Permissions', activity: 'Activity', liveCheck: 'What is happening now', liveCheckAudit: 'Live check',
     waitingFirst: 'Waiting for the first action by an agent.', noAgents: 'No agent has acted yet.', noWo: 'No permission granted yet.', noActivity: 'No activity yet.',
     lead: 'Lead agent', sub: 'Sub-agent', verified: 'Verified by Concordium', actions: 'actions',
-    ownerConfirmed: 'owner confirmed on chain', tr: '{n} actions · {r} refused · {ap} approved · {h}/{o} healthy after', trNoOutcome: '{n} actions · {r} refused · {ap} approved', personConfirmed: 'confirmed by a verified person', businessProved: 'legal name proved', notOnboarded: 'operator not confirmed', onbLink: 'Who operates these agents →',
+    ownerConfirmed: 'owner confirmed on chain', tr: '{n} actions · {r} refused · {ap} approved · {h}/{o} healthy after', trNoOutcome: '{n} actions · {r} refused · {ap} approved', bondRec: 'Bond record on chain, all customers: {b} bonds · {c} customers · {h}/{o} healthy · {s} paid out', bondNone: 'No bond posted yet', ocBondKept: 'bond untouched ({left} left)', ocBondPaid: '{a} of the bond paid to {c} by the contract', ocBondErr: 'not recorded in the bond contract', l_bond: 'Bond outcome', personConfirmed: 'confirmed by a verified person', businessProved: 'legal name proved', notOnboarded: 'operator not confirmed', onbLink: 'Who operates these agents →',
     stepsPlain: ['Who is calling', 'Allowed?', 'Paid', 'Approved', 'Recorded', 'Done'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'verified', n_within: 'within its permissions', n_delegatedBy: 'handed over by', n_paid: 'paid', n_payReady: 'payment ready', n_paying: 'paying',
@@ -211,7 +211,7 @@ const TXT = {
     agents: 'Agent', workOrders: 'Quyền được giao', activity: 'Hoạt động', liveCheck: 'Đang diễn ra', liveCheckAudit: 'Kiểm tra trực tiếp',
     waitingFirst: 'Đang chờ hành động đầu tiên của agent.', noAgents: 'Chưa có agent nào hoạt động.', noWo: 'Chưa có quyền nào được giao.', noActivity: 'Chưa có hoạt động.',
     lead: 'Agent chính', sub: 'Agent phụ', verified: 'Đã xác minh bởi Concordium', actions: 'hành động',
-    ownerConfirmed: 'chủ agent đã xác nhận trên chain', tr: '{n} hành động · {r} bị chặn · {ap} được duyệt · {h}/{o} ổn sau đó', trNoOutcome: '{n} hành động · {r} bị chặn · {ap} được duyệt', personConfirmed: 'người đã xác minh danh tính xác nhận', businessProved: 'đã chứng minh tên pháp lý', notOnboarded: 'chưa xác nhận đơn vị vận hành', onbLink: 'Ai vận hành các agent này →',
+    ownerConfirmed: 'chủ agent đã xác nhận trên chain', tr: '{n} hành động · {r} bị chặn · {ap} được duyệt · {h}/{o} ổn sau đó', trNoOutcome: '{n} hành động · {r} bị chặn · {ap} được duyệt', bondRec: 'Hồ sơ cọc trên chain, mọi khách hàng: {b} lần cọc · {c} khách · {h}/{o} ổn · {s} đã bồi thường', bondNone: 'Chưa đặt cọc', ocBondKept: 'cọc còn nguyên ({left})', ocBondPaid: 'contract đã trả {a} từ cọc cho {c}', ocBondErr: 'chưa ghi được vào contract cọc', l_bond: 'Kết quả ghi vào cọc', personConfirmed: 'người đã xác minh danh tính xác nhận', businessProved: 'đã chứng minh tên pháp lý', notOnboarded: 'chưa xác nhận đơn vị vận hành', onbLink: 'Ai vận hành các agent này →',
     stepsPlain: ['Ai đang gọi', 'Được phép?', 'Trả phí', 'Người duyệt', 'Ghi lên chain', 'Thực hiện'],
     stepsAudit: ['Identity', 'Mandate', 'x402', 'Approval', 'Anchor', 'Execute'],
     n_verified: 'đã xác minh', n_within: 'trong phạm vi được giao', n_delegatedBy: 'được giao lại bởi', n_paid: 'đã trả', n_payReady: 'đã sẵn sàng trả', n_paying: 'đang trả',
@@ -249,6 +249,11 @@ const REASON = {
     delegation_wrong_delegator: 'handed over by an agent without those permissions', delegation_budget_exceeds_parent: 'its budget is larger than its parent\'s',
     payment_invalid: 'the payment was invalid', payment_settle: 'the payment did not go through', presentation_invalid: 'the approval proof was invalid',
     agent_provider_not_attested: 'its owner has not confirmed which organisation operates it',
+    bond_missing: 'its provider has not posted a bond for this work order',
+    bond_released: 'the bond for this work order has been released',
+    bond_expired: 'the bond for this work order has expired',
+    bond_exhausted: 'the bond for this work order is used up',
+    bond_unverifiable: 'the bond contract could not be read',
   },
   vi: {
     work_order_out_of_scope: 'không nằm trong quyền được giao', work_order_revoked: 'quyền đã bị thu hồi', work_order_suspended_by_customer: 'bạn đã dừng agent này',
@@ -261,6 +266,11 @@ const REASON = {
     delegation_wrong_delegator: 'được giao bởi agent không có quyền đó', delegation_budget_exceeds_parent: 'ngân sách lớn hơn của quyền gốc',
     payment_invalid: 'thanh toán không hợp lệ', payment_settle: 'thanh toán không thực hiện được', presentation_invalid: 'bằng chứng duyệt không hợp lệ',
     agent_provider_not_attested: 'chủ agent chưa xác nhận tổ chức nào vận hành nó',
+    bond_missing: 'nhà cung cấp chưa đặt cọc cho phiếu giao việc này',
+    bond_released: 'cọc của phiếu này đã được trả lại',
+    bond_expired: 'cọc của phiếu này đã hết hạn',
+    bond_exhausted: 'cọc của phiếu này đã dùng hết',
+    bond_unverifiable: 'không đọc được contract cọc',
   },
 };
 const t = (k, vars = {}) => String(TXT[LANG][k] ?? TXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
@@ -361,7 +371,7 @@ function groups(state) {
     if (apReq) g.links.unshift(['l_req', apReq.data.vraTx]);
     if (ap && ap.data.vaaTx) g.links.splice(1, 0, ['l_ver', ap.data.vaaTx]);
     const oc = f('outcome');
-    if (oc) { g.outcome = oc.data; if (oc.data.refundTx) g.links.push(['l_refund', oc.data.refundTx]); }
+    if (oc) { g.outcome = oc.data; if (oc.data.refundTx) g.links.push(['l_refund', oc.data.refundTx]); if (oc.data.bond && oc.data.bond.tx) g.links.push(['l_bond', oc.data.bond.tx]); }
     if (pay) g.links.push(['l_pay', pay.data.txHash]);
     g.steps = st;
     return g;
@@ -420,7 +430,11 @@ function renderAgents(state) {
     const tr = (state.trackRecord || {})[a.tokenId];
     const trLine = tr ? '<div class="muted small" title="' + esc(audit() ? 'from the audit log; every record is anchored on chain' : '') + '">' +
       esc(t((tr.healthy + tr.unhealthy) ? 'tr' : 'trNoOutcome', { n: tr.actions, r: tr.refused, ap: tr.approved, h: tr.healthy, o: tr.healthy + tr.unhealthy })) + '</div>' : '';
-    return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div>' + trLine + '</div></div>';
+    const br = state.bondContract ? (state.bondRecords || {})[a.tokenId] : null;
+    const bondLine = !state.bondContract ? '' : '<div class="muted small" title="' + esc('bond contract ' + state.bondContract + ' · view_agent') + '">🔒 ' + (br && br.bonds
+      ? esc(t('bondRec', { b: br.bonds, c: br.customers, h: br.healthy, o: br.actions, s: ccd(br.slashedMicroCcd) }))
+      : esc(t('bondNone'))) + '</div>';
+    return '<div class="agent"><div class="av ' + (lead ? 'lead' : 'sub') + '">' + (audit() ? esc(a.tokenId) : esc(initials(name))) + '</div><div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + head + '</div><div class="muted small">' + line + '</div>' + trLine + bondLine + '</div></div>';
   }).join('');
 }
 
@@ -510,9 +524,11 @@ function renderFeed(gs, state) {
         : '<b class="sent">' + esc(agentName(g.agent)) + '</b> <span class="sentv">' + esc(phrase(g.action, g.resource, g.params)) + '</span>';
       if (g.outcome) {
         const o = g.outcome, amt = o.stakeMicroCcd ? ccd(o.stakeMicroCcd) : '';
-        const stakeTxt = o.stake === 'returned' ? t('ocReturned', { a: amt }) : o.stake === 'kept' || o.stake === 'refund_failed' ? t('ocKept', { a: amt, c: D.customer || 'Customer B' }) : '';
+        let stakeTxt = o.stake === 'returned' ? t('ocReturned', { a: amt }) : o.stake === 'kept' || o.stake === 'refund_failed' ? t('ocKept', { a: amt, c: D.customer || 'Customer B' }) : '';
+        if (o.bond) stakeTxt = !o.bond.tx ? t('ocBondErr') : o.bond.slashedMicroCcd && o.bond.slashedMicroCcd !== '0'
+          ? t('ocBondPaid', { a: ccd(o.bond.slashedMicroCcd), c: D.customer || 'Customer B' }) : t('ocBondKept', { left: ccd(o.bond.remainingMicroCcd) });
         body += '<div class="small" style="margin-top:4px;color:' + (o.healthy ? 'var(--ok)' : 'var(--bad)') + '">' + (o.healthy ? '✓ ' : '✗ ') +
-          (audit() ? 'outcome ' + (o.healthy ? 'healthy' : 'unhealthy') + ' · version ' + esc(o.observed && o.observed.version || '?') + ' · ready ' + esc(o.observed && o.observed.ready || '?') + ' · stake ' + esc(o.stake)
+          (audit() ? 'outcome ' + (o.healthy ? 'healthy' : 'unhealthy') + ' · version ' + esc(o.observed && o.observed.version || '?') + ' · ready ' + esc(o.observed && o.observed.ready || '?') + (o.bond ? ' · bond #' + esc(o.bond.id) + (o.bond.tx ? ' paid ' + esc(ccd(o.bond.slashedMicroCcd)) + ', left ' + esc(ccd(o.bond.remainingMicroCcd)) : ' NOT recorded') : ' · stake ' + esc(o.stake))
             : esc(t(o.healthy ? 'ocOk' : 'ocBad')) + (stakeTxt ? ' · ' + esc(stakeTxt) : '')) + '</div>';
       }
       body += '<div class="dots">' + g.steps.map((s) => '<span class="d ' + s.s + '" title="' + esc(audit() ? s.na : s.n) + '"></span>').join('') + (g.status === 'blocked' ? '<span class="why">' + esc(audit() ? g.reason : reasonPlain(g.reason)) + '</span>' : '') + '</div>';

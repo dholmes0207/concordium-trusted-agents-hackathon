@@ -35,6 +35,7 @@ export function createMockOps() {
       const s = get(service); if (typeof version !== 'string' || !/^v?\d+\.\d+\.\d+$/.test(version)) throw new Error('bad version');
       const from = s.version; s.version = version; log(s, `INFO deployed ${version} (was ${from})`);
       if (service === 'payments' && version !== 'v2.2.0') log(s, 'INFO connection pool healthy (6/20 in use), p99 latency 210ms on /charge');
+      else if (service === 'payments') log(s, 'ERROR connection pool exhausted (max=20) after deploy v2.2.0');
       return { service, from, to: version };
     },
     'data.delete': ({ service }) => { const s = get(service); s.status = 'deleted'; log(s, 'WARN data deleted'); return { service, status: s.status }; },

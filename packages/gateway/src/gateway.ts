@@ -8,8 +8,10 @@ import {
   WorkOrderSchema, workOrderHash, checkScope,
   SignedDelegationSchema, delegationHash, checkAttenuation, verifyDelegationSignature,
   type Delegation, type Grant,
-  type SignedRequest, type ToolDef, type WorkOrder,
+  type SignedRequest, type ToolDef, type WorkOrder, type AgentBondRecord, canonicalJson,
 } from '@mandate-gate/core';
+import { createHash } from 'node:crypto';
+import { bondProblem, type BondBackend, type BondConfig, type BondInfo } from './bonds.js';
 import { MandateIndex } from './mandates.js';
 import type { AgentVerifier } from './agents.js';
 import { AuditAnchorer, type AnchorSender } from './anchorer.js';
@@ -60,6 +62,11 @@ export interface GatewayConfig {
   providers?: { files: string[]; required?: boolean; businessIdpIndexes?: number[] };
   /** Outcome check after privileged actions; the x402 payment acts as a stake, returned when the outcome is healthy. */
   outcomes?: OutcomesConfig;
+  /**
+   * Performance bonds: bonded actions need the agent owner's live bond for this customer and work order in the bond
+   * contract; their outcomes are recorded there (an unhealthy one pays part of the bond to the customer).
+   */
+  bond?: BondConfig;
   display?: { company?: string; customer?: string; agents?: Record<string, { name: string; org?: string }>; services?: Record<string, string> };
 }
 
@@ -108,6 +115,9 @@ export class Gateway {
   private suspended = new Set<string>();
   readonly providers?: ProviderBook;
   private refunder?: StakeRefunder;
+  readonly bonds?: BondBackend;
+  /** Each agent's record in the bond contract, across all customers (refreshed in the background for the dashboard). */
+  private bondRecords: Record<string, AgentBondRecord & { at: number }> = {};
   /** Called after an outcome has been recorded (tests, demo output). */
   onOutcome?: (rec: Record<string, unknown>) => void;
   private proofs?: ProofBackend;
@@ -116,8 +126,9 @@ export class Gateway {
 
   constructor(readonly cfg: GatewayConfig, mandateIndex?: MandateIndex, private agentVerifier?: AgentVerifier,
     anchorSender?: AnchorSender, readonly approvals?: ApprovalService, readonly payments?: PaymentProcessor,
-    extra: { providers?: ProviderBook; proofs?: ProofBackend; refunder?: StakeRefunder } = {}) {
+    extra: { providers?: ProviderBook; proofs?: ProofBackend; refunder?: StakeRefunder; bonds?: BondBackend } = {}) {
     this.providers = extra.providers;
+    this.bonds = extra.bonds;
     this.refunder = extra.refunder;
     this.proofs = extra.proofs;
     this.ledger = new RequestLedger(join(cfg.dataDir, 'requests.jsonl'));
@@ -250,6 +261,18 @@ export class Gateway {
     const m = await this.checkMandate(tool, auth);
     if (!m.ok) return deny(m.reason);
 
+    // Performance bond: the agent's owner has a live bond for this customer and this work order.
+    let bond: BondInfo | null = null;
+    if (this.cfg.bond && this.bonds && this.bondedActions().includes(tool.action)) {
+      try { bond = await this.bonds.find(r.agent.tokenId, m.woHash ?? ''); } catch (e) {
+        this.logError('bond', 'bond lookup failed: ' + (e as Error).message, { requestId: r.requestId });
+        if (this.cfg.bond.required !== false) return deny('bond_unverifiable');
+      }
+      const problem = bondProblem(bond);
+      if (problem && this.cfg.bond.required !== false) return deny(problem, { bondContract: this.bonds.contract });
+      if (problem) bond = null;
+    }
+
     // L1: idempotency (negative test #17).
     const rh = requestHash(r);
     const res = this.ledger.reserve(r.requestId, rh, r.expiresAt);
@@ -295,6 +318,7 @@ export class Gateway {
     };
 
     let approvalId: string | undefined;
+    let approvalDigest: string | undefined;
     let stake: { payer: string; amountMicroCcd: string } | undefined;
     if (m.needsApproval) {
       if (!this.approvals) {
@@ -308,7 +332,7 @@ export class Gateway {
         audience: this.cfg.audience, agentTokenId: r.agent.tokenId, workOrderHash: m.woHash ?? '',
         requestHash: rh, action: r.action, resource: r.resource, paramsHash: r.paramsHash,
       }, params, m.wo?.approval?.approverCommitment, m.wo?.approval?.method ?? 'account-cred');
-      approvalId = p.id;
+      approvalId = p.id; approvalDigest = p.digest;
       this.audit.append('approval_requested', { requestId: r.requestId, approvalId: p.id, digest: p.digest, vraTx: p.vraTx ?? null, status: p.status, reason: p.reason ?? null });
       if (p.status === 'pending') this.onApprovalPending?.(p, `${this.baseUrl}/approvals/${p.id}`);
       const done = await this.approvals.wait(p.id);
@@ -331,7 +355,8 @@ export class Gateway {
     }
 
     // Fail-closed: the allow decision must be durable before executing.
-    this.audit.append('decision', { requestId: r.requestId, action: tool.action, decision: 'allow', level: tool.level, workOrderHash: m.woHash, approvalId: approvalId ?? null });
+    this.audit.append('decision', { requestId: r.requestId, action: tool.action, decision: 'allow', level: tool.level, workOrderHash: m.woHash, approvalId: approvalId ?? null,
+      ...(bond ? { bond: { contract: this.bonds!.contract, id: bond.id, remainingMicroCcd: bond.remaining.toString() } } : {}) });
     // L4: level-2 actions run only after the allow decision (and its approval) is anchored on chain.
     if (this.anchorer && tool.level === 2) {
       try { await this.anchorer.anchorNow(); } catch (e) {
@@ -347,7 +372,8 @@ export class Gateway {
       this.ledger.finish(r.requestId, body.ok ? 'done' : 'failed');
       const rec = this.audit.append('execution', { requestId: r.requestId, ok: body.ok, error: body.error ?? null });
       if (body.ok && this.cfg.outcomes && (this.cfg.outcomes.actions ?? ['deploy.prod']).includes(tool.action)) {
-        this.scheduleOutcome({ requestId: r.requestId, action: tool.action, resource: r.resource, params, workOrderHash: m.woHash, stake });
+        this.scheduleOutcome({ requestId: r.requestId, agent: r.agent.tokenId, action: tool.action, resource: r.resource, params, workOrderHash: m.woHash, stake,
+          bond: bond ? { id: bond.id, action: approvalDigest ?? rh } : undefined });
       }
       return body.ok ? { status: 'ok', result: body.result, auditSeq: rec.seq } : { status: 'denied', reason: `execution_failed: ${body.error}`, auditSeq: rec.seq };
     } catch (e) {
@@ -368,7 +394,12 @@ export class Gateway {
    * After a privileged action: wait, check the result on the customer's systems, record the verdict (anchored with
    * the audit log) and, if healthy and enabled, send the agent's stake back. Unhealthy: the customer keeps the stake.
    */
-  private scheduleOutcome(x: { requestId: string; action: string; resource: string; params: Record<string, unknown>; workOrderHash: string | null; stake?: { payer: string; amountMicroCcd: string } }) {
+  private bondedActions(): string[] {
+    return this.cfg.bond?.actions ?? this.cfg.outcomes?.actions ?? ['deploy.prod'];
+  }
+
+  private scheduleOutcome(x: { requestId: string; agent: string; action: string; resource: string; params: Record<string, unknown>; workOrderHash: string | null;
+    stake?: { payer: string; amountMicroCcd: string }; bond?: { id: number; action: string } }) {
     const cfg = this.cfg.outcomes!;
     const after = Math.max(0, cfg.checkAfterSeconds ?? 30) * 1000;
     setTimeout(async () => {
@@ -388,17 +419,50 @@ export class Gateway {
             this.logError('outcome', 'stake refund failed: ' + (e as Error).message, { requestId: x.requestId });
           }
         }
-        const rec = this.audit.append('outcome', {
-          requestId: x.requestId, action: x.action, resource: x.resource, version: version || null, workOrderHash: x.workOrderHash,
+        const data: Record<string, unknown> = {
+          requestId: x.requestId, agent: x.agent, action: x.action, resource: x.resource, version: version || null, workOrderHash: x.workOrderHash,
           healthy: v.healthy, checks: v.checks, observed: v.observed, checkedAfterSeconds: after / 1000,
           stake: stakeState, stakeMicroCcd: x.stake?.amountMicroCcd ?? null, stakeTo: x.stake?.payer ?? null, refundTx,
-        });
+        };
+        // Bond: record the verdict in the bond contract with the hash of this record as evidence (everything here
+        // except the `bond` field). Unhealthy: the contract pays part of the bond to the customer.
+        if (x.bond && this.bonds) {
+          const evidence = createHash('sha256').update(canonicalJson(data)).digest('hex');
+          try {
+            const b = await this.bonds.recordOutcome(x.bond.id, x.bond.action, v.healthy, evidence);
+            data.bond = { contract: this.bonds.contract, id: x.bond.id, action: x.bond.action, evidence, tx: b.txHash, slashedMicroCcd: b.slashedMicroCcd, remainingMicroCcd: b.remainingMicroCcd };
+          } catch (e) {
+            data.bond = { contract: this.bonds.contract, id: x.bond.id, action: x.bond.action, evidence, error: (e as Error).message.slice(0, 200) };
+            this.logError('bond', 'record outcome failed: ' + (e as Error).message, { requestId: x.requestId });
+          }
+          this.refreshBondRecord(x.agent, true);
+        }
+        const rec = this.audit.append('outcome', data);
         if (this.anchorer) this.anchorer.anchorNow().catch((e: Error) => this.logError('anchor', 'outcome anchor: ' + e.message));
         this.onOutcome?.(rec.data);
       } catch (e) {
         this.logError('outcome', 'outcome check failed: ' + (e as Error).message, { requestId: x.requestId });
       }
     }, after);
+  }
+
+  /** Refreshes one agent's record from the bond contract in the background (at most every 30 s unless forced). */
+  private refreshBondRecord(agent: string, force = false) {
+    if (!this.bonds) return;
+    const cur = this.bondRecords[agent];
+    if (!force && cur && Date.now() - cur.at < 30_000) return;
+    this.bondRecords[agent] = { ...(cur ?? { bonds: 0, customers: 0, actions: 0, healthy: 0, failed: 0, bonded: 0n, slashed: 0n }), at: Date.now() };
+    this.bonds.agentRecord(agent).then((r) => { this.bondRecords[agent] = { ...r, at: Date.now() }; this.emit({ type: 'bond_record' }); })
+      .catch((e: Error) => this.logError('bond', 'agent record: ' + e.message));
+  }
+
+  private bondRecordsForDashboard() {
+    if (!this.bonds) return {};
+    const agents = new Set<string>([...(this.cfg.trustedAgents ?? []).map((a) => a.tokenId), ...Object.keys(this.cfg.display?.agents ?? {})]);
+    for (const a of agents) this.refreshBondRecord(a);
+    return Object.fromEntries(Object.entries(this.bondRecords).filter(([, r]) => r.at && r.bonds !== undefined).map(([a, r]) => [a, {
+      bonds: r.bonds, customers: r.customers, actions: r.actions, healthy: r.healthy, failed: r.failed, bondedMicroCcd: String(r.bonded), slashedMicroCcd: String(r.slashed),
+    }]));
   }
 
   /** Shows a work order on the dashboard before the agent's first call (it is still checked per request). */
@@ -466,6 +530,8 @@ export class Gateway {
       }),
       agents: this.dashboardAgents(records),
       trackRecord: this.trackRecord(),
+      bondContract: this.bonds?.contract ?? null,
+      bondRecords: this.bondRecordsForDashboard(),
       providers: this.providers?.list() ?? [],
       providerRequired: !!this.cfg.providers?.required,
       display: this.cfg.display ?? {},

@@ -9,6 +9,12 @@
 //   pnpm wo provider [--name "Acme Ops"] [--legal-name "Acme Ops Ltd"] [--agents 1505,1558] [--days 365] [--sponsor]
 //                                              onboarding: the owner account signs "these agents are operated by
 //                                              <name>" and anchors MGATE-PROV from itself; written to .data/providers/
+//   pnpm wo bond-deploy                        deploy the performance bond contract (contracts/dist) from gateway-B; address -> .data/bond.json
+//   pnpm wo bond-post [<wo-file>] [--ccd 5] [--slash 0.5]
+//                                              company A (the agents' owner) bonds the agent for that work order (default current.json)
+//   pnpm wo bond-show [<wo-file>]              the bond for that work order and the agent's record across all customers
+//   pnpm wo bond-release <bond-id>             release a bond (customer: any time; anyone: after expiry + grace)
+//   pnpm wo issue … --bond 5                   also post a 5 CCD bond for the new work order
 // Orders are written to .data/work-orders/ (not secret, not committed).
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { BlockHash, signMessage } from '@concordium/web-sdk';
@@ -17,6 +23,7 @@ import { randomBytes } from 'node:crypto';
 import {
   WorkOrderSchema, workOrderHash, workOrderHashBytes, loadAgentKey, CCD_TESTNET_CAIP2, sendAnchor, loadAccount, approverCommitment, approverName, grpc, type WorkOrder,
   ProviderAttestationSchema, ProviderRecordSchema, providerHash, providerHashBytes, providerSigningMessage,
+  BondClient, bondAddressString, BOND_CONTRACT_TESTNET, type BondAddress, type BondState,
 } from '@mandate-gate/core';
 
 
@@ -28,6 +35,28 @@ const [cmd, rawArg] = process.argv.slice(2);
 const arg = rawArg && resolve(process.env.INIT_CWD ?? process.cwd(), rawArg);
 const flag = (n: string) => process.argv.includes(n);
 const opt = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
+
+const BOND_FILE = resolve(DIR, '../bond.json');
+const REPO = resolve(import.meta.dirname, '../../..');
+function bondAddress(): BondAddress {
+  const env = process.env.MGATE_BOND_CONTRACT; // "<index,subindex>"
+  if (env) { const m = /^<?(\d+),(\d+)>?$/.exec(env.trim()); if (m) return { index: m[1], subindex: m[2] }; }
+  try { return JSON.parse(readFileSync(BOND_FILE, 'utf8')).address; } catch { return BOND_CONTRACT_TESTNET; }
+}
+const ccd = (micro: bigint) => `${(Number(micro) / 1e6).toLocaleString('en', { maximumFractionDigits: 6 })} CCD`;
+const showBond = (b: BondState) => console.log(`bond #${b.id}: ${ccd(b.remaining)} of ${ccd(b.posted)} left, ${ccd(b.slashPerFailure)} per failed action, ` +
+  `${b.actions} actions (${b.healthy} healthy, ${b.failed} failed), ${b.status}, expires ${new Date(b.expiresAt).toISOString()}`);
+async function postBond(wo: WorkOrder, ccdAmount: number, slash: number) {
+  const client = new BondClient(bondAddress());
+  const customer = opt('--customer', loadAccount('gateway-B.export').base58);
+  console.log(`bonding    : agent #${wo.agent.tokenId} for ${wo.id}, ${ccdAmount} CCD, ${slash} CCD per failed action, customer ${customer.slice(0, 10)}…`);
+  const r = await client.post('company-A.export', {
+    customer, agentTokenId: wo.agent.tokenId, workOrderHash: workOrderHash(wo), expiresAtMs: wo.expiresAt * 1000,
+    slashMicroCcd: BigInt(Math.round(slash * 1e6)),
+  }, BigInt(Math.round(ccdAmount * 1e6)));
+  showBond(r.bond);
+  console.log('posted     :', r.explorer, r.costCcd ? `(fee ${r.costCcd} CCD, ${r.energy} NRG)` : '');
+}
 
 /** The approver's account credential as it appears in a V&A V1 presentation (credentialSubject.id). */
 const credDid = (v: string) => (v.startsWith('did:') ? v : `did:ccd:testnet:cred:${v}`);
@@ -88,6 +117,7 @@ if (cmd === 'issue') {
   copyFileSync(file, join(DIR, 'current.json'));
   writeFileSync(join(DIR, 'current.meta.json'), JSON.stringify({ file, hash: workOrderHash(wo), anchorTx: r.txHash, anchorHeight: height }, null, 2));
   console.log('current    :', join(DIR, 'current.json'), `(anchored at height ${height})`);
+  if (flag('--bond')) await postBond(wo, Number(opt('--bond', '5')), Number(opt('--slash', '0.5')));
 } else if (cmd === 'revoke' && arg) {
   const wo = WorkOrderSchema.parse(JSON.parse(readFileSync(arg, 'utf8')));
   console.log('revoking   :', wo.id, workOrderHash(wo));
@@ -119,6 +149,28 @@ if (cmd === 'issue') {
   console.log('hash       :', hash);
   console.log('record     :', file, '(also current.json)');
   console.log('anchored   :', JSON.stringify(r, null, 2));
+} else if (cmd === 'bond-deploy') {
+  const wasm = join(REPO, 'contracts/dist/mgate_bond.wasm.v1');
+  console.log('deploying  :', wasm, 'from gateway-B, bound to the Agent Registry <12802,0>, grace 3600 s');
+  const r = await BondClient.deploy(wasm, 'gateway-B.export', { index: 12802, subindex: 0 }, Number(opt('--grace', '3600')));
+  writeFileSync(BOND_FILE, JSON.stringify({ ...r, deployedAt: new Date().toISOString() }, null, 2));
+  console.log('module     :', r.moduleRef, `https://ccdexplorer.io/testnet/transaction/${r.deployTx}`);
+  console.log('instance   :', bondAddressString(r.address), `https://ccdexplorer.io/testnet/transaction/${r.initTx}`);
+  console.log('saved      :', BOND_FILE);
+} else if (cmd === 'bond-post') {
+  const wo = WorkOrderSchema.parse(JSON.parse(readFileSync(arg ?? join(DIR, 'current.json'), 'utf8')));
+  await postBond(wo, Number(opt('--ccd', '5')), Number(opt('--slash', '0.5')));
+} else if (cmd === 'bond-show') {
+  const wo = WorkOrderSchema.parse(JSON.parse(readFileSync(arg ?? join(DIR, 'current.json'), 'utf8')));
+  const client = new BondClient(bondAddress());
+  const b = await client.find(opt('--customer', loadAccount('gateway-B.export').base58), wo.agent.tokenId, workOrderHash(wo));
+  if (b) showBond(b); else console.log('no bond for', wo.id);
+  const rec = await client.agent(wo.agent.tokenId);
+  console.log(`agent #${wo.agent.tokenId} across all customers: ${rec.bonds} bonds with ${rec.customers} customers, ${rec.actions} actions ` +
+    `(${rec.healthy} healthy, ${rec.failed} failed), ${ccd(rec.bonded)} bonded, ${ccd(rec.slashed)} paid to customers`);
+} else if (cmd === 'bond-release' && rawArg) {
+  const r = await new BondClient(bondAddress()).release(flag('--as-provider') ? 'company-A.export' : 'gateway-B.export', Number(rawArg));
+  console.log('released   :', r.explorer);
 } else if (cmd === 'show' && arg) {
   const wo = WorkOrderSchema.parse(JSON.parse(readFileSync(arg, 'utf8')));
   console.log(JSON.stringify(wo, null, 2)); console.log('hash:', workOrderHash(wo));

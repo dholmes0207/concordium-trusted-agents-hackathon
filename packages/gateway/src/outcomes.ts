@@ -33,7 +33,16 @@ const ERROR_LINE = /\b(ERROR|FATAL|panic)\b|pool exhausted/i;
 export async function checkDeployOutcome(ops: OpsCall, service: string, version: string, logLines = 5): Promise<OutcomeVerdict> {
   let st: any = null, logs: string[] = [];
   try { const r = await ops('service.status', { service }); if (r.ok) st = r.result; } catch { /* unreachable */ }
-  try { const r = await ops('logs.read', { service, lines: logLines }); if (r.ok) logs = (r.result?.lines ?? []).slice(-logLines); } catch { /* unreachable */ }
+  try {
+    const r = await ops('logs.read', { service, lines: Math.max(logLines, 50) });
+    if (r.ok) {
+      const all: string[] = (r.result?.lines ?? []).map(String);
+      // Only what the service logged since this deploy counts: errors from before it are not its fault.
+      let since = -1;
+      for (let i = all.length - 1; i >= 0; i--) if (/deploy/i.test(all[i]) && all[i].includes(version)) { since = i; break; }
+      logs = (since >= 0 ? all.slice(since) : all).slice(-logLines);
+    }
+  } catch { /* unreachable */ }
   const observedVersion = st?.version ? String(st.version) : null;
   const readyOk = st ? (typeof st.ready === 'number' ? st.ready >= (st.replicas ?? 1) && st.ready > 0 : st.status === 'running') : false;
   const errorLines = logs.filter((l) => ERROR_LINE.test(l)).length;

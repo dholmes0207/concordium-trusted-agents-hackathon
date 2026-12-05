@@ -44,3 +44,14 @@ jobs:
 
       - name: Build the approval and onboarding page bundles (wallet, ID App deep link, WalletConnect)
         run: pnpm --filter @mandate-gate/gateway build:web
+
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bond contract tests (Rust, against the committed modules in contracts/dist)
+        working-directory: contracts/mgate-bond
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo test --locked

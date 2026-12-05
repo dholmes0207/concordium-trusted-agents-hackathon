@@ -7,7 +7,8 @@ import { SerialQueue } from './txqueue.js';
 import type { AnchorSender } from './anchorer.js';
 import { X402Processor } from './payments.js';
 import { ProviderBook } from './providers.js';
-import { CCD_GRPC, sendAnchor, sendTransfer } from '@mandate-gate/core';
+import { CCD_GRPC, sendAnchor, sendTransfer, loadAccount } from '@mandate-gate/core';
+import { ChainBondBackend } from './bonds.js';
 import { join } from 'node:path';
 
 /** Builds a gateway from its config in chain mode: on-chain agent checks, mandate index, L3, L4. */
@@ -35,8 +36,12 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
   const payments = key && cfg.payments ? new X402Processor(cfg.payments, key, txq) : undefined;
   // Stake refunds (outcome check) are transfers from the gateway's account, in the same transaction queue.
   const refunder = key && cfg.outcomes?.refundStake ? (to: string, micro: bigint, memo: string) => txq.run(() => sendTransfer(to, micro, key, memo)) : undefined;
-  const gw = new Gateway(cfg, index, verifier, anchorSender, approvals, payments, { providers, proofs, refunder });
-  if (cfg.outcomes) gw.onOutcome = (o) => console.log(`outcome ${o.action} ${o.resource} ${o.version ?? ''}: ${o.healthy ? 'healthy' : 'NOT healthy'} · stake ${o.stake}${o.refundTx ? ' · refund ' + o.refundTx : ''}`);
+  // Performance bonds: read the bond contract as this customer; outcomes are recorded from the gateway account.
+  const bonds = key && cfg.bond ? new ChainBondBackend(cfg.bond.contract, loadAccount(key).base58, key, (f) => txq.run(f)) : undefined;
+  const gw = new Gateway(cfg, index, verifier, anchorSender, approvals, payments, { providers, proofs, refunder, bonds });
+  if (cfg.outcomes) gw.onOutcome = (o: any) => console.log(`outcome ${o.action} ${o.resource} ${o.version ?? ''}: ${o.healthy ? 'healthy' : 'NOT healthy'} · stake ${o.stake}${o.refundTx ? ' · refund ' + o.refundTx : ''}` +
+    (o.bond ? ` · bond #${o.bond.id} ${o.bond.tx ? 'recorded ' + o.bond.tx + (o.bond.slashedMicroCcd !== '0' ? `, ${Number(o.bond.slashedMicroCcd) / 1e6} CCD paid to the customer` : '') : 'NOT recorded: ' + o.bond.error}` : ''));
+  if (bonds) console.log(`performance bonds: contract ${cfg.bond!.contract}${cfg.bond!.required === false ? ' (optional)' : ' (required for ' + (cfg.bond!.actions ?? cfg.outcomes?.actions ?? ['deploy.prod']).join(', ') + ')'}`);
   gw.onApprovalPending = (p, url) => console.log(`\n⏸  ${p.subject.action} on ${p.subject.resource} is waiting for approval (${cfg.approvals?.holdSeconds ?? 300} s):\n   ${url}\n   ${p.consent}\n`);
   if (providers) {
     const list = await providers.refresh().catch((e) => { console.error('provider records not checked:', e.message); return []; });

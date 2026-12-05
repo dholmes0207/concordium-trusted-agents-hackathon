@@ -1,0 +1,20 @@
+[package]
+name = "mock-registry"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Test-only Agent Registry balanceOf stand-in"
+
+[dependencies]
+concordium-std = { version = "11.0.0" }
+concordium-cis2 = { version = "7.0.1" }
+
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+panic = "abort"
+lto = true
