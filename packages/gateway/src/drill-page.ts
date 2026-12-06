@@ -109,7 +109,7 @@ let mine = (() => { try { return JSON.parse(store.get('mg-drill') || 'null'); } 
 let lastRunId = null, lastRun = null;
 const REASONS = {
   work_order_suspended_by_customer: 'stopped with the kill switch', approval_timeout: 'nobody approved within 5 minutes', rejected_by_approver: 'the approver said no',
-  key_not_bound_to_agent: 'this key is not the agent\'s registered key', params_mismatch: 'what was sent is not what the agent signed', replayed_request: 'this exact request was already used',
+  key_not_bound_to_agent: 'this key is not the agent\'s registered key', agent_key_not_bound: 'this key is not bound to the agent on chain (CIS-8)', params_mismatch: 'what was sent is not what the agent signed', replayed_request: 'this exact request was already used',
   work_order_not_anchored: 'company A never anchored this work order', work_order_out_of_scope: 'the work order does not allow it', bond_missing: 'no performance bond',
 };
 const why = (r) => r ? (REASONS[String(r).split(':')[0]] ? REASONS[String(r).split(':')[0]] + ' (' + r + ')' : r) : '';
@@ -172,6 +172,7 @@ async function refresh() {
       .map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
     $('limits').textContent = s.current ? 'A drill is running: watch it below.' : (s.limits.runsPerDay - s.limits.runsToday) + ' testnet runs left today';
     $('start').disabled = !!s.current;
+    if (!s.current && !lastRunId && s.recent.length) lastRunId = s.recent[0].id; // show the latest run to a new visitor
     if (s.current) { lastRunId = s.current.id; renderRun(s.current, true); }
     else if (lastRunId) { const r = await fetch('/drill/run/' + lastRunId); if (r.ok) renderRun(await r.json(), false); lastRunId = lastRunId; }
   } catch (e) { $('limits').textContent = 'Reconnecting…'; }

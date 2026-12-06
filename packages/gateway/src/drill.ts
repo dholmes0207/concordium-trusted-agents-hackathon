@@ -142,7 +142,7 @@ export async function startDrill(o: DrillOptions) {
   /* ---------- break it ---------- */
   type AttackFn = (run: Run | null) => Promise<string>;
   const ATTACKS: Record<string, { title: string; expect: string; fn: AttackFn }> = {
-    impersonate: { title: 'Another key claims to be agent #1505', expect: 'key_not_bound_to_agent', fn: async () => {
+    impersonate: { title: 'Another key claims to be agent #1505', expect: 'agent_key_not_bound', fn: async () => {
       const k = generatePrivateKey();
       return (await callTool({ ...base, agentAddress: privateKeyToAccount(k).address, privateKey: k }, null, 'logs_read', { service: 'payments' })).out.reason; } },
     tamper: { title: 'The deploy is changed to v9.9.9 after the agent signed v2.2.1', expect: 'params_mismatch', fn: async () => {
