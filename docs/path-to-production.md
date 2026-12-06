@@ -93,7 +93,7 @@ Chosen by us to keep the first real money small and every failure cheap:
 | Storage and scale | One gateway process, JSON-lines files | Database, replicas sharing one transaction queue per account (M4) |
 | Chain access | Public nodes and the hosted Agent Registry services | Our own nodes, the hosted services as fallback, alerts on chain lag (M4) |
 | Compliance and privacy (GDPR, EU AI Act) | Audit records stay off chain, only hashes are anchored; no personal data stored, only salted hashes | Retention policy, data-processing agreement between provider and customer, mapping to Article 12 (M3) |
-| Security review | Internal tests and `pnpm attacks` | External review of formats (M0) and of the contract (M1); penetration test of the gateway (M3) |
+| Security review | Internal tests and `pnpm attacks`; `pnpm audit` leaves two advisories: zod 3 (memory use on oversized input, which request size caps of 64 KB and 4 KB keep out) and uuid in the Concordium SDK (a code path we do not call) | External review of formats (M0) and of the contract (M1); move to zod 4 (M0); penetration test of the gateway (M3) |
 
 ## 7. Costs per privileged action on mainnet
 

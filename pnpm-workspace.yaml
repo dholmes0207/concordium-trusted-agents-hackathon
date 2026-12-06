@@ -6,3 +6,7 @@ allowBuilds:
   cbor-extract: false
   esbuild: false
   protobufjs: false
+# Patched transitive dependencies (pnpm audit, 7 Dec 2026): ws via viem, cross-spawn via the MCP SDK.
+overrides:
+  "ws@>=8.0.0 <8.23.0": "^8.23.1"
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
