@@ -2,6 +2,16 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0y. 🚧 Incident Drill: demo online cho giám khảo (06/12)
+
+- `pnpm drill` (cổng 7500): giám khảo là kỹ sư trực ca; agent #1505 chạy theo kịch bản dưới một uỷ quyền riêng mỗi lượt; duyệt bằng Concordium ID của họ hoặc TEAM DEMO (ghi rõ); kill switch dừng đúng lượt đó; 5 tấn công thật; kiểm agent bất kỳ; tự xác minh audit trong trình duyệt (`web/audit-verify.js`, đã đối chiếu với chain thật).
+- Gateway: `/approvals/:id/team-demo` (chỉ khi `approvals.teamDemo`); kill switch huỷ yêu cầu duyệt đang chờ; cọc tính theo phiếu gốc khi có uỷ quyền.
+- Chạy thật trên máy: lượt TEAM DEMO thành công (thanh toán ad54e364…, neo 57793f2d…, kết quả healthy ghi vào cọc); 5 tấn công bị chặn; lượt kill switch dừng ngay, không trừ tiền; Verify đạt.
+- Phiếu drill 10 ngày `wo_20261206_0d7994` (50 EUDemo, tx 77522089…), bond #2 5 CCD (c98391d5…). File public ở `deploy/drill/`.
+- Tên miền: `mandategate.ryzn.pro` (Stackryze, DNS mặc định, chưa có bản ghi). Heroku: đã nộp đơn credit sinh viên, chờ tối đa 24 giờ.
+
+**Việc tiếp theo:** Heroku duyệt → tạo app, Config Vars theo `deploy/drill/README.md` → CNAME `demo.mandategate.ryzn.pro` → thêm domain vào WalletConnect → cập nhật README/JUDGING → "Bring your own agent" (MCP) → video.
+
 ## 0x. ✅ Thanh toán x402 bằng stablecoin EUDemo (PLT) + footer/header trang công khai (06/12)
 
 - **Trang công khai:** mỗi trang dashboard có khối tiêu đề (mô tả, nhãn Registry/Bond/giờ kiểm, nút theo trang) và footer một dòng mỏng; trang On-chain record có khung "At a glance" và dòng thanh toán EUDemo.
