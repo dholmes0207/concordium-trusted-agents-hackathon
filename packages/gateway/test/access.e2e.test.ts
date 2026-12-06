@@ -56,6 +56,9 @@ test('without a session: pages redirect to sign-in, the API answers 401, the age
   const page = await req('/dashboard');
   assert.equal(page.status, 302);
   assert.match(page.headers.get('location')!, /^\/login\?next=/);
+  // No gateway page can be framed (approve and kill buttons: clickjacking).
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
   assert.equal((await req('/dashboard/state')).status, 401);
   assert.equal((await req('/dashboard/suspend', {}, { method: 'POST', body: { workOrderHash: WO } })).status, 401);
   assert.equal((await req('/agent/health')).status, 401);

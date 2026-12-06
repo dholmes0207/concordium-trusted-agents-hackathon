@@ -493,7 +493,9 @@ export async function startDrill(o: DrillOptions) {
   };
   const isOperator = (req: IncomingMessage) => !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
   const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
-    res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+    // No framing: the page holds the approve and kill buttons (clickjacking).
+    res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" });
     res.end(type === 'application/json' ? JSON.stringify(body) : String(body));
   };
   const readBody = (req: IncomingMessage) => new Promise<any>((resolve) => {

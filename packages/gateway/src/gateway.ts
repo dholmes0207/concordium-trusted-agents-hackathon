@@ -924,6 +924,9 @@ export class Gateway {
     const server = createServer(async (req, res) => {
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('referrer-policy', 'same-origin');
+      // No page of the gateway may be framed: approval pages and the dashboard hold approve and kill buttons (clickjacking).
+      res.setHeader('x-frame-options', 'DENY');
+      res.setHeader('content-security-policy', "frame-ancestors 'none'");
       if (req.url === '/login-id.js') {
         if (!existsSync(LOGIN_ID_BUNDLE)) { res.writeHead(503, { 'content-type': 'text/javascript' }).end('// run: pnpm --filter @mandate-gate/gateway build:web'); return; }
         res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(readFileSync(LOGIN_ID_BUNDLE, 'utf8')); return;
