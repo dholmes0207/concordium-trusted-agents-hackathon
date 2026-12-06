@@ -418,15 +418,17 @@ export async function startDrill(o: DrillOptions) {
   const events: Ev[] = [];
   function note(level: Ev['level'], text: string) { events.push({ at: new Date().toISOString(), level, text: String(text).slice(0, 300) }); if (events.length > 400) events.shift(); }
   const attackLog: Array<{ at: number; refused: boolean; operator: boolean }> = readLines(attacksFile).slice(-2000);
+  const actionOf = new Map<string, string>(); // requestId -> action, from the request records (executions do not repeat it)
   gw.onEvent((e: any) => {
     if (e?.type === 'error') return note('error', `${e.entry.source}: ${e.entry.message}`);
     const r = e?.type === 'audit' ? e.record : null, d = r?.data ?? {};
     if (!r) return;
+    if (d.requestId && d.action) { actionOf.set(d.requestId, d.action); if (actionOf.size > 2000) actionOf.delete(actionOf.keys().next().value!); }
     if (r.kind === 'decision' && d.decision === 'deny') note('warn', `refused ${d.action ?? ''}: ${d.reason}`);
     if (r.kind === 'approval_requested') note('info', `approval requested for ${d.action ?? 'deploy.prod'} (VRA ${String(d.vraTx ?? '').slice(0, 10)}…)`);
     if (r.kind === 'approval') note('info', `approved ${d.approver?.teamDemo ? 'with TEAM DEMO' : 'with Concordium ID (VAA ' + String(d.vaaTx ?? '').slice(0, 10) + '…)'}`);
     if (r.kind === 'payment') note('info', `paid ${Number(d.amount) / 1e6} ${d.asset} (tx ${String(d.txHash ?? '').slice(0, 10)}…)`);
-    if (r.kind === 'execution') note(d.ok ? 'info' : 'error', `executed ${d.action ?? ''}: ${d.ok ? 'ok' : d.error}`);
+    if (r.kind === 'execution') note(d.ok ? 'info' : 'error', `executed ${d.action ?? actionOf.get(d.requestId) ?? ''}: ${d.ok ? 'ok' : d.error}`);
     if (r.kind === 'outcome') note(d.healthy ? 'info' : 'warn', `outcome ${d.healthy ? 'healthy' : 'unhealthy'}${d.bond?.tx ? ' (bond tx ' + String(d.bond.tx).slice(0, 10) + '…)' : ''}`);
     if (r.kind === 'revocation') note('warn', `kill switch: mandate ${String(d.workOrderHash ?? '').slice(0, 10)}… stopped`);
   });
