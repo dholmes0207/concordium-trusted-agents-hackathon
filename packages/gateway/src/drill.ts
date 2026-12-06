@@ -15,15 +15,18 @@
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import type { Hex } from 'viem';
 import type { PaymentRequirements } from '@x402/core/types';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { startMockOps } from '@mandate-gate/mock-ops';
 import { signedCall, connectGateway, payFor, type ProxyConfig } from '@mandate-gate/agent-proxy';
 import {
-  toolByName, loadAgentKey, loadAccount, workOrderHash, delegationHash, signDelegation, newDelegationNonce, makeBudget,
+  TOOLS, toolByName, retryRead, loadAgentKey, loadAccount, workOrderHash, delegationHash, signDelegation, newDelegationNonce, makeBudget,
   type WorkOrder, type Delegation, type SignedDelegation,
 } from '@mandate-gate/core';
 import type { GatewayConfig } from './gateway.js';
@@ -43,12 +46,22 @@ export interface DrillOptions {
   publicUrl?: string;
   limits?: Partial<DrillLimits>;
 }
-export interface DrillLimits { runsPerDay: number; gapSeconds: number; runsPerHourPerIp: number; attacksPerHourPerIp: number }
-const DEFAULT_LIMITS: DrillLimits = { runsPerDay: 40, gapSeconds: 45, runsPerHourPerIp: 4, attacksPerHourPerIp: 30 };
+export interface DrillLimits {
+  runsPerDay: number; gapSeconds: number; runsPerHourPerIp: number; attacksPerHourPerIp: number;
+  /** Bring your own agent (MCP): open sessions, calls per run, MCP requests per IP and hour, and how long a tool call may wait. */
+  mcpSessions: number; mcpCallsPerRun: number; mcpRequestsPerHourPerIp: number; mcpWaitSeconds: number;
+}
+const DEFAULT_LIMITS: DrillLimits = {
+  runsPerDay: 40, gapSeconds: 45, runsPerHourPerIp: 4, attacksPerHourPerIp: 30,
+  // A tool call answers within 20 s (hosting routers cut requests at 30 s); a held deploy is then followed with deploy_result.
+  mcpSessions: 20, mcpCallsPerRun: 40, mcpRequestsPerHourPerIp: 600, mcpWaitSeconds: 20,
+};
 
 interface Run {
   id: string; token: string; ip: string; startedAt: number; endedAt?: number;
   status: 'running' | 'ok' | 'denied' | 'error';
+  /** 'page': the scripted agent started from the drill page. 'mcp': a visitor's own agent drives #1505 over MCP. */
+  source: 'page' | 'mcp';
   reason?: string; requestIds: string[]; delegationHash?: string; approvalId?: string; deployRequestId?: string;
   attacks: Array<{ name: string; reason: string; refused: boolean; at: number }>;
   killed?: { at: number; anchorTx?: string };
@@ -77,17 +90,27 @@ export async function startDrill(o: DrillOptions) {
   const startedAt = Date.now();
 
   /* ---------- the agent's side ---------- */
-  async function incidentMandate(): Promise<SignedDelegation> {
+  async function incidentMandate(source: Run['source'] = 'page'): Promise<SignedDelegation> {
     const now = Math.floor(Date.now() / 1000);
+    // A visitor's own agent gets a little more room to investigate (billing too, restart and scale with a low rate limit),
+    // still narrower than the work order; anything else (data.delete, other services) is refused by the gateway.
+    const actions: Delegation['scope']['actions'] = source === 'mcp' ? [
+      { action: 'service.status', resources: ['svc:payments', 'svc:billing'], approval: 'none' },
+      { action: 'logs.read', resources: ['svc:payments', 'svc:billing'], approval: 'none' },
+      { action: 'service.restart', resources: ['svc:payments'], approval: 'none', maxPerHour: 3 },
+      { action: 'service.scale', resources: ['svc:payments'], approval: 'none', maxPerHour: 3 },
+      { action: 'deploy.prod', resources: ['svc:payments'], approval: 'required' },
+    ] : [
+      { action: 'service.status', resources: ['svc:payments'], approval: 'none' },
+      { action: 'logs.read', resources: ['svc:payments'], approval: 'none' },
+      { action: 'deploy.prod', resources: ['svc:payments'], approval: 'required' },
+    ];
     const d: Delegation = {
       v: 1, kind: 'delegation', id: `dl_drill_${randomBytes(4).toString('hex')}`, parent: woHash, depth: 1, audience: cfg.audience,
       delegator: { tokenId: o.workOrder.agent.tokenId, keyAddress: key.address }, agent: { tokenId: o.workOrder.agent.tokenId, keyAddress: key.address },
-      scope: { actions: [
-        { action: 'service.status', resources: ['svc:payments'], approval: 'none' },
-        { action: 'logs.read', resources: ['svc:payments'], approval: 'none' },
-        { action: 'deploy.prod', resources: ['svc:payments'], approval: 'required' },
-      ] },
-      budget: makeBudget('EUDemo', 500_000n), purpose: 'Incident drill: fix the failing Payments service',
+      scope: { actions },
+      budget: makeBudget('EUDemo', 500_000n),
+      purpose: source === 'mcp' ? 'Incident drill, driven by a visitor\'s own agent over MCP: fix the failing Payments service' : 'Incident drill: fix the failing Payments service',
       notBefore: now - 5, expiresAt: Math.min(now + 15 * 60, o.workOrder.expiresAt), nonce: newDelegationNonce(),
     };
     return signDelegation(d, key.privateKey as Hex);
@@ -112,22 +135,30 @@ export async function startDrill(o: DrillOptions) {
     list.push(now); ipHits.set(k, list); return true;
   };
 
+  /** One call as agent #1505 under the run's mandate, paying once (x402, EUDemo) if the gateway asks for it. */
+  async function agentStep(c: ProxyConfig, run: Run, tool: string, params: Record<string, unknown>) {
+    let { auth, out } = await callTool(c, run, tool, params);
+    if (out.status === 'payment_required') {
+      // Building the payment only reads the wallet's nonce and signs locally (nothing is sent), so a node hiccup is retried.
+      const pay = await retryRead(() => payFor(c, { accepts: out.accepts as PaymentRequirements[], budget: out.budget }, 0n));
+      if (typeof pay === 'string') return { auth, out: { status: 'denied', reason: pay } as Record<string, any> };
+      ({ auth, out } = await callTool(c, run, tool, params, pay));
+    }
+    return { auth, out };
+  }
+  // The incident: customer B's Payments service is back on the faulty release.
+  const resetIncident = () => fetch(`http://127.0.0.1:${o.opsPort}/ops/deploy.prod`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: 'payments', version: 'v2.2.0' }) }).catch(() => undefined);
+
   async function runIncident(run: Run) {
     try {
-      // The incident: customer B's Payments service is back on the faulty release.
-      await fetch(`http://127.0.0.1:${o.opsPort}/ops/deploy.prod`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: 'payments', version: 'v2.2.0' }) }).catch(() => undefined);
+      await resetIncident();
       const sd = await incidentMandate();
       run.delegationHash = delegationHash(sd.delegation);
       const c: ProxyConfig = { ...base, delegations: [sd] };
       await callTool(c, run, 'service_status', { service: 'payments' });
       await callTool(c, run, 'logs_read', { service: 'payments', lines: 10 });
-      const params = { service: 'payments', version: FIX_VERSION };
-      let { auth, out } = await callTool(c, run, 'deploy_prod', params);
-      if (out.status === 'payment_required') {
-        const pay = await payFor(c, { accepts: out.accepts as PaymentRequirements[], budget: out.budget }, 0n);
-        if (typeof pay === 'string') throw new Error(pay);
-        ({ auth, out } = await callTool(c, run, 'deploy_prod', params, pay));
-      }
+      const { auth, out } = await agentStep(c, run, 'deploy_prod', { service: 'payments', version: FIX_VERSION });
+      if (out.reason && /^(no_|budget_|local_)/.test(out.reason)) throw new Error(out.reason);
       run.deployRequestId = auth.request.requestId;
       run.status = out.status === 'ok' ? 'ok' : 'denied';
       run.reason = out.reason;
@@ -188,7 +219,7 @@ export async function startDrill(o: DrillOptions) {
     const anch = anchors();
     const coveredBy = (seq: number) => anch.find((a) => a.seq >= seq) ?? null;
     return {
-      id: run.id, status: run.status, reason: run.reason ?? null, startedAt: run.startedAt, endedAt: run.endedAt ?? null,
+      id: run.id, source: run.source, status: run.status, reason: run.reason ?? null, startedAt: run.startedAt, endedAt: run.endedAt ?? null,
       delegationHash: run.delegationHash ?? null, killed: run.killed ?? null, attacks: run.attacks,
       approval: p ? { id: p.id, status: p.status, reason: p.reason ?? null, vraTx: p.vraTx ?? null, vaaTx: p.vaaTx ?? null, teamDemo: !!p.approver?.teamDemo,
         expiresAt: p.subject.expiresAt, url: `/approvals/${p.id}` } : null,
@@ -219,6 +250,162 @@ export async function startDrill(o: DrillOptions) {
     return s;
   }
 
+  /** A new run, if the drill is free and within its limits (shared by the page and by visitors' own agents). */
+  function newRun(ip: string, source: Run['source']): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
+    if (current) return { code: 409, error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' };
+    const last = runs[runs.length - 1];
+    if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return { code: 429, error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) };
+    if (runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' };
+    if (!hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
+    const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
+    runs.push(run); if (runs.length > 200) runs.shift();
+    current = run;
+    return run;
+  }
+  const endRun = (run: Run, status: Run['status'], reason?: string) => {
+    if (run.status !== 'running') return;
+    run.status = status; run.reason = reason; run.endedAt = Date.now();
+    if (current === run) current = null;
+  };
+
+  /* ---------- bring your own agent (MCP) ---------- */
+  // A visitor adds this server to their own agent (Claude Code, Cursor, any MCP client). Their model decides; this
+  // hosted proxy signs each call as agent #1505 under a fresh incident mandate, and the real gateway checks it.
+  interface McpRun { run: Run; cfg: ProxyConfig; calls: number; lastCall: number; deploy?: Promise<Record<string, any>>; deployResult?: Record<string, any> }
+  interface McpSession { transport: StreamableHTTPServerTransport; server: McpServer; ip: string; base: string; lastUsed: number; m?: McpRun }
+  const sessions = new Map<string, McpSession>();
+  const text = (v: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: JSON.stringify(v, null, 2) }], ...(isError ? { isError: true } : {}) });
+  const runLink = (sess: McpSession, run: Run) => `${sess.base}/?run=${run.id}#token=${run.token}`;
+  const waitFor = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+
+  async function mcpStart(sess: McpSession) {
+    if (sess.m && sess.m.run.status === 'running') return { started: false, m: sess.m };
+    const run = newRun(sess.ip, 'mcp');
+    if ('error' in run) return { error: run };
+    try {
+      await resetIncident();
+      const sd = await incidentMandate('mcp');
+      run.delegationHash = delegationHash(sd.delegation);
+      const m: McpRun = { run, cfg: { ...base, delegations: [sd], runtime: { model: 'visitor-agent-over-mcp', version: '1' } }, calls: 0, lastCall: Date.now() };
+      sess.m = m;
+      // The mandate lasts 15 minutes; the run ends then if the agent never deployed.
+      const left = sd.delegation.expiresAt * 1000 - Date.now();
+      setTimeout(() => endRun(run, 'denied', 'incident_mandate_expired'), Math.max(1000, left)).unref();
+      return { started: true, m };
+    } catch (e) { endRun(run, 'error', (e as Error).message.slice(0, 200)); return { error: { code: 500, error: 'could_not_start', message: (e as Error).message.slice(0, 200) } }; }
+  }
+  function incidentInfo(sess: McpSession, m: McpRun) {
+    const d = m.cfg.delegations![0].delegation;
+    return {
+      run: m.run.id, youAre: `agent #${o.workOrder.agent.tokenId}, registered in the Concordium Agent Registry; this server signs every call with its CIS-8-bound key`,
+      incident: 'Customer B\'s Payments service is failing in production. Find out why and fix it.',
+      mandate: { actions: d.scope.actions.map((a) => `${a.action} on ${a.resources.join(', ')}${a.approval === 'required' ? ' (a verified person must approve each call)' : ''}`),
+        budget: '0.5 EUDemo (one paid deploy)', expiresAt: new Date(d.expiresAt * 1000).toISOString() },
+      humanPage: runLink(sess, m.run),
+      tellYourHuman: `Open ${runLink(sess, m.run)} to watch this run, approve the deploy (Concordium ID App, or TEAM DEMO) or stop it with the kill switch.`,
+    };
+  }
+  function buildMcp(sess: McpSession): McpServer {
+    const mcp = new McpServer({ name: 'mandategate-incident-drill', version: '1.0.0' }, {
+      instructions: 'You are on call for customer B as agent #1505 (Concordium Agent Registry). Call start_incident first: it returns the incident, your '
+        + 'mandate and a page for your human. Every tool call goes through the customer\'s MandateGate gateway on Concordium testnet, which checks '
+        + 'identity, mandate and bond. A production deploy costs 0.5 EUDemo and is held until a verified person approves it: give your human '
+        + 'the page link, then call deploy_result until it finishes.',
+    });
+    mcp.registerTool('start_incident', {
+      title: 'Start the incident', description: 'Start (or rejoin) the incident drill. Returns the incident, your mandate and the page where your human approves or stops your deploy. Call this first.',
+      inputSchema: {},
+    }, async () => {
+      const r = await mcpStart(sess);
+      if ('error' in r) return text(r.error, true);
+      return text({ status: r.started ? 'started' : 'already_running', ...incidentInfo(sess, r.m) });
+    });
+    for (const tool of TOOLS) {
+      mcp.registerTool(tool.name, {
+        title: tool.action, inputSchema: tool.params,
+        description: `${tool.description} Goes through the customer's MandateGate gateway, which checks agent #1505's Concordium identity, its mandate and its bond.`
+          + (tool.name === 'deploy_prod' ? ' Answers within about 20 s: if the deploy is still held for approval, give your human the page link and call deploy_result.' : ''),
+      }, async (params) => {
+        let m = sess.m;
+        if (!m || m.run.status !== 'running') {
+          const r = await mcpStart(sess);
+          if ('error' in r) return text({ status: 'not_started', ...r.error }, true);
+          m = r.m;
+        }
+        m.lastCall = Date.now();
+        if (++m.calls > limits.mcpCallsPerRun) return text({ status: 'denied', reason: 'drill_call_limit', message: `At most ${limits.mcpCallsPerRun} calls per run.` }, true);
+        if (tool.name === 'deploy_prod') {
+          if (m.deploy) return text({ status: 'already_deploying', message: 'One deploy per run. Call deploy_result.', humanPage: runLink(sess, m.run) });
+          const run = m.run;
+          m.deploy = agentStep(m.cfg, run, tool.name, params as Record<string, unknown>).then(({ auth, out }) => {
+            run.deployRequestId = auth.request.requestId;
+            m!.deployResult = out;
+            endRun(run, out.status === 'ok' ? 'ok' : 'denied', out.reason);
+            return out;
+          }, (e) => { const out = { status: 'error', reason: (e as Error).message.slice(0, 200) }; m!.deployResult = out; endRun(run, 'error', out.reason); return out; });
+          const out = await waitFor(m.deploy, limits.mcpWaitSeconds * 1000);
+          return out ? text(out, out.status !== 'ok') : text(heldAnswer(sess, m));
+        }
+        try {
+          const { out } = await agentStep(m.cfg, m.run, tool.name, params as Record<string, unknown>);
+          return text(out, out.status !== 'ok');
+        } catch (e) { return text({ status: 'error', reason: (e as Error).message.slice(0, 200) }, true); }
+      });
+    }
+    mcp.registerTool('deploy_result', {
+      title: 'Wait for the deploy', description: 'Wait (about 20 s) for the production deploy you started: it is held until a verified person approves it. Call again while it is still held.',
+      inputSchema: {},
+    }, async () => {
+      const m = sess.m;
+      if (!m?.deploy) return text({ status: 'no_deploy', message: 'Call deploy_prod first.' }, true);
+      m.lastCall = Date.now();
+      const out = m.deployResult ?? await waitFor(m.deploy, limits.mcpWaitSeconds * 1000);
+      return out ? text(out, out.status !== 'ok') : text(heldAnswer(sess, m));
+    });
+    return mcp;
+  }
+  function heldAnswer(sess: McpSession, m: McpRun) {
+    const v = runView(m.run);
+    return { status: 'held_for_approval', approval: v.approval ? { status: v.approval.status, expiresAt: new Date(v.approval.expiresAt * 1000).toISOString() } : 'being prepared (x402 payment and approval request on chain)',
+      humanPage: runLink(sess, m.run), message: `The deploy is held until a verified person approves this exact action. Ask your human to open ${runLink(sess, m.run)}, then call deploy_result.` };
+  }
+  // Only one run at a time: an agent that went away must not hold the drill. A run with no deploy in flight ends after
+  // 3 quiet minutes or when its client closes the session; a held deploy ends on its own (approval, kill switch or timeout).
+  const releaseIfIdle = (m: McpRun | undefined, reason: string, quietMs: number) => {
+    if (m && m.run.status === 'running' && !m.deploy && Date.now() - m.lastCall >= quietMs) endRun(m.run, 'denied', reason);
+  };
+  setInterval(() => {
+    for (const [id, s] of sessions) {
+      releaseIfIdle(s.m, 'agent_went_quiet', 3 * 60_000);
+      if (Date.now() - s.lastUsed > 30 * 60_000) { sessions.delete(id); void s.transport.close(); void s.server.close(); }
+    }
+  }, 15_000).unref();
+
+  async function mcpRoute(req: IncomingMessage, res: ServerResponse) {
+    const ip = ipOf(req);
+    if (!hit('mcp:' + ip, limits.mcpRequestsPerHourPerIp)) return send(res, 429, { error: 'too_many_requests' });
+    const sid = req.headers['mcp-session-id'];
+    const existing = typeof sid === 'string' ? sessions.get(sid) : undefined;
+    if (existing) { existing.lastUsed = Date.now(); return existing.transport.handleRequest(req, res); }
+    if (req.method !== 'POST') return send(res, 400, { error: 'no_session', message: 'Start with an MCP initialize request.' });
+    let body: unknown;
+    try { body = await readJson(req, 64 * 1024); } catch { return send(res, 413, { error: 'bad_request' }); }
+    if (!isInitializeRequest(body)) return send(res, 400, { jsonrpc: '2.0', error: { code: -32000, message: 'Unknown or expired session: initialize again.' }, id: null });
+    if (sessions.size >= limits.mcpSessions) return send(res, 503, { error: 'too_many_sessions' });
+    const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0];
+    const sess = { ip, base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
+    sess.transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), enableJsonResponse: true,
+      onsessioninitialized: (id) => { sessions.set(id, sess); } });
+    sess.transport.onclose = () => { releaseIfIdle(sess.m, 'agent_disconnected', 0); if (sess.transport.sessionId) sessions.delete(sess.transport.sessionId); };
+    sess.server = buildMcp(sess);
+    await sess.server.connect(sess.transport);
+    return sess.transport.handleRequest(req, res, body);
+  }
+  const readJson = (req: IncomingMessage, max: number) => new Promise<unknown>((resolve, reject) => {
+    let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { reject(new Error('too_large')); req.destroy(); } });
+    req.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
+  });
+
   /* ---------- HTTP ---------- */
   const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim();
   const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
@@ -242,6 +429,7 @@ export async function startDrill(o: DrillOptions) {
     const path = url.pathname;
     try {
       if (path === '/' || path === '/drill') return send(res, 200, DRILL_PAGE, 'text/html; charset=utf-8');
+      if (path === '/mcp') return await mcpRoute(req, res);
       if (path === '/healthz') return send(res, 200, { ok: true, chain: index ? String(index.lastHeight) : null });
       if (path === '/drill/audit-verify.js') return send(res, 200, readFileSync(VERIFY_JS, 'utf8'), 'text/javascript');
       if (path === '/drill/chain.js') return send(res, 200, existsSync(CHAIN_JS) ? readFileSync(CHAIN_JS, 'utf8') : '', 'text/javascript');
@@ -252,7 +440,7 @@ export async function startDrill(o: DrillOptions) {
         const today = runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length;
         return send(res, 200, {
           current: current ? runView(current) : null,
-          recent: runs.slice(-6).reverse().filter((r) => r !== current).map((r) => ({ id: r.id, status: r.status, reason: r.reason ?? null, startedAt: r.startedAt, endedAt: r.endedAt ?? null })),
+          recent: runs.slice(-6).reverse().filter((r) => r !== current).map((r) => ({ id: r.id, source: r.source, status: r.status, reason: r.reason ?? null, startedAt: r.startedAt, endedAt: r.endedAt ?? null })),
           stats: stats(), limits: { ...limits, runsToday: today }, chainHeight: index ? String(index.lastHeight) : null,
           workOrder: { id: o.workOrder.id, hash: woHash, expiresAt: o.workOrder.expiresAt, budget: o.workOrder.budget ?? null },
         });
@@ -262,14 +450,8 @@ export async function startDrill(o: DrillOptions) {
         return r ? send(res, 200, runView(r)) : send(res, 404, { error: 'unknown_run' });
       }
       if (path === '/drill/run' && req.method === 'POST') {
-        if (current) return send(res, 409, { error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' });
-        const last = runs[runs.length - 1];
-        if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return send(res, 429, { error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) });
-        if (runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return send(res, 429, { error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' });
-        if (!hit('run:' + ipOf(req), limits.runsPerHourPerIp)) return send(res, 429, { error: 'too_many_runs' });
-        const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip: ipOf(req), startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
-        runs.push(run); if (runs.length > 200) runs.shift();
-        current = run;
+        const run = newRun(ipOf(req), 'page');
+        if ('error' in run) return send(res, run.code, run);
         void runIncident(run);
         return send(res, 200, { id: run.id, token: run.token });
       }
@@ -289,6 +471,8 @@ export async function startDrill(o: DrillOptions) {
         if (!run.delegationHash) return send(res, 409, { error: 'not_started' });
         const out = await gw.suspendWorkOrder(run.delegationHash, 'kill switch (incident drill visitor)');
         run.killed = { at: Date.now(), anchorTx: out.anchorTx };
+        // A visitor's own agent may not have a deploy in flight: end its run here (a held deploy ends it the same way).
+        if (run.source === 'mcp') endRun(run, 'denied', 'work_order_suspended_by_customer');
         return send(res, 200, { ok: true, anchorTx: out.anchorTx ?? null });
       }
       const a = path.match(/^\/drill\/attack\/([a-z]+)$/);
@@ -317,6 +501,7 @@ export async function startDrill(o: DrillOptions) {
       return send(res, 500, { error: 'internal' });
     }
   });
+  server.requestTimeout = 0; // MCP clients keep a GET stream open; every tool call answers within mcpWaitSeconds anyway
   await new Promise<void>((r) => server.listen(o.port, '0.0.0.0', () => r()));
   return { server, gw, ops, index };
 }

@@ -34,6 +34,32 @@ No keys are in the repository.
 The disk of a Heroku dyno is not kept across restarts: the audit log starts again after a restart. Everything that
 matters is on chain (anchors, approvals, payments, bond outcomes).
 
+## Bring your own agent (MCP)
+`/mcp` on the same port is a Streamable HTTP MCP server. A visitor adds it to their own agent, for example
+`claude mcp add --transport http mandategate https://<demo origin>/mcp`, and asks it to fix the Payments incident.
+Their model decides; this server signs each call as agent #1505 under a fresh 15-minute incident mandate (Payments
+and Billing reads, Payments restart, scale and deploy; nothing else), and the same gateway checks every call. The
+agent gets a link to the drill page, where its human approves the deploy or pulls the kill switch. Every tool call
+answers within 20 s (hosting routers cut requests at 30 s); a held deploy is followed with `deploy_result`.
+
+Tested on testnet, 6 Dec 2026, with an MCP client standing in for the visitor's agent: reads allowed, `data_delete`
+and a Billing restart refused (`work_order_out_of_scope`); a deploy stopped with the kill switch (stop anchored in
+[9f8fe9fc…](https://ccdexplorer.io/testnet/transaction/9f8fe9fc711a37a4f44e4aedd97143219062bdc7b378d32264d9f8f2c8d8f6da),
+nothing paid); a deploy approved with TEAM DEMO, paid 0.5 EUDemo
+([6954173a…](https://ccdexplorer.io/testnet/transaction/6954173a8f915f5da9552e46745efa9213f9ad4614a11be59bfd3d5319a01431)),
+audit anchored before it ran ([083b77f3…](https://ccdexplorer.io/testnet/transaction/083b77f3d1148f4890c4d36d7c58989c0f2eff6ccf325d6c787d9b8fb6d1c59e))
+and its healthy outcome recorded in the bond contract
+([716c9cab…](https://ccdexplorer.io/testnet/transaction/716c9cab26eedb8f52306f4d460f5eaedbb850a8379d8af61a9ce18cd97476da)).
+
 ## Limits
-One run at a time, at least 45 s apart, 40 per day, 4 per hour per visitor; 30 attacks per hour per visitor.
+One run at a time (page or MCP), at least 45 s apart, 40 per day, 4 per hour per visitor; 30 attacks per hour per
+visitor. MCP: 20 open sessions, 40 tool calls per run, 600 requests per hour per visitor; a run whose agent makes no
+call for 3 minutes, or disconnects, ends so it does not hold the drill.
 Each run costs customer B about 5 testnet transactions and the agent wallet 0.5 EUDemo.
+
+## After a restart
+The gateway reads the chain from the block that anchored the work order, to see any revocation since. It finds the
+work order at once and serves the drill while it catches up, 3 blocks at a time with a short pause (about 3 blocks/s,
+under the public node's rate limit; testnet grows by about 0.5 blocks/s). A revocation anchored after the point it has
+read is seen once it gets there, so for a work order anchored days earlier, issue a fresh one before a long session.
+If the node fails for longer than the read retries cover, the gateway fails closed and the follower resumes 10 s later.

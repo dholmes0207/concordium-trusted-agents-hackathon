@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorkOrderSchema, workOrderHash, checkScope, resourceMatches, approvalDigest, consentText, approverCommitment, type WorkOrder,
-  makeBudget, parseAmount, budgetAsset, budgetMax, formatAmount, BudgetSchema, withReadRetry } from '../src/index.js';
+  makeBudget, parseAmount, budgetAsset, budgetMax, formatAmount, BudgetSchema, withReadRetry, isTransient } from '../src/index.js';
 
 const now = Math.floor(Date.now() / 1000);
 const wo: WorkOrder = {
@@ -81,4 +81,10 @@ test('read retry: promise reads survive a 502, streaming reads stay iterable, se
   assert.deepEqual(got, ['a', 'b']);
   await assert.rejects(client.sendAccountTransaction(), /502/);
   assert.equal(sends, 1);
+});
+
+test('node errors worth retrying: rate limits and gateway errors, not refusals', () => {
+  for (const m of ['Received HTTP status code 429', 'Received HTTP status code 502', 'UNAVAILABLE: no healthy upstream', 'RESOURCE_EXHAUSTED', 'Deadline exceeded'])
+    assert.equal(isTransient(new Error(m)), true, m);
+  for (const m of ['NOT_FOUND: account', 'INVALID_ARGUMENT', 'amount 4290 too large']) assert.equal(isTransient(new Error(m)), false, m);
 });

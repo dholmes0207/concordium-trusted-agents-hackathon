@@ -78,6 +78,9 @@ export class MandateIndex {
   }
 }
 
+const CATCH_UP_BATCH = Number(process.env.MGATE_CATCH_UP_BATCH ?? 3);
+const CATCH_UP_PAUSE_MS = Number(process.env.MGATE_CATCH_UP_PAUSE_MS ?? 250);
+
 /**
  * Polling chain source (default): asks the node for the last finalized height every `intervalMs`
  * and reads any new blocks by height. Detects a revocation within about one poll after the block
@@ -101,10 +104,20 @@ export async function pollingChainSource(host: string, port: number, intervalMs 
       let next = fromHeight ?? (await client.getConsensusStatus()).lastFinalizedBlockHeight;
       for (;;) {
         const tip = (await client.getConsensusStatus()).lastFinalizedBlockHeight;
+        // Catching up (e.g. after a restart): read up to CATCH_UP_BATCH blocks in parallel, then hand them over in order.
+        // One block at a time was barely faster than the chain grows (about 0.7 vs 0.5 blocks/s on testnet).
         while (next <= tip) {
-          const [hash] = await client.getBlocksAtHeight(next);
-          yield { height: next, hash: hash.toString(), events: await eventsOf(hash) };
-          next += 1n;
+          const end = next + BigInt(CATCH_UP_BATCH) - 1n < tip ? next + BigInt(CATCH_UP_BATCH) - 1n : tip;
+          const heights: bigint[] = [];
+          for (let h = next; h <= end; h++) heights.push(h);
+          const blocks = await Promise.all(heights.map(async (h) => {
+            const [hash] = await client.getBlocksAtHeight(h);
+            return { height: h, hash: hash.toString(), events: await eventsOf(hash) };
+          }));
+          for (const b of blocks) yield b;
+          next = end + 1n;
+          // Stay under the public node's rate limit: the gateway's own transactions (anchors, approvals) use it too.
+          if (next <= tip) await new Promise((r) => setTimeout(r, CATCH_UP_PAUSE_MS));
         }
         yield { heartbeat: true as const, height: tip };
         await new Promise((r) => setTimeout(r, intervalMs));

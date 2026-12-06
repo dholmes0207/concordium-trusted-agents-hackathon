@@ -12,7 +12,7 @@ import { toHex } from './canonical.js';
 
 /** Public nodes sometimes answer 502 / UNAVAILABLE for a moment. */
 export const isTransient = (e: unknown) =>
-  /\b(502|503|504)\b|UNAVAILABLE|unavailable|ECONNRESET|DEADLINE_EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
+  /\b(429|502|503|504)\b|UNAVAILABLE|unavailable|RESOURCE_EXHAUSTED|ECONNRESET|DEADLINE[ _]EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
 
 /** Retries a read-only call on transient node errors (never used for submitting a transaction). */
 export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400): Promise<T> {

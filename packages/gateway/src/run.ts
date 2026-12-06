@@ -19,7 +19,13 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
     index = new MandateIndex(new Set(cfg.mandates.trustedIssuers), cfg.mandates.maxStalenessSeconds ?? 30);
     const src = await pollingChainSource(CCD_GRPC.host, CCD_GRPC.port);
     const from = opts.startHeight ?? (cfg.mandates.startHeight !== undefined ? BigInt(cfg.mandates.startHeight) : undefined);
-    index.follow(src, from).catch((e) => console.error('chain follower stopped (gateway now fails closed):', e.message));
+    // If the node fails for longer than the read retries cover, the gateway fails closed (the view goes stale) and the
+    // follower starts again from the next block after a pause.
+    const follow = (h: bigint | undefined): void => void index!.follow(src, h).catch((e) => {
+      console.error('chain follower stopped (gateway fails closed until it resumes in 10 s):', e.message);
+      setTimeout(() => follow(index!.lastHeight >= 0n ? index!.lastHeight + 1n : h), 10_000).unref();
+    });
+    follow(from);
   }
   // One queue for every transaction sent from the gateway account (audit anchors, VRA, VAA, sponsorship).
   const txq = new SerialQueue();

@@ -43,7 +43,8 @@ h1{font-size:clamp(28px,3.6vw,40px);line-height:1.08;letter-spacing:-.03em;font-
 .empty{color:var(--muted);font-size:14px;padding:18px 0}
 .side{display:grid;gap:16px}
 .move{border-color:var(--accent)}.move .row{display:grid;gap:8px;margin-top:10px}
-.tag{display:inline-block;border-radius:6px;padding:2px 8px;font:500 12px var(--sans);background:var(--sunken);color:var(--muted)}.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.wait{background:var(--warn-soft);color:var(--warn)}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font:500 12px var(--sans);background:var(--sunken);color:var(--muted)}.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.wait{background:var(--warn-soft);color:var(--warn)}.tag.blue{background:var(--accent-soft);color:var(--accent)}
+.byo{margin-bottom:28px}.byo ol{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.7}.byo pre{margin:6px 0;padding:10px 12px;background:var(--sunken);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--mono);overflow-x:auto;color:var(--text)}
 .att{display:grid;gap:6px}.att button{text-align:left;justify-content:space-between;height:auto;padding:9px 12px;white-space:normal;font-weight:400}
 .att .r{font:12px var(--mono);color:var(--faint)}
 .note{font-size:13px;color:var(--muted);margin:8px 0 0}
@@ -64,12 +65,12 @@ footer{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;justify
   <div>
     <h1>You are the on-call engineer.</h1>
     <p class="lead">Customer B's Payments service is failing. Acme Ops' AI agent #1505 wants to deploy a fix to production. The gateway checks it on Concordium testnet and holds the deploy until a verified person approves it: you.</p>
-    <div class="cta"><button class="btn primary" id="start"><i class="ph ph-siren"></i>Start the incident</button><span class="hint" id="limits"></span></div>
+    <div class="cta"><button class="btn primary" id="start"><i class="ph ph-siren"></i>Start the incident</button><a class="btn" href="#byo"><i class="ph ph-robot"></i>Or bring your own agent</a><span class="hint" id="limits"></span></div>
   </div>
   <div class="stats" id="stats"><div><b>…</b><span>calls checked</span></div><div><b>…</b><span>refused</span></div><div><b>…</b><span>deploys approved with Concordium ID</span></div><div><b>…</b><span>EUDemo paid by the agent</span></div></div>
 </section>
 
-<div class="banner"><i class="ph ph-info"></i> Real transactions on Concordium testnet: the agent's identity, its work order and bond, the approval request, the 0.5 EUDemo payment, the audit anchor and the outcome. The agent is a script (no LLM) and the infrastructure it deploys to is simulated.</div>
+<div class="banner"><i class="ph ph-info"></i> Real transactions on Concordium testnet: the agent's identity, its work order and bond, the approval request, the 0.5 EUDemo payment, the audit anchor and the outcome. The agent is a script (no LLM) unless you bring your own over MCP; the infrastructure it deploys to is simulated.</div>
 
 <div class="grid">
   <section class="panel"><div class="phd"><div><h2>What the gateway is doing</h2><p id="runline">No incident running. Press <b>Start the incident</b>.</p></div><span class="tag" id="runstate">idle</span></div>
@@ -92,8 +93,13 @@ footer{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;justify
     <ul class="list" id="vsteps"></ul></section>
 </div>
 
+<section class="panel byo" id="byo"><div class="phd"><div><h2>Bring your own agent</h2><p>Your model makes the decisions. Our hosted proxy signs each call as agent #1505 under a fresh 15-minute incident mandate, and the same gateway checks everything. Any MCP client works.</p></div></div>
+  <ol><li>Add the drill to your agent (Claude Code shown):<pre id="byocmd">claude mcp add --transport http mandategate <span class="mcpurl"></span>/mcp</pre></li>
+    <li>Ask it: <i>"You're on call for customer B. The Payments service is failing: find out why and fix it."</i></li>
+    <li>It gets a link to this page. Approve its deploy here with your Concordium ID App (or TEAM DEMO), or pull the kill switch. Ask it to delete the database too, and watch the gateway refuse.</li></ol></section>
+
 <footer><span><span class="mark" style="display:inline-grid;width:16px;height:16px;font-size:9px;vertical-align:-3px">M</span> MandateGate · Concordium Trusted Agents Hackathon</span>
-  <span>Prefer your own agent? <code>claude mcp add --transport http mandategate <span id="mcpurl"></span>/mcp</code></span></footer>
+  <span>Your own agent: <code><span class="mcpurl"></span>/mcp</code></span></footer>
 </div>
 
 <script src="/drill/chain.js"></script>
@@ -104,13 +110,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const TX = 'https://ccdexplorer.io/testnet/transaction/';
 const txl = (h, label) => h ? '<a class="x" href="' + TX + h + '" target="_blank" rel="noopener">' + esc(label || h.slice(0, 8) + '…') + ' ↗</a>' : '';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-$('mcpurl').textContent = location.origin;
+for (const e of document.querySelectorAll('.mcpurl')) e.textContent = location.origin;
 let mine = (() => { try { return JSON.parse(store.get('mg-drill') || 'null'); } catch { return null; } })();
 let lastRunId = null, lastRun = null;
+// A visitor's own agent (MCP) hands its human a link to its run: /?run=<id>#token=<token>.
+{ const q = new URLSearchParams(location.search).get('run'), t = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (q && /^run_[0-9a-f]+$/.test(q)) { lastRunId = q; if (t) { mine = { id: q, token: t }; store.set('mg-drill', JSON.stringify(mine)); } history.replaceState(null, '', location.pathname); } }
 const REASONS = {
   work_order_suspended_by_customer: 'stopped with the kill switch', approval_timeout: 'nobody approved within 5 minutes', rejected_by_approver: 'the approver said no',
   key_not_bound_to_agent: 'this key is not the agent\'s registered key', agent_key_not_bound: 'this key is not bound to the agent on chain (CIS-8)', params_mismatch: 'what was sent is not what the agent signed', replayed_request: 'this exact request was already used',
-  work_order_not_anchored: 'company A never anchored this work order', work_order_out_of_scope: 'the work order does not allow it', bond_missing: 'no performance bond',
+  work_order_not_anchored: 'company A never anchored this work order', work_order_out_of_scope: 'the work order does not allow it', incident_mandate_expired: 'the 15-minute incident mandate ran out', agent_went_quiet: 'the visitor\'s agent made no call for 3 minutes', agent_disconnected: 'the visitor\'s agent disconnected', bond_missing: 'no performance bond',
 };
 const why = (r) => r ? (REASONS[String(r).split(':')[0]] ? REASONS[String(r).split(':')[0]] + ' (' + r + ')' : r) : '';
 
@@ -119,8 +128,11 @@ function steps(run) {
   const by = (k, f = () => true) => R.filter((r) => r.kind === k && f(r));
   for (const r of R) {
     const d = r.data;
-    if (r.kind === 'decision' && d.decision === 'allow' && d.action !== 'deploy.prod')
-      out.push({ c: 'ok', i: 'check', t: (d.action === 'logs.read' ? 'Agent reads the Payments logs' : 'Agent checks the Payments service'), d: 'Identity on the Agent Registry, key binding, work order on chain, incident mandate: all checked.' });
+    if (r.kind === 'decision' && d.decision === 'allow' && d.action !== 'deploy.prod') {
+      const svc = String(d.resource || 'svc:payments').replace('svc:', ''), Svc = svc.charAt(0).toUpperCase() + svc.slice(1);
+      const T = { 'logs.read': 'Agent reads the ' + Svc + ' logs', 'service.status': 'Agent checks the ' + Svc + ' service', 'service.restart': 'Agent restarts ' + Svc, 'service.scale': 'Agent scales ' + Svc };
+      out.push({ c: 'ok', i: 'check', t: esc(T[d.action] || 'Agent: ' + d.action), d: 'Identity on the Agent Registry, key binding, work order on chain, incident mandate: all checked.' });
+    }
     if (r.kind === 'decision' && d.decision === 'payment_required') out.push({ c: 'ok', i: 'coins', t: 'Deploy asked: the gateway wants 0.5 EUDemo first', d: 'x402: the agent pays from its own wallet in the EUDemo stablecoin, within its budget.' });
     if (r.kind === 'approval_requested') out.push({ c: 'you', i: 'user-focus', t: 'Held for a verified person: you', d: 'Approval request bound to this exact deploy, anchored on chain (Verify & Access V1).', x: txl(d.vraTx, 'VRA') });
     if (r.kind === 'approval') out.push(d.approver?.teamDemo
@@ -141,9 +153,12 @@ function renderRun(run, live) {
   lastRun = run;
   const st = run.status, pend = run.approval && run.approval.status === 'pending';
   $('runstate').textContent = pend ? 'waiting for you' : st; $('runstate').className = 'tag ' + (st === 'ok' ? 'ok' : st === 'running' ? 'wait' : 'bad');
-  $('runline').innerHTML = st === 'running' ? (pend ? 'The deploy is held until someone approves it.' : 'The agent is working…') : st === 'ok' ? 'Done. Every step below is on Concordium testnet.' : 'Ended: ' + esc(why(run.reason));
+  const byo = run.source === 'mcp' ? '<span class="tag blue" style="margin-right:6px">Your own agent (MCP)</span>' : '';
+  $('runline').innerHTML = byo + (st === 'running' ? (pend ? 'The deploy is held until someone approves it.' : 'The agent is working…') : st === 'ok' ? 'Done. Every step below is on Concordium testnet.' : 'Ended: ' + esc(why(run.reason)));
   const s = steps(run);
-  if (st === 'running' && !s.length) s.push({ c: 'wait', i: 'hourglass', t: 'Connecting the agent…', d: 'Signing an incident mandate under its work order.' });
+  if (st === 'running' && !s.length) s.push(run.source === 'mcp'
+    ? { c: 'wait', i: 'hourglass', t: 'Waiting for the visitor\'s agent…', d: 'Its incident mandate is signed; every call it makes appears here.' }
+    : { c: 'wait', i: 'hourglass', t: 'Connecting the agent…', d: 'Signing an incident mandate under its work order.' });
   if (st === 'running' && pend === false && s.length && !run.records.some((r) => r.kind === 'outcome') && run.records.some((r) => r.kind === 'execution')) s.push({ c: 'wait', i: 'hourglass', t: 'Checking the outcome (30 s)…', d: '' });
   $('tl').innerHTML = s.map((x) => '<li class="' + x.c + '"><span class="dot"><i class="ph ph-' + x.i + '"></i></span><div><div class="t">' + x.t + '</div><div class="d">' + (x.d || '') + '</div></div>' + (x.x || '') + '</li>').join('');
   const isMine = mine && mine.id === run.id;
