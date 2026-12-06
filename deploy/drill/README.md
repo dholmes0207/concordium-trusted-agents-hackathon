@@ -66,7 +66,10 @@ Each run costs customer B about 5 testnet transactions and the agent wallet 0.5 
 - `npx tsx packages/gateway/scripts/drill-uptime.ts https://<public origin>` checks `/healthz` through the public URL
   once a minute and writes `uptime.jsonl` in the data folder; `/status` shows the measured availability.
 - `npx tsx packages/gateway/scripts/drill-exercise.ts [rounds] [minutes]` runs our own test scenarios from the host
-  (TEAM DEMO approval with attacks, kill switch, an MCP agent that deploys, an MCP agent that is refused).
+  (TEAM DEMO approval with attacks, kill switch, an MCP agent that deploys, an MCP agent that is refused), and after
+  each round rewrites `test-log-live.md` in the data folder.
+- `npx tsx packages/gateway/scripts/drill-report.ts [since] [until] [--out file]` builds the test log from the data
+  folder: one row per run with its approval request, payment, audit anchor, bond outcome or kill switch linked.
 - Ended runs and attacks are kept in `drill-runs.jsonl` and `drill-attacks.jsonl` in the data folder.
 
 ## Self-hosting with a tunnel

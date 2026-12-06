@@ -5,9 +5,13 @@
 //   mcp      an MCP client drives #1505: reads, deploy, TEAM DEMO                  (pays 0.5 EUDemo)
 //   refuse   an MCP client reads, then asks for data_delete and a Billing restart (refused, no deploy)
 // A TEAM DEMO approval is recorded as such in the audit log; approving with a Concordium ID needs a person.
+// After each round it rewrites <data dir>/test-log-live.md (drill-report.ts) with every run since it started.
 //   npx tsx scripts/drill-exercise.ts [rounds=8] [minutes=16]
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildReport } from './drill-report.js';
 
 const BASE = 'http://127.0.0.1:7500';
 const rounds = Number(process.argv[2] ?? 8), minutes = Number(process.argv[3] ?? 16);
@@ -69,12 +73,23 @@ async function mcpRun(deploy: boolean) {
   } finally { await (c.transport as StreamableHTTPClientTransport).terminateSession().catch(() => undefined); await c.close(); }
 }
 
+const START = Date.now(), DATA = join(import.meta.dirname, '../../../.data/drill');
+function writeLog() {
+  try {
+    const { markdown } = buildReport({ dir: DATA, since: START - 60_000, until: Date.now() + 60_000, operatorOnly: false });
+    writeFileSync(join(DATA, 'test-log-live.md'), `# Incident Drill: test log from ${new Date(START).toISOString().slice(0, 16)} UTC\n\n` +
+      `Updated ${new Date().toISOString().slice(0, 16)} UTC by drill-exercise.ts (TEAM DEMO approvals, recorded as such in the audit log).\n\n${markdown}\n`);
+  } catch (e) { log('  log not written:', (e as Error).message); }
+}
+
 const SCENARIOS: Array<[string, () => Promise<void>]> = [['approve', () => pageRun(false)], ['mcp', () => mcpRun(true)], ['kill', () => pageRun(true)], ['refuse', () => mcpRun(false)]];
 for (let i = 0; i < rounds; i++) {
   const [name, fn] = SCENARIOS[i % SCENARIOS.length];
   const t0 = Date.now();
   log(`round ${i + 1}/${rounds}: ${name}`);
   try { await fn(); } catch (e) { log('  error:', (e as Error).message); }
+  await sleep(45_000); // bond outcome is recorded about 30 s after a deploy
+  writeLog();
   if (i < rounds - 1) await sleep(Math.max(60_000, minutes * 60_000 - (Date.now() - t0)));
 }
 process.exit(0);
