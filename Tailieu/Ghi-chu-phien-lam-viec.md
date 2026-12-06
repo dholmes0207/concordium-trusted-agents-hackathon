@@ -2,6 +2,13 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 0z. ✅ Kiểm on-chain ngay trong trình duyệt + trang chủ có Incident Drill (06/12, chiều)
+
+- Trang chủ: mục "Take the on-call seat" (Incident Drill, 0,5 EUDemo/deploy, link 3 giao dịch lượt thử thật); nút "Run the 20 checks in your browser".
+- `packages/gateway/src/evidence.ts`: 20 kiểm tra dùng chung cho `pnpm verify:testnet` (Node) và trang `dashboard/#/verify` (trình duyệt, gRPC-web tới node công khai). Tham số/kết quả contract mã hoá tay, không cần WASM schema; bundle `site/assets/verify-testnet.js` (~470 KB, build bằng `node packages/gateway/web/build.mjs`, phải commit lại khi sửa evidence.ts).
+- Kết quả CLI mới khớp từng dòng với bản cũ; trên GitHub Pages 20/20. 99 TS test (thêm test bộ giải mã anchor).
+- Lý do: giám khảo kiểm được bằng một đường link, không cần clone hay cài đặt.
+
 ## 0y. 🚧 Incident Drill: demo online cho giám khảo (06/12)
 
 - `pnpm drill` (cổng 7500): giám khảo là kỹ sư trực ca; agent #1505 chạy theo kịch bản dưới một uỷ quyền riêng mỗi lượt; duyệt bằng Concordium ID của họ hoặc TEAM DEMO (ghi rõ); kill switch dừng đúng lượt đó; 5 tấn công thật; kiểm agent bất kỳ; tự xác minh audit trong trình duyệt (`web/audit-verify.js`, đã đối chiếu với chain thật).
