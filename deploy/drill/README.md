@@ -9,7 +9,7 @@ approval pages. The gateway itself, the simulated infrastructure and the mandate
 | `gateway.config.json` | Gateway settings for the drill (EUDemo price, bond required, TEAM DEMO approvals on, no dashboard) |
 | `work-order.json`, `work-order.meta.json` | The drill's work order for agent #1505 and the block it was anchored in (public) |
 | `provider.json` | The provider record signed and anchored by the agents' owner (public) |
-| `test-log-2026-12-06.md`, `test-log-2026-12-06-evening.md`, `test-log-2026-12-06-night.md` | 8, 46 and 83 operator test runs on the self-hosted drill, every transaction linked |
+| `test-log-2026-12-06.md`, `test-log-2026-12-06-evening.md`, `test-log-2026-12-06-night.md` | 8, 46 and 84 operator test runs on the self-hosted drill, every transaction linked |
 
 No keys are in the repository.
 

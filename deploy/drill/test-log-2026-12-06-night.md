@@ -1,14 +1,14 @@
 # Incident Drill: operator test log, night of 6 to 7 Dec 2026
 
-The drill ran on our own machine behind a public tunnel, 16:59 to 23:50 UTC, through the same gateway that visitors use.
-`drill-exercise.ts` ran 83 scenarios, one every 5 minutes, rotating: drill page with two attacks and a TEAM DEMO approval,
+The drill ran on our own machine behind a public tunnel, 16:58 to 23:51 UTC, through the same gateway that visitors use.
+`drill-exercise.ts` ran 84 scenarios, one every 5 minutes after the first, rotating: drill page with two attacks and a TEAM DEMO approval,
 an agent over MCP that deploys, the kill switch, an agent over MCP that asks for out-of-scope actions. TEAM DEMO approvals
 are recorded as demo approvals in the audit log, with no ID proof. Same work order as the end of the evening
 (`wo_20261206_0849bc`); the follower stayed at the chain tip all night. The table is built by `drill-report.ts`.
 
-**Checked:** all 212 linked transactions were read back from a public testnet node at 23:50 UTC: finalized, none failed.
+**Checked:** all 214 linked transactions were read back from a public testnet node at 23:55 UTC: finalized, none failed.
 
-**Result:** 83 of 83 runs ended as expected, no node error, no restart. The payment-finalization fix from the evening
+**Result:** 84 of 84 runs ended as expected, no node error, no restart. The payment-finalization fix from the evening
 (commit `ea9e888`) held for all 43 paid deploys.
 
 ## Runs
@@ -98,7 +98,8 @@ are recorded as demo approvals in the audit log, with no ID proof. Same work ord
 | 23:34 | own agent (MCP) | `run_fda4997575` | `data.delete`, `service.restart` refused (`work_order_out_of_scope`); the agent left; run released | nothing sent |
 | 23:39 | drill page | `run_6bf59ee8af` | attack tamper refused (`params_mismatch`); attack inject refused (`work_order_out_of_scope`); approved with TEAM DEMO, paid, deployed; recorded healthy | [approval request](https://ccdexplorer.io/testnet/transaction/1cbccb0df032e30a4172aee15d5e419a6ab6f62f9669cfa53763b9c2f3df969c) · [payment 0.5 EUDemo](https://ccdexplorer.io/testnet/transaction/4c029d7bbd4abb11301f9475a3daf7d8697090bbeddb79972635c1e92cc96f17) · [audit anchor](https://ccdexplorer.io/testnet/transaction/8fe04d848df96f3a3d073104825d3868c989822335482cd55886b769cdcfc69b) · [bond outcome](https://ccdexplorer.io/testnet/transaction/f305a17720a9a22b335b45b77606c67d7be1859f7ad5fd53e095b47c5c45af2f) |
 | 23:44 | own agent (MCP) | `run_ce105905c6` | approved with TEAM DEMO, paid, deployed; recorded healthy | [approval request](https://ccdexplorer.io/testnet/transaction/9b140240c733fbdfc9e4e1efec4356f2f8f116536c29e32f3abdd51beca32717) · [payment 0.5 EUDemo](https://ccdexplorer.io/testnet/transaction/f268b1d5dc7fa3e8c27f3173bdef1e4ee53c53af409551f3544edcd615332d2b) · [audit anchor](https://ccdexplorer.io/testnet/transaction/67999165db8bd09289de0451a28a1b1520a6c500a4ea887975a715b609de00a3) · [bond outcome](https://ccdexplorer.io/testnet/transaction/e959ba5fbf72c4bccfcad4618c0bdf51f42bab2d09e0af7fc9bfed92070e7106) |
+| 23:49 | drill page | `run_d94bbe37de` | kill switch stopped the held deploy; nothing paid | [approval request](https://ccdexplorer.io/testnet/transaction/35a72cff13ffa33f2f1e5633cdfb6d7628122c99ac2f781ce373a2cbe511a34a) · [kill switch anchor](https://ccdexplorer.io/testnet/transaction/f6630f5fecaf77dc59d86469539c365e3c78db929d21a1a941efad34df2a1d71) |
 
-**Totals:** 83 runs (41 by an agent over MCP). 43 deploys approved and paid (21.5 EUDemo), 43 recorded healthy in the bond; 20 stopped by the kill switch with nothing paid; 44 of 44 attacks and 40 out-of-scope calls refused.
+**Totals:** 84 runs (41 by an agent over MCP). 43 deploys approved and paid (21.5 EUDemo), 43 recorded healthy in the bond; 21 stopped by the kill switch with nothing paid; 44 of 44 attacks and 40 out-of-scope calls refused.
 
-**Availability:** outside check of `/healthz` through the public URL once a minute: 409 of 409 up (100.0%), median 287 ms.
+**Availability:** outside check of `/healthz` through the public URL once a minute: 414 of 414 up (100.0%), median 288 ms.
