@@ -76,7 +76,7 @@
     ['overview', 'Overview', 'grid'], ['checks', 'Identity checks', 'shield'], ['bond', 'Performance bond', 'lock'],
     ['record', 'On-chain record', 'chain'], ['capabilities', 'Capabilities', 'tool'], ['verify', 'Check it yourself', 'term'],
   ];
-  const S = { checks: null, bond: null, bondErr: '' };
+  const S = { checks: null, bond: null, bondErr: '', ev: null };
 
   $('sw-' + ID).classList.add('on');
   for (const id of ['sw-1505', 'sw-1558']) $(id).href = $(id).getAttribute('href') + location.hash;
@@ -96,7 +96,7 @@
       chips: ['registry', 'bond', 'txs'], act: S.checks?.owner ? ext('https://ccdexplorer.io/testnet/account/' + S.checks.owner, 'Owner account') : '' }),
     capabilities: () => ({ desc: 'Skills declared in the A2A Agent Card. Risky ones wait for the engineer named in the work order.',
       chips: ['skills'], act: ext(A.card, 'Agent Card (JSON)') }),
-    verify: () => ({ desc: 'Two commands re-check everything from a public node. No wallet needed, nothing is spent.',
+    verify: () => ({ desc: 'Re-check everything from a public node, right here in your browser or with two commands. No wallet needed, nothing is spent.',
       chips: ['attacks'], act: ext('https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md', 'JUDGING.md', 'arrow-square-out', true) }),
   };
   const CHIP = {
@@ -113,6 +113,31 @@
   const tagFor = (s) => `<span class="tag ${s}">${s === 'ok' ? 'Passed' : s === 'bad' ? 'Failed' : 'Checking'}</span>`;
   const checksRows = (limit) => (S.checks ? S.checks.checks : Array(6).fill({ title: '…', detail: 'Checking…', state: 'wait', source: '' }))
     .slice(0, limit).map((c, i) => `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td><div class="t">${esc(c.title)}</div><div class="d">${esc(c.detail)}</div></td><td class="hide-sm"><span class="src">${esc(c.source)}</span></td><td>${tagFor(c.state)}</td></tr>`).join('');
+  // In-browser verify:testnet: the same checks as the CLI (packages/gateway/src/evidence.ts), bundled as ../assets/verify-testnet.js.
+  const evRows = () => S.ev.labels.map((label, i) => {
+    const r = S.ev.results[i];
+    const d = r ? esc(r.detail) + (r.link ? ` · <a href="${r.link}">CCDExplorer ↗</a>` : '') : (S.ev.error ? 'Not run' : 'Reading the node…');
+    return `<tr><td class="idx">${String(i + 1).padStart(2, '0')}</td><td><div class="t">${esc(r?.label || label)}</div><div class="d">${d}</div></td><td>${tagFor(r ? (r.ok ? 'ok' : 'bad') : S.ev.error ? 'bad' : 'wait')}</td></tr>`;
+  }).join('');
+  const evSummary = () => {
+    if (!S.ev) return '';
+    const done = S.ev.results.filter(Boolean), bad = done.filter((r) => !r.ok).length;
+    if (S.ev.error) return `<span class="tag bad">Could not load: ${esc(S.ev.error)}</span>`;
+    if (S.ev.running) return `<span class="tag wait">${done.length} of ${S.ev.labels.length} checked</span>`;
+    return `<span class="tag ${bad ? 'bad' : 'ok'}">${done.length - bad} of ${done.length} passed</span> <span class="note">at ${S.ev.at.toLocaleTimeString()}</span>`;
+  };
+  async function runEvidence() {
+    if (S.ev?.running) return;
+    S.ev = { running: true, results: [], labels: S.ev?.labels || Array(20).fill('…'), error: '' };
+    const show = () => { if (route() === 'verify') render(); };
+    show();
+    try {
+      const m = await import('../assets/verify-testnet.js');
+      S.ev.labels = m.labels(); show();
+      await m.run((i, r) => { S.ev.results[i] = r; show(); });
+    } catch (e) { S.ev.error = String(e.message || e).slice(0, 120); }
+    S.ev.running = false; S.ev.at = new Date(); show();
+  }
   const txRows = () => A.txs.map(([kind, step, h, what]) => {
     const [icon, tag] = kind === 'Bond' ? ['lock', 'wait'] : kind === 'Payment' ? ['coins', 'ok'] : ['key', 'blue'];
     return `<tr><td><div class="txname"><span class="txico">${ico(icon)}</span><div><div class="t">${esc(step)}</div><div class="d">${esc(what)}</div></div></div></td>` +
@@ -196,6 +221,9 @@
           return `<div class="skill"><span class="id">${esc(s.id)}</span><b>${esc(s.name || s.id)}</b><p>${esc(s.description)}</p><div><span class="tag ${c}">${l}</span></div></div>`;
         }).join('') || '<p class="note">Loading the Agent Card…</p>'}</div></section>`,
     verify: () => `
+      <section class="panel s12"><div class="phd wrap"><div><h2>Run the ${S.ev?.labels.length || 20} checks here</h2><p>The same code as <code>pnpm verify:testnet</code>, bundled for your browser. It reads Concordium's public testnet node over gRPC-web: no wallet, no keys, nothing sent.</p></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${evSummary()}<button class="btn sm" type="button" data-run-ev ${S.ev?.running ? 'disabled' : ''}>${S.ev?.running ? 'Checking…' : S.ev ? 'Run again' : 'Run the checks'}</button></div></div>
+        ${S.ev ? `<table><thead><tr><th>#</th><th>On chain</th><th>Status</th></tr></thead><tbody>${evRows()}</tbody></table>` : ''}</section>
       <section class="panel s5"><div class="phd"><div><h2>Two commands</h2><p>No wallet, nothing spent.</p></div><a class="act" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md ↗</a></div>
         <div style="display:grid;gap:12px">
           <div class="cmd"><div class="r"><code>pnpm verify:testnet</code><button class="copy" type="button" data-copy="pnpm install && pnpm verify:testnet">Copy</button></div><p>Re-checks 20 facts on chain from a public node: ownership, work order anchors, approval proofs, the x402 payments (CCD and the EUDemo stablecoin), the audit anchor and this bond contract.</p></div>
@@ -241,7 +269,8 @@
     });
   }
   let last = route();
-  window.addEventListener('hashchange', () => { const r = route(); render(); if (r !== last) { window.scrollTo(0, 0); last = r; } });
+  $('view').addEventListener('click', (e) => { if (e.target.closest('[data-run-ev]')) runEvidence(); });
+  window.addEventListener('hashchange', () => { const r = route(); render(); if (r === 'verify' && !S.ev) runEvidence(); if (r !== last) { window.scrollTo(0, 0); last = r; } });
 
   async function load() {
     S.checks = null; S.bond = null; S.bondErr = ''; render();
@@ -250,6 +279,7 @@
   }
   $('recheck').addEventListener('click', load);
   load();
+  if (route() === 'verify') runEvidence();
 })();
 </script>
 </body>

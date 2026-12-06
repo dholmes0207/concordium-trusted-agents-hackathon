@@ -24,5 +24,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await bundle(new URL('./approve.ts', import.meta.url).pathname, new URL('../dist-web/approve.js', import.meta.url).pathname);
   await bundle(new URL('./onboard.ts', import.meta.url).pathname, new URL('../dist-web/onboard.js', import.meta.url).pathname);
   await bundle(new URL('./login-id.ts', import.meta.url).pathname, new URL('../dist-web/login-id.js', import.meta.url).pathname);
-  console.log('built dist-web/approve.js, dist-web/onboard.js, dist-web/login-id.js');
+  // The public site's in-browser verify:testnet (GitHub Pages serves site/ as is, so the bundle is committed).
+  await bundle(new URL('./verify-testnet.ts', import.meta.url).pathname, new URL('../../../site/assets/verify-testnet.js', import.meta.url).pathname);
+  console.log('built dist-web/approve.js, dist-web/onboard.js, dist-web/login-id.js, site/assets/verify-testnet.js');
 }
