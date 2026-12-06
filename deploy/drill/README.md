@@ -53,7 +53,7 @@ and its healthy outcome recorded in the bond contract
 ([716c9cab…](https://ccdexplorer.io/testnet/transaction/716c9cab26eedb8f52306f4d460f5eaedbb850a8379d8af61a9ce18cd97476da)).
 
 ## Limits
-One run at a time (page or MCP), at least 45 s apart, 40 per day, 4 per hour per visitor; 30 attacks per hour per
+One run at a time (page or MCP), at least 45 s apart, 40 per day, 4 per hour per visitor (our own tests from the host do not count towards these); 30 attacks per hour per
 visitor. MCP: 20 open sessions, 40 tool calls per run, 600 requests per hour per visitor; a run whose agent makes no
 call for 3 minutes, or disconnects, ends so it does not hold the drill.
 Each run costs customer B about 5 testnet transactions and the agent wallet 0.5 EUDemo.

@@ -1,12 +1,12 @@
 // Operator test runs for the drill, from the host itself (counted as "our tests" on /status, never as visitors).
-// Rotates four scenarios, one every `minutes` (default 16, under the 4 runs per hour per address limit):
+// Rotates four scenarios, one every `minutes` (default 16; runs from the host do not count towards the visitors' limits):
 //   approve  page run, two attacks while the deploy is held, then TEAM DEMO        (pays 0.5 EUDemo)
 //   kill     page run, kill switch while the deploy is held                       (pays nothing)
 //   mcp      an MCP client drives #1505: reads, deploy, TEAM DEMO                  (pays 0.5 EUDemo)
 //   refuse   an MCP client reads, then asks for data_delete and a Billing restart (refused, no deploy)
 // A TEAM DEMO approval is recorded as such in the audit log; approving with a Concordium ID needs a person.
 // After each round it rewrites <data dir>/test-log-live.md (drill-report.ts) with every run since it started.
-//   npx tsx scripts/drill-exercise.ts [rounds=8] [minutes=16]
+//   npx tsx scripts/drill-exercise.ts [rounds=8] [minutes=16] [log since, ISO time; default now]
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ async function mcpRun(deploy: boolean) {
   } finally { await (c.transport as StreamableHTTPClientTransport).terminateSession().catch(() => undefined); await c.close(); }
 }
 
-const START = Date.now(), DATA = join(import.meta.dirname, '../../../.data/drill');
+const START = process.argv[4] ? Date.parse(process.argv[4]) : Date.now(), DATA = join(import.meta.dirname, '../../../.data/drill');
 function writeLog() {
   try {
     const { markdown } = buildReport({ dir: DATA, since: START - 60_000, until: Date.now() + 60_000, operatorOnly: false });

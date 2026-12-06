@@ -259,8 +259,9 @@ export async function startDrill(o: DrillOptions) {
     if (current) return { code: 409, error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' };
     const last = runs[runs.length - 1];
     if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return { code: 429, error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) };
-    if (runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' };
-    if (!hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
+    // Our own tests from the host (operator) pay from our wallets and do not use up the visitors' daily or hourly runs.
+    if (!operator && runs.filter((r) => !r.operator && Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' };
+    if (!operator && !hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
     const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, operator, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
     runs.push(run); if (runs.length > 200) runs.shift();
     current = run;
