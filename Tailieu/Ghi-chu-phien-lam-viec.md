@@ -2,6 +2,14 @@
 
 > Ghi chú ngắn để tiếp tục công việc ở phiên sau. **Bản mới nhất: `Tong-hop-sau-W6.md` (v5, 20/11)**; chi tiết thiết kế L1–L4 vẫn ở `Tong-hop-sau-W4.md`.
 
+## 1a. ✅ Bring your own agent (MCP) + lộ trình mainnet có ngày (06/12, chiều)
+
+- **Lộ trình mainnet** (`docs/path-to-production.md`): mốc M0–M5 có ngày, chạy thử kín trên mainnet 03/2027 với giới hạn (phiếu ≤ 7 ngày, chi ≤ €20, cọc ≤ €500, bồi thường ≤ €50/deploy hỏng, ≤ 50 thao tác/ngày); đọc thật từ node mainnet: registry `<10082,0>`/`<10081,0>`, phí €1/50.000 NRG; chi phí ≈ €0,08/deploy (≈ €0,03 nếu gộp). Đã cập nhật ô "Your path to mainnet" trong `Nop-bai-Checkpoint2.md`.
+- **Bring your own agent**: drill có `/mcp` (Streamable HTTP). Giám khảo: `claude mcp add --transport http mandategate <origin>/mcp`, rồi bảo agent sửa sự cố Payments. Model của họ quyết định; server ký với tư cách #1505 dưới uỷ quyền 15 phút; deploy bị giữ → agent đưa link trang drill cho người duyệt; mỗi lệnh trả lời trong 20 s, deploy đang giữ thì gọi `deploy_result`. Lượt tự kết thúc khi agent im 3 phút hoặc ngắt kết nối.
+- Thử trên testnet bằng MCP client: đọc được; `data_delete` và restart billing bị chặn; deploy + kill switch (neo 9f8fe9fc…, không trả tiền); deploy + TEAM DEMO (trả 6954173a…, neo 083b77f3…, kết quả healthy vào cọc 716c9cab…). Script: `packages/gateway/scripts/drill-mcp-smoke.ts`.
+- **Sửa bộ theo dõi chain**: trước đọc 0,7 block/s (testnet tăng 0,5 block/s) nên gần như không bắt kịp sau khi khởi động lại. Giờ đọc 3 block/lô + nghỉ 250 ms (≈ 3 block/s, không bị 429); lỗi node thì chạy lại sau 10 s thay vì dừng hẳn; 429 và "Deadline exceeded" được coi là lỗi tạm thời. 100 TS test.
+- Lưu ý host: sau mỗi lần khởi động lại, bộ theo dõi đọc lại từ block neo phiếu drill (06/12); phiếu được thấy ngay nên drill vẫn chạy, nhưng thu hồi mới sẽ thấy trễ cho tới khi bắt kịp. Trước buổi chấm có thể phát hành phiếu drill mới (cần bạn duyệt giao dịch).
+
 ## 0z. ✅ Kiểm on-chain ngay trong trình duyệt + trang chủ có Incident Drill (06/12, chiều)
 
 - Trang chủ: mục "Take the on-call seat" (Incident Drill, 0,5 EUDemo/deploy, link 3 giao dịch lượt thử thật); nút "Run the 20 checks in your browser".
