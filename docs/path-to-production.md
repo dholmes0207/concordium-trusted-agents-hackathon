@@ -1,7 +1,9 @@
 # Path to production
 
-> What it would take to run MandateGate on mainnet in front of real users. Winners can apply to
-> Concordium's Grants Program, so this page also serves as the outline of a grant plan.
+> What it would take to run MandateGate on mainnet in front of real users, with dates. Winners can apply to
+> Concordium's Grants Program, so this page is also the outline of a grant plan.
+> Dates are our targets as of 6 Dec 2026. Rows that depend on Concordium say which release they wait for,
+> and Concordium's own roadmap dates can move.
 
 ## 1. Target users and market
 
@@ -14,79 +16,123 @@
   expectations such as EU AI Act Article 12 push towards logs a third party can verify.
 - **How we differ:** policy engines and approval bots inside the agent stack are trusted by the side that
   runs them. MandateGate moves the checks to the customer's side and makes identity, mandate, approval,
-  payment and records verifiable on a public chain, without changing the agent.
+  payment, money at stake and records verifiable on a public chain, without changing the agent.
 
-## 2. Current state (hackathon, testnet)
+## 2. Where we are (6 Dec 2026, testnet)
 
-**Works end to end on testnet** (see [concordium-integration.md](concordium-integration.md)):
-agent #1505 with badge and CIS-8 key; signed requests; anchored, revocable work orders with a fail-closed
-chain follower; approval with Verify & Access V1 from the Browser Wallet; x402 payments from the agent's
-wallet within a work-order budget, settled after approval; hash-chained audit anchored before each level-2
-action, every 5 minutes and at shutdown; Claude Code as the agent; 48 automated tests.
+Works end to end on Concordium testnet, each step checkable from a public node
+([20 checks in your browser](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify),
+or `pnpm verify:testnet`; details in [concordium-integration.md](concordium-integration.md)):
 
-**Mocked or simplified:**
+- **Identity:** agents #1505 and #1558 in the Agent Registry with the Verified by Concordium badge; every call signed
+  with a CIS-8-bound EVM key; a provider record anchored by the owner account and confirmed by a verified person.
+- **Mandate:** signed work orders anchored on chain, revocable at any block, narrowing delegations to a sub-agent,
+  a fail-closed chain follower.
+- **Approval:** Verify & Access V1 from the Browser Wallet or the ID App, bound to the action digest; a work order can
+  name the one engineer allowed to approve (name revealed to the customer's gateway only).
+- **Payment:** x402 in the EUDemo stablecoin (a protocol-level token); the agent wallet holds no CCD, the customer
+  sponsors the fee.
+- **Money at stake:** our bond contract `<13261,0>` checks the Agent Registry owner before it accepts a bond and pays
+  the customer when a deploy turns out unhealthy.
+- **Records:** hash-chained audit anchored before each privileged action; customer dashboard with five roles and
+  sign-in with the ID App; a kill switch.
+- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 99 TypeScript tests and 7 contract tests in
+  CI; 17 attacks refused (`pnpm attacks`).
 
-| Area | Hackathon | Production |
+## 3. Mainnet facts we checked
+
+| Fact | Value | How we know |
 |---|---|---|
-| Customer infrastructure | A real local Kubernetes cluster (kind) driven through `k8s-ops` (kubectl: logs, rollout restart, scale, set image with rollback); `mock-ops` remains for tests | Kubernetes API with a least-privilege service account, plus CI/CD and cloud adapters |
-| Company identity | Provider record: the owner account signs and anchors (`MGATE-PROV`) "Acme Ops operates #1505, #1558"; a verified person confirms it with the ID App. The business-name proof (`legalName` from a business identity) is implemented, but the testnet business identity provider requires KYB with real company documents, so it was not obtained | Agents owned by an account created from the company's business identity, with `legalName`/LEI proved at onboarding and required by the gateway |
-| Approval display | The wallet does not show the request context; the gateway's page shows the action | ID App or wallet support for displaying `ContextString`; approval page served by the provider and cross-checked |
-| Approver binding | Salted commitment to the approver in the work order: account credential (wallet) or first and last name (ID App); without one, any verified adult may approve | Approver lists per customer (several commitments), rotation, and break-glass rules |
-| Keys | Files in `~/ccd-keys` (mode 600) | HSM / KMS for the gateway and agent keys; separate hot wallet with a small balance for x402 |
-| Dashboard | Customer B's live dashboard with kill switch, served on 127.0.0.1 without login | Single sign-on and roles for the customer's operators |
-| Storage and scale | One gateway process, JSON-lines files | Database, several gateway replicas sharing one transaction queue per account |
-| Chain access | Public testnet gRPC and the hosted Agent Registry MCP | Own node(s) plus the hosted services as fallback; monitoring of chain lag |
-| Agent | HolmesGPT (main demo) and Claude Code, both unchanged | Other MCP agents; A2A where needed |
+| Agent Registry on mainnet | CIS-8004 `<10082,0>`, CIS-8 `<10081,0>` | Read from a mainnet node (`GetInstanceInfo`), 6 Dec 2026 |
+| Fee rate on mainnet | €1 per 50,000 NRG (€0.00002 per NRG), paid in CCD at the current rate | Mainnet chain parameters (`euroPerEnergy`), 6 Dec 2026 |
+| Energy per transaction | The protocol charges the same energy on both networks; we measured ours on testnet (table in section 7) | Our own testnet transactions |
+| Agent registration | Sponsored by Concordium's sponsor service, so a provider needs no CCD to register | Workshops 2 and 3 |
+| Business identity | Global FinReg issues company identities (legal name, country, business number, LEI) to the Browser Wallet and the ID App | Concordium team on Discord, 3 Dec 2026 |
+| Euro stablecoin | EURQ (MiCA-licensed) planned on mainnet for December 2026 | Concordium roadmap, Workshop 3 |
 
-## 3. Mainnet readiness gaps
+## 4. Roadmap
 
-| Area | Gap | Plan |
+| By | Milestone | What ships | Waits for | Done when |
+|---|---|---|---|---|
+| 31 Dec 2026 | **M0. Testnet hardening** | Incident Drill hosted for anyone to try; external review of our envelope, digest and anchor formats; gateway packaged as a container with a Helm chart; EURQ on testnet next to EUDemo | — | A stranger can run the drill and `verify:testnet` passes from the hosted page |
+| 31 Jan 2027 | **M1. Mainnet identity and contract** | Agents registered on the mainnet registry `<10082,0>` by an account created from the provider's Global FinReg business identity; gateway requires the `legalName`/LEI proof at onboarding; bond contract reviewed by an independent auditor, then deployed on mainnet with caps (section 5); approval through Human Consent Request when it ships, Verify & Access V1 until then | Human Consent Request (in testing) | `verify:mainnet` (same checks, mainnet addresses) passes against our own pilot agents |
+| 28 Feb 2027 | **M2. Keys out of files** | Gateway and agent keys in a KMS or an MPC custodian such as Dfns; agent key in Concordium Signer once it ships; x402 hot wallet with a balance limit; company account as a multi-signature account | Concordium Signer (planned Feb 2027) | No signing key is readable by the gateway process |
+| 31 Mar 2027 | **M3. Closed mainnet pilot** | One provider and one customer, on a real cluster, within the limits in section 5; prices and budgets in EURQ; payments settled in one batch per day | EURQ on mainnet | 30 days of pilot with every privileged action approved, paid, anchored and checkable |
+| 30 Jun 2027 | **M4. Money held by the protocol** | Bonds and work-order budgets in Protocol-Level Locks instead of our contract; Verify & Pay for agents; dispute step before a payout above a threshold (a second verdict from the provider's own health check); gateway replicas with a database and our own nodes | Protocol-Level Locks (planned Jan 2027), Verify & Pay | A failed deploy pays the customer from a protocol lock |
+| H2 2027 | **M5. General availability** | Self-hosted gateway package, provider onboarding tool, adapters for CI/CD and cloud APIs besides Kubernetes, SSO for the customer's operators | — | Three paying customer environments |
+
+If a Concordium release slips, the milestone ships with the current component (V&A V1 instead of Human Consent Request,
+KMS instead of Concordium Signer, our bond contract instead of Protocol-Level Locks) and swaps it in later; each
+integration lives in one module (`agents.ts`, `verifier.ts`, `payments.ts`, `bonds.ts`, `chain.ts`).
+
+## 5. Limits for the mainnet pilot (M3)
+
+Chosen by us to keep the first real money small and every failure cheap:
+
+| Limit | Value |
+|---|---|
+| Parties | One provider, one customer, one cluster |
+| Actions | Read-only actions plus restart, scale and deploy to named services; delete and data actions stay out of scope |
+| Work order | At most 7 days; one named approver (or a list of up to 3) required for every level-2 action |
+| Spending | At most €20 of EURQ per work order for x402 prices |
+| Bond | At most €500 per work order; at most €50 paid to the customer per failed deploy |
+| Volume | At most 50 privileged actions per day |
+| Failure mode | Fail closed: if the chain view is stale, the anchor fails or the approval is missing, nothing runs |
+| Exit | The customer's kill switch, or the provider's revocation, stops the work order within one block |
+
+## 6. Gaps between the hackathon build and production
+
+| Area | Hackathon | Production (milestone) |
 |---|---|---|
-| Identity | Testnet identity provider; owner account confirmed by its own signature and anchor, not yet by a business identity | Real identity providers on mainnet; move the agents to an account created from the provider's business identity; require the `legalName`/LEI proof at onboarding |
-| Keys and custody | Plain key files | KMS/HSM signing for gateway sponsorship and anchors; agent key in the provider's KMS; x402 wallet with balance limits |
-| Payments | EUDemo stablecoin (testnet PLT) for prices and budgets; the agent wallet needs no CCD; sponsorship fee observed around 8.5 test CCD per payment, paid by the customer | Same code with a regulated euro PLT on mainnet (EURR, EURQ); measure real mainnet fees (pegged to EUR cents) and price per action from that; settle in batches per work order so one fee covers many actions |
-| Performance bond | Our contract `<13261,0>` holds the provider's CCD per work order, checks the Agent Registry owner, pays the customer per unhealthy deploy and returns the rest; the customer's gateway alone records outcomes (the contract trusts the customer's verdict, capped by `slash_per_failure` and by the bond) | Disputes: an arbiter or a second verdict (for example the provider's own check) before a payout above a threshold; bonds in a PLT stablecoin; when Protocol-Level Locks ship, lock the bond at protocol level instead of in our contract; independent audit of the contract before mainnet |
-| Revocation latency | About 15 s after finality | Own node close to the gateway, streaming finalized blocks; optional pre-flight revocation check for level-2 actions |
-| Availability | Gateway fails closed when the chain view is stale | Two nodes, alerts on lag, documented emergency mode decided by the customer (still fail closed by default) |
-| Compliance and privacy (GDPR, EU AI Act) | Audit records stay off chain; only hashes are anchored | Retention policy for audit files, data-processing agreement between A and B, mapping to Article 12 record-keeping |
-| Security review | No external review | Review of envelope, digest and anchor formats; penetration test of the gateway; fuzzing of the MCP surface |
-| Dependencies on Concordium roadmap | Agent Registry, Verify & Access V1 and x402 package are new | Track releases; adopt Protocol-Level Locks (announced for January 2027) for budgets held on chain |
+| Company identity | Provider record signed and anchored by the owner account, confirmed by a verified person; the business-name proof is implemented, but the testnet business identity needs real company documents | Agents owned by a Global FinReg business account, `legalName`/LEI required (M1) |
+| Approval | V&A V1; the wallet does not show the request context, so our page shows the action and recomputes its digest | Human Consent Request, which shows the context in the wallet (M1) |
+| Approver binding | Salted commitment to one approver in the work order | Approver lists, rotation and break-glass rules (M1) |
+| Keys | Files with mode 600, or hosting secrets for the hosted drill | KMS, then Concordium Signer; multi-signature company account (M2) |
+| Payments | EUDemo on testnet; one sponsored transfer per action | EURQ; one settlement per day per work order (M3) |
+| Bond | Our contract trusts the customer's verdict, capped per failure and by the bond | Independent audit (M1); dispute step and Protocol-Level Locks (M4) |
+| Storage and scale | One gateway process, JSON-lines files | Database, replicas sharing one transaction queue per account (M4) |
+| Chain access | Public nodes and the hosted Agent Registry services | Our own nodes, the hosted services as fallback, alerts on chain lag (M4) |
+| Compliance and privacy (GDPR, EU AI Act) | Audit records stay off chain, only hashes are anchored; no personal data stored, only salted hashes | Retention policy, data-processing agreement between provider and customer, mapping to Article 12 (M3) |
+| Security review | Internal tests and `pnpm attacks` | External review of formats (M0) and of the contract (M1); penetration test of the gateway (M3) |
 
-## 4. Milestones (after the hackathon)
+## 7. Costs per privileged action on mainnet
 
-| Milestone | Scope | Timeline |
-|---|---|---|
-| M1: production-grade gateway | HolmesGPT integration, ID App approval, KMS keys, database, own node, external review of formats | Q1 2027 |
-| M2: pilot | One provider and one customer on mainnet with real Kubernetes adapters and business identities | Q2 2027 |
-| M3: mainnet launch | Self-hosted gateway package, onboarding tool for providers, dashboard over the audit anchors | H2 2027 |
+Energy measured from our own testnet transactions; euros at the mainnet rate of €0.00002 per NRG.
 
-## 5. Business model and costs
+| Transaction (who pays) | Energy (NRG) | Mainnet cost | Frequency |
+|---|---|---|---|
+| Approval request, VRA (customer's gateway) | 547 | €0.011 | Per approved action |
+| Approval verified, VAA (customer's gateway) | 547 | €0.011 | Per approved action |
+| x402 payment in a PLT, sponsored (customer) | 791 | €0.016 | Per action today; per day when batched |
+| Audit anchor before execution (customer's gateway) | 536 | €0.011 | Per action today; one per burst when batched |
+| Outcome recorded in the bond (customer's gateway) | 1,483 | €0.030 | Per bonded deploy; per day when batched |
+| Work order anchor, sponsored (provider) | 662 | €0.013 | Once per work order |
+| Bond posted, with the Agent Registry check (provider) | 2,341 | €0.047 | Once per work order |
+| Bond released (customer, or anyone after expiry) | 1,373 | €0.027 | Once per work order |
 
-- **Revenue:** licence or subscription for the gateway per customer environment; optional hosted
-  verification and dashboard; the x402 price per privileged action can be kept by the customer or the operator.
-- **On-chain costs per level-2 action**, measured on testnet from our own transactions (energy is what the protocol
-  charges; mainnet converts energy to CCD at a rate pegged to the euro, so the euro cost per action is stable):
+- **Today:** about 3,900 NRG, **€0.08 per approved deploy**, plus €0.09 once per work order.
+- **With batching** (daily settlement, one anchor per burst, outcomes recorded once a day; 10 deploys a day): about
+  1,400 NRG, **€0.03 per deploy**, of which the two proofs (VRA, VAA) are most.
+- Read-only actions cost nothing beyond the periodic audit anchor (€0.011 every 5 minutes while the gateway is busy).
+- Because fees are pegged to the euro, these costs do not move with the CCD price.
 
-  | Transaction (who pays) | Energy (NRG), measured | Test CCD, measured | Needed on mainnet? |
-  |---|---|---|---|
-  | Approval request, VRA (gateway) | 547–549 | 4.48–4.57 | Yes: binds the approval to the action |
-  | Approval verified, VAA (gateway) | 547–549 | 4.48–4.58 | Yes: the accountable record of who approved |
-  | x402 payment, sponsored (gateway as sponsor) | 635 | ≈ 5.2 | Batch: one settlement per work order or per day |
-  | Audit anchor before execution (gateway) | 524–535 | 4.38–4.44 | Yes, but one anchor can cover a burst of actions |
-  | Bond posted, with the Agent Registry check (company A, once per work order) | 2,341 | 22.8 | Once per work order, shared by all its actions |
-  | Outcome recorded in the bond (gateway, per bonded action) | measured in the live demo | | Yes for deploys; could be batched per work order |
-  | Bond released (customer, or anyone after expiry) | measured: one update | | Once per work order |
-  | Work order / revocation / provider record (company A, often sponsored) | 531–664 | 4.25 or sponsored | Once per work order |
+## 8. Business model
 
-  Today about **2,270 NRG per privileged action** (four transactions), more than the 0.5 CCD price, which is why the
-  price is a stake rather than revenue. With batched settlement and one anchor per burst the floor is the two proofs
-  (VRA, VAA) plus a shared anchor, about **1,100–1,650 NRG**; level-0/1 actions add nothing beyond periodic anchors.
-  Agent registration and key binding are one-off (2,100–2,800 NRG each).
+- **Revenue:** a subscription for the gateway per customer environment (self-hosted or hosted), priced per number of
+  agents; optional hosted verification and dashboard.
+- **x402 price per privileged action:** a stake the customer keeps, not our revenue; it makes a runaway agent cost its
+  provider money before the bond is touched.
+- **Unit economics:** on-chain cost stays under €0.10 per approved deploy (section 7), small next to the cost of a
+  bad production deploy or an engineer's time to review it.
 
-## 6. Risks
+## 9. Risks
 
-- Wallets may not display the consent context soon; mitigated by the provider-side page and ID App.
-- Providers may resist a customer-side gateway; mitigated because the agent needs no change and the
-  provider gains a selling point.
-- New Concordium components may change their formats; mitigated by keeping each integration in one module
-  (`agents.ts`, `verifier.ts`, `payments.ts`, `chain.ts`).
+- **Concordium releases slip** (Human Consent Request, Concordium Signer, EURQ, Protocol-Level Locks): every milestone
+  ships with the current component and swaps the new one in later (section 4).
+- **Wallets do not show the approval context soon:** our approval page recomputes the action digest in the browser;
+  Human Consent Request removes the gap.
+- **Providers resist a customer-side gateway:** the agent needs no change, and the provider gains a selling point
+  ("our agent carries a bond and a public record").
+- **The customer's verdict decides payouts from the bond:** capped per failure and per bond in the pilot; a dispute
+  step with a second verdict before larger payouts (M4).
+- **New formats change:** each integration is one module, covered by tests and by `verify:testnet`.

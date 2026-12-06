@@ -68,7 +68,17 @@ Live agent verification page: https://dholmes0207.github.io/concordium-trusted-a
 ```text
 Full plan: https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/path-to-production.md
 
-Users: managed-service providers whose AI agents operate customer systems, and the customers who must allow it (the customer runs the gateway). Steps to mainnet: keys in KMS/HSM and a small hot wallet for x402; own Concordium nodes for revocation and anchoring; agents owned by an account created from the provider's business identity, with legal name/LEI proved at onboarding and real identity providers for approvers; ID App approvals showing the consent text; Kubernetes API with least-privilege service accounts; database and replicas instead of JSON files; external review of the envelope, digest and anchor formats. Milestones: production-grade gateway (Q1 2027), pilot with one provider and one customer on mainnet (Q2 2027), self-hosted product (H2 2027). Costs per privileged action are a few fee-pegged transactions (approval request, approval record, payment sponsorship, audit anchor).
+Users: managed-service providers whose AI agents operate customer systems, and the customers who must allow it (the customer runs the gateway and pays the fees; the provider posts the bond).
+
+Dated plan (targets as of 6 Dec 2026):
+- Dec 2026, testnet hardening: hosted Incident Drill, external review of our envelope/digest/anchor formats, gateway as a container + Helm chart, EURQ on testnet.
+- Jan 2027, mainnet identity and contract: agents on the mainnet Agent Registry <10082,0> (registration is sponsored), owned by an account from the provider's Global FinReg business identity with legal name/LEI required; bond contract independently audited, then deployed with caps; Human Consent Request for approvals when it ships.
+- Feb 2027, keys out of files: KMS, then Concordium Signer for the agent key; multi-signature company account.
+- Mar 2027, closed mainnet pilot: one provider, one customer, one cluster; EURQ prices with daily settlement; limits: work orders up to 7 days, up to EUR 20 of spending and a EUR 500 bond per work order, up to EUR 50 paid per failed deploy, 50 privileged actions a day, fail closed.
+- Jun 2027: bonds and budgets in Protocol-Level Locks, Verify & Pay, a dispute step before larger payouts.
+- H2 2027: self-hosted product with onboarding and CI/CD/cloud adapters.
+
+Costs: energy measured on testnet, priced at the mainnet rate (EUR 1 per 50,000 NRG): about EUR 0.08 per approved deploy today, about EUR 0.03 with batching, plus EUR 0.09 once per work order. Fees are pegged to the euro, so they do not move with the CCD price.
 ```
 
 ## Slides (tuỳ chọn)
