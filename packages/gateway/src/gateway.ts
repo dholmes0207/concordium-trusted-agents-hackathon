@@ -513,6 +513,8 @@ export class Gateway {
     return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).slice(-n).map((l) => JSON.parse(l)) : [];
   }
 
+  /** Subscribe to the gateway's live events (audit records and errors); returns the unsubscribe function. */
+  onEvent(l: (e: unknown) => void): () => void { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
   private emit(e: unknown) { for (const l of this.listeners) { try { l(e); } catch { /* listener gone */ } } }
 
   /**

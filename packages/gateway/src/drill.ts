@@ -13,7 +13,7 @@
  * internal gateway port. The gateway's dashboard stays private (sign-in).
  */
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -26,12 +26,12 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { startMockOps } from '@mandate-gate/mock-ops';
 import { signedCall, connectGateway, payFor, type ProxyConfig } from '@mandate-gate/agent-proxy';
 import {
-  TOOLS, toolByName, retryRead, loadAgentKey, loadAccount, workOrderHash, delegationHash, signDelegation, newDelegationNonce, makeBudget,
+  TOOLS, toolByName, retryRead, grpc, loadAgentKey, loadAccount, workOrderHash, delegationHash, signDelegation, newDelegationNonce, makeBudget,
   type WorkOrder, type Delegation, type SignedDelegation,
 } from '@mandate-gate/core';
 import type { GatewayConfig } from './gateway.js';
 import { startGateway } from './run.js';
-import { DRILL_PAGE } from './drill-page.js';
+import { DRILL_PAGE, STATUS_PAGE } from './drill-page.js';
 
 export interface DrillOptions {
   port: number;
@@ -62,6 +62,8 @@ interface Run {
   status: 'running' | 'ok' | 'denied' | 'error';
   /** 'page': the scripted agent started from the drill page. 'mcp': a visitor's own agent drives #1505 over MCP. */
   source: 'page' | 'mcp';
+  /** Started from the host itself (our own test runs), kept apart from visitors' runs in every count. */
+  operator: boolean;
   reason?: string; requestIds: string[]; delegationHash?: string; approvalId?: string; deployRequestId?: string;
   attacks: Array<{ name: string; reason: string; refused: boolean; at: number }>;
   killed?: { at: number; anchorTx?: string };
@@ -126,7 +128,11 @@ export async function startDrill(o: DrillOptions) {
     } finally { await client.close().catch(() => undefined); }
   }
 
-  const runs: Run[] = [];
+  // Ended runs and attacks are kept in the data folder, so /status and the latest run survive a restart.
+  // No tokens or addresses are written: a run loaded back can be viewed, not acted on.
+  const runsFile = join(cfg.dataDir, 'drill-runs.jsonl'), attacksFile = join(cfg.dataDir, 'drill-attacks.jsonl');
+  const readLines = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : []);
+  const runs: Run[] = readLines(runsFile).slice(-200).map((r: Run) => ({ ...r, token: '', ip: '' }));
   let current: Run | null = null;
   const ipHits = new Map<string, number[]>();
   const hit = (k: string, perHour: number) => {
@@ -160,13 +166,11 @@ export async function startDrill(o: DrillOptions) {
       const { auth, out } = await agentStep(c, run, 'deploy_prod', { service: 'payments', version: FIX_VERSION });
       if (out.reason && /^(no_|budget_|local_)/.test(out.reason)) throw new Error(out.reason);
       run.deployRequestId = auth.request.requestId;
-      run.status = out.status === 'ok' ? 'ok' : 'denied';
-      run.reason = out.reason;
+      endRun(run, out.status === 'ok' ? 'ok' : 'denied', out.reason);
     } catch (e) {
-      run.status = 'error'; run.reason = (e as Error).message.slice(0, 200);
+      endRun(run, 'error', (e as Error).message.slice(0, 200));
     } finally {
-      run.endedAt = Date.now();
-      if (current === run) current = null;
+      if (run.status === 'running') endRun(run, 'error', 'ended without a result');
     }
   }
 
@@ -251,28 +255,31 @@ export async function startDrill(o: DrillOptions) {
   }
 
   /** A new run, if the drill is free and within its limits (shared by the page and by visitors' own agents). */
-  function newRun(ip: string, source: Run['source']): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
+  function newRun(ip: string, source: Run['source'], operator = false): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
     if (current) return { code: 409, error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' };
     const last = runs[runs.length - 1];
     if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return { code: 429, error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) };
     if (runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' };
     if (!hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
-    const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
+    const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, operator, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
     runs.push(run); if (runs.length > 200) runs.shift();
     current = run;
+    note('info', `${run.id} started (${source === 'mcp' ? 'own agent over MCP' : 'drill page'}${operator ? ', operator test' : ''})`);
     return run;
   }
   const endRun = (run: Run, status: Run['status'], reason?: string) => {
     if (run.status !== 'running') return;
     run.status = status; run.reason = reason; run.endedAt = Date.now();
     if (current === run) current = null;
+    note(status === 'ok' ? 'info' : status === 'error' ? 'error' : 'warn', `${run.id} ended: ${status}${reason ? ' (' + reason + ')' : ''}`);
+    try { const { token: _t, ip: _i, ...keep } = run; appendFileSync(runsFile, JSON.stringify(keep) + '\n'); } catch { /* status only */ }
   };
 
   /* ---------- bring your own agent (MCP) ---------- */
   // A visitor adds this server to their own agent (Claude Code, Cursor, any MCP client). Their model decides; this
   // hosted proxy signs each call as agent #1505 under a fresh incident mandate, and the real gateway checks it.
   interface McpRun { run: Run; cfg: ProxyConfig; calls: number; lastCall: number; deploy?: Promise<Record<string, any>>; deployResult?: Record<string, any> }
-  interface McpSession { transport: StreamableHTTPServerTransport; server: McpServer; ip: string; base: string; lastUsed: number; m?: McpRun }
+  interface McpSession { transport: StreamableHTTPServerTransport; server: McpServer; ip: string; operator: boolean; base: string; lastUsed: number; m?: McpRun }
   const sessions = new Map<string, McpSession>();
   const text = (v: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: JSON.stringify(v, null, 2) }], ...(isError ? { isError: true } : {}) });
   const runLink = (sess: McpSession, run: Run) => `${sess.base}/?run=${run.id}#token=${run.token}`;
@@ -280,7 +287,7 @@ export async function startDrill(o: DrillOptions) {
 
   async function mcpStart(sess: McpSession) {
     if (sess.m && sess.m.run.status === 'running') return { started: false, m: sess.m };
-    const run = newRun(sess.ip, 'mcp');
+    const run = newRun(sess.ip, 'mcp', sess.operator);
     if ('error' in run) return { error: run };
     try {
       await resetIncident();
@@ -393,7 +400,7 @@ export async function startDrill(o: DrillOptions) {
     if (!isInitializeRequest(body)) return send(res, 400, { jsonrpc: '2.0', error: { code: -32000, message: 'Unknown or expired session: initialize again.' }, id: null });
     if (sessions.size >= limits.mcpSessions) return send(res, 503, { error: 'too_many_sessions' });
     const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0];
-    const sess = { ip, base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
+    const sess = { ip, operator: isOperator(req), base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
     sess.transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), enableJsonResponse: true,
       onsessioninitialized: (id) => { sessions.set(id, sess); } });
     sess.transport.onclose = () => { releaseIfIdle(sess.m, 'agent_disconnected', 0); if (sess.transport.sessionId) sessions.delete(sess.transport.sessionId); };
@@ -406,8 +413,82 @@ export async function startDrill(o: DrillOptions) {
     req.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
   });
 
+  /* ---------- status (operator view, public, no secrets) ---------- */
+  type Ev = { at: string; level: 'info' | 'warn' | 'error'; text: string };
+  const events: Ev[] = [];
+  function note(level: Ev['level'], text: string) { events.push({ at: new Date().toISOString(), level, text: String(text).slice(0, 300) }); if (events.length > 400) events.shift(); }
+  const attackLog: Array<{ at: number; refused: boolean; operator: boolean }> = readLines(attacksFile).slice(-2000);
+  gw.onEvent((e: any) => {
+    if (e?.type === 'error') return note('error', `${e.entry.source}: ${e.entry.message}`);
+    const r = e?.type === 'audit' ? e.record : null, d = r?.data ?? {};
+    if (!r) return;
+    if (r.kind === 'decision' && d.decision === 'deny') note('warn', `refused ${d.action ?? ''}: ${d.reason}`);
+    if (r.kind === 'approval_requested') note('info', `approval requested for ${d.action ?? 'deploy.prod'} (VRA ${String(d.vraTx ?? '').slice(0, 10)}…)`);
+    if (r.kind === 'approval') note('info', `approved ${d.approver?.teamDemo ? 'with TEAM DEMO' : 'with Concordium ID (VAA ' + String(d.vaaTx ?? '').slice(0, 10) + '…)'}`);
+    if (r.kind === 'payment') note('info', `paid ${Number(d.amount) / 1e6} ${d.asset} (tx ${String(d.txHash ?? '').slice(0, 10)}…)`);
+    if (r.kind === 'execution') note(d.ok ? 'info' : 'error', `executed ${d.action ?? ''}: ${d.ok ? 'ok' : d.error}`);
+    if (r.kind === 'outcome') note(d.healthy ? 'info' : 'warn', `outcome ${d.healthy ? 'healthy' : 'unhealthy'}${d.bond?.tx ? ' (bond tx ' + String(d.bond.tx).slice(0, 10) + '…)' : ''}`);
+    if (r.kind === 'revocation') note('warn', `kill switch: mandate ${String(d.workOrderHash ?? '').slice(0, 10)}… stopped`);
+  });
+  // Node and follower trouble is printed with console.error by the gateway: keep it in the status log too.
+  const consoleError = console.error.bind(console);
+  console.error = (...a: unknown[]) => { note('error', a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ')); consoleError(...a); };
+  let tip: { height: bigint; at: number } | null = null;
+  // Follower progress, sampled with the tip: is it moving, and how fast (blocks per second over the last sample)?
+  let follower = { height: -1n, movedAt: Date.now(), rate: 0 };
+  const pollTip = async () => {
+    const h = index ? index.lastHeight : -1n, now = Date.now();
+    if (h !== follower.height) follower = { height: h, movedAt: now, rate: follower.height >= 0n ? Number(h - follower.height) / ((now - follower.movedAt) / 1000) : 0 };
+    try { tip = { height: (await grpc().getConsensusStatus()).lastFinalizedBlockHeight, at: Date.now() }; }
+    catch (e) { note('warn', 'node: ' + (e as Error).message.slice(0, 160)); }
+  };
+  void pollTip(); setInterval(pollTip, 30_000).unref();
+  note('info', `drill started (work order ${o.workOrder.id}, follower from block ${o.anchorHeight - 2n})`);
+
+  /** Availability measured from outside by scripts/drill-uptime.ts (through the public URL), last 24 hours. */
+  function measuredUptime() {
+    const f = join(cfg.dataDir, 'uptime.jsonl');
+    if (!existsSync(f)) return null;
+    const since = Date.now() - 86_400_000;
+    const l = readFileSync(f, 'utf8').split('\n').filter((x) => x.trim()).slice(-3000).map((x) => { try { return JSON.parse(x); } catch { return null; } })
+      .filter((x) => x && Date.parse(x.at) >= since);
+    if (!l.length) return null;
+    const ok = l.filter((x) => x.ok).length;
+    return { checks: l.length, up: ok, percent: Math.round((ok / l.length) * 1000) / 10, since: l[0].at, lastCheck: l[l.length - 1].at,
+      medianMs: l.map((x) => x.ms).sort((a: number, b: number) => a - b)[Math.floor(l.length / 2)] };
+  }
+  function statusView() {
+    const now = Date.now(), day = runs.filter((r) => now - r.startedAt < 86_400_000);
+    const count = (list: Run[]) => ({ runs: list.length, ok: list.filter((r) => r.status === 'ok').length, denied: list.filter((r) => r.status === 'denied').length,
+      errors: list.filter((r) => r.status === 'error').length, killSwitch: list.filter((r) => r.killed).length,
+      viaMcp: list.filter((r) => r.source === 'mcp').length, running: list.filter((r) => r.status === 'running').length });
+    const h = index ? index.lastHeight : -1n;
+    const behind = tip && h >= 0n ? Number(tip.height - h) : null;
+    const atk = (op: boolean) => { const l = attackLog.filter((a) => a.operator === op && now - a.at < 86_400_000); return { sent: l.length, refused: l.filter((a) => a.refused).length }; };
+    return {
+      // Serving: the follower moved recently (it may still be catching up, which /status shows separately).
+      ok: Date.now() - follower.movedAt < 90_000 || (behind !== null && behind <= 10), now: new Date(now).toISOString(), startedAt: new Date(startedAt).toISOString(), uptimeSeconds: Math.round((now - startedAt) / 1000),
+      chain: { followerHeight: h >= 0n ? String(h) : null, tip: tip ? String(tip.height) : null, behindBlocks: behind, caughtUp: behind !== null && behind <= 10,
+        blocksPerSecond: Math.round(follower.rate * 10) / 10,
+        catchUpMinutes: behind !== null && behind > 10 && follower.rate > 0.6 ? Math.round(behind / (follower.rate - 0.5) / 60) : null,
+        note: 'The gateway reads every block from the work order\'s anchor on, to see revocations; it serves requests while it catches up.' },
+      workOrder: { id: o.workOrder.id, hash: woHash, expiresAt: new Date(o.workOrder.expiresAt * 1000).toISOString() },
+      last24h: { visitors: count(day.filter((r) => !r.operator)), operatorTests: count(day.filter((r) => r.operator)), attacks: { visitors: atk(false), operatorTests: atk(true) } },
+      allTime: stats(), mcp: { openSessions: sessions.size }, uptime: measuredUptime(),
+      events: events.slice(-120).reverse(),
+    };
+  }
+
   /* ---------- HTTP ---------- */
-  const ipOf = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim();
+  // Behind a proxy (Cloudflare tunnel, Heroku router) the client is the address the proxy appended last; the first
+  // entries of X-Forwarded-For are whatever the client sent, so they are never used for limits.
+  const ipOf = (req: IncomingMessage) => {
+    const cf = req.headers['cf-connecting-ip'];
+    if (typeof cf === 'string' && cf) return cf;
+    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim();
+    return fwd || req.socket.remoteAddress || '';
+  };
+  const isOperator = (req: IncomingMessage) => !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
   const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
     res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
     res.end(type === 'application/json' ? JSON.stringify(body) : String(body));
@@ -430,6 +511,8 @@ export async function startDrill(o: DrillOptions) {
     try {
       if (path === '/' || path === '/drill') return send(res, 200, DRILL_PAGE, 'text/html; charset=utf-8');
       if (path === '/mcp') return await mcpRoute(req, res);
+      if (path === '/status') return send(res, 200, STATUS_PAGE, 'text/html; charset=utf-8');
+      if (path === '/status.json') return send(res, 200, statusView());
       if (path === '/healthz') return send(res, 200, { ok: true, chain: index ? String(index.lastHeight) : null });
       if (path === '/drill/audit-verify.js') return send(res, 200, readFileSync(VERIFY_JS, 'utf8'), 'text/javascript');
       if (path === '/drill/chain.js') return send(res, 200, existsSync(CHAIN_JS) ? readFileSync(CHAIN_JS, 'utf8') : '', 'text/javascript');
@@ -450,7 +533,7 @@ export async function startDrill(o: DrillOptions) {
         return r ? send(res, 200, runView(r)) : send(res, 404, { error: 'unknown_run' });
       }
       if (path === '/drill/run' && req.method === 'POST') {
-        const run = newRun(ipOf(req), 'page');
+        const run = newRun(ipOf(req), 'page', isOperator(req));
         if ('error' in run) return send(res, run.code, run);
         void runIncident(run);
         return send(res, 200, { id: run.id, token: run.token });
@@ -484,6 +567,10 @@ export async function startDrill(o: DrillOptions) {
         try { reason = String(await at.fn(current)); } catch (e) { reason = 'error: ' + (e as Error).message.slice(0, 120); }
         const refused = reason === at.expect || reason.includes(at.expect);
         current?.attacks.push({ name: a[1], reason, refused, at: Date.now() });
+        const al = { at: Date.now(), refused, operator: isOperator(req) };
+        attackLog.push(al); if (attackLog.length > 2000) attackLog.shift();
+        try { appendFileSync(attacksFile, JSON.stringify(al) + '\n'); } catch { /* status only */ }
+        note(refused ? 'info' : 'error', `attack ${a[1]}: ${refused ? 'refused' : 'NOT refused'} (${reason})${isOperator(req) ? ' [operator test]' : ''}`);
         return send(res, 200, { name: a[1], title: at.title, expected: at.expect, reason, refused });
       }
       if (path === '/drill/attacks' && req.method === 'GET') return send(res, 200, Object.entries(ATTACKS).map(([k, v]) => ({ name: k, title: v.title, expect: v.expect })));

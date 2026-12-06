@@ -57,6 +57,23 @@ visitor. MCP: 20 open sessions, 40 tool calls per run, 600 requests per hour per
 call for 3 minutes, or disconnects, ends so it does not hold the drill.
 Each run costs customer B about 5 testnet transactions and the agent wallet 0.5 EUDemo.
 
+## Status and monitoring
+- `/status` (and `/status.json`): uptime since the last restart, the chain follower against the chain tip with the
+  time left to catch up, runs and attacks of the last 24 hours with **visitors and our own tests counted apart** (a
+  request from the host itself, with no proxy in between, is ours), all-time totals from the audit log, and the latest
+  events (runs, refusals, approvals, payments, outcomes, kill switches, node errors). No tokens or addresses are shown.
+- `npx tsx packages/gateway/scripts/drill-uptime.ts https://<public origin>` checks `/healthz` through the public URL
+  once a minute and writes `uptime.jsonl` in the data folder; `/status` shows the measured availability.
+- `npx tsx packages/gateway/scripts/drill-exercise.ts [rounds] [minutes]` runs our own test scenarios from the host
+  (TEAM DEMO approval with attacks, kill switch, an MCP agent that deploys, an MCP agent that is refused).
+- Ended runs and attacks are kept in `drill-runs.jsonl` and `drill-attacks.jsonl` in the data folder.
+
+## Self-hosting with a tunnel
+Before Heroku, the drill ran on a laptop behind a Cloudflare quick tunnel:
+`cloudflared tunnel --config <file with "no-autoupdate: true"> --url http://127.0.0.1:7500`
+(an explicit config keeps any `~/.cloudflared/config.yml` of other tunnels out). The URL changes on every start.
+Client addresses come from `CF-Connecting-IP`, or the last `X-Forwarded-For` entry behind other proxies.
+
 ## After a restart
 The gateway reads the chain from the block that anchored the work order, to see any revocation since. It finds the
 work order at once and serves the drill while it catches up, 3 blocks at a time with a short pause (about 3 blocks/s,

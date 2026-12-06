@@ -59,7 +59,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;justify
 <body>
 <div class="wrap">
 <nav class="top"><a class="brand" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon"><span class="mark">M</span>MandateGate</a><span class="net">testnet</span>
-  <div class="links"><a class="hide" href="https://dholmes0207.github.io/concordium-trusted-agents-hackathon/">Home</a><a class="hide" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a><a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a></div></nav>
+  <div class="links"><a class="hide" href="https://dholmes0207.github.io/concordium-trusted-agents-hackathon/">Home</a><a class="hide" href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a><a href="/status">Status</a><a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon">Source</a></div></nav>
 
 <section class="hero">
   <div>
@@ -226,6 +226,90 @@ $('verify').onclick = async () => {
     + (v.ok ? '<li><span class="y">✓</span><span>' + txl(a.anchor.txHash, 'Open the anchor on CCDExplorer') + '</span></li>' : '');
 };
 refresh(); setInterval(refresh, 2500);
+</script>
+</body>
+</html>`;
+
+/** Operator status page (served at /status): uptime, chain follower, runs and a live event log. Public, no secrets. */
+export const STATUS_PAGE = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drill Status · MandateGate</title>
+<meta name="description" content="Live status of the MandateGate Incident Drill: uptime, chain follower, runs and events, kept apart for visitors and our own tests.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fafafa;--surface:#fff;--sunken:#f4f4f5;--line:#e4e4e7;--text:#18181b;--muted:#5b5b63;--faint:#8a8a93;--accent:#2346c9;--ok:#157a3c;--ok-soft:#ebf6ef;--bad:#b42318;--bad-soft:#fdf0ee;--warn:#93600a;--warn-soft:#fbf3e2;
+--sans:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f11;--surface:#161618;--sunken:#1c1c1f;--line:#27272a;--text:#ececee;--muted:#a1a1aa;--faint:#71717a;--accent:#8ea6ff;--ok:#5bc98a;--ok-soft:#122419;--bad:#f08a80;--bad-soft:#2a1514;--warn:#e2b34a;--warn-soft:#29210f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+nav{height:56px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+.mark{width:22px;height:22px;border-radius:6px;background:var(--text);color:var(--bg);display:grid;place-items:center;font:600 12px var(--mono)}
+.brand{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--text)}nav .r{margin-left:auto;display:flex;gap:16px}nav .r a{color:var(--muted)}
+h1{font-size:24px;letter-spacing:-.02em;margin:28px 0 4px}.sub{color:var(--muted);margin:0 0 20px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font:500 12px var(--sans)}.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card b{display:block;font:600 22px var(--sans);letter-spacing:-.02em}.card span{color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+h2{font-size:14px;margin:0 0 10px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 0;border-bottom:1px solid var(--line);text-align:left}th{color:var(--faint);font-weight:500}td.n{text-align:right;font-family:var(--mono)}
+.log{margin-top:12px}.log ol{list-style:none;margin:0;padding:0;font:12.5px/1.5 var(--mono);max-height:520px;overflow:auto}
+.log li{display:grid;grid-template-columns:150px 52px minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.log li .t{color:var(--faint)}
+.lv-info{color:var(--muted)}.lv-warn{color:var(--warn)}.lv-error{color:var(--bad)}
+.note{color:var(--faint);font-size:12.5px;margin:8px 0 0}
+footer{color:var(--faint);font-size:12.5px;padding:20px 0 30px}
+@media (max-width:760px){.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.log li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="brand" href="/"><span class="mark">M</span>MandateGate</a><span class="pill" id="state">…</span><div class="r"><a href="/">Incident Drill</a><a href="/status.json">JSON</a></div></nav>
+<h1>Drill status</h1>
+<p class="sub">Live, refreshed every 5 s. Our own test runs are counted apart from visitors'. Every run is real Concordium testnet traffic.</p>
+<div class="grid">
+  <div class="card"><b id="up">…</b><span>up since last restart</span></div>
+  <div class="card"><b id="behind">…</b><span id="behindl">blocks behind the chain tip</span></div>
+  <div class="card"><b id="vruns">…</b><span>visitor runs, last 24 h</span></div>
+  <div class="card"><b id="uptime">…</b><span id="uptimel">measured from outside, last 24 h</span></div>
+</div>
+<div class="two">
+  <div class="card"><h2>Last 24 hours</h2><table><thead><tr><th></th><th style="text-align:right">Visitors</th><th style="text-align:right">Our tests</th></tr></thead><tbody id="runs"></tbody></table>
+    <p class="note">"Our tests" are runs started from the host itself (no proxy in between).</p></div>
+  <div class="card"><h2>Chain and work order</h2><table><tbody id="chain"></tbody></table><p class="note" id="cnote"></p></div>
+</div>
+<div class="card log"><h2>Events</h2><ol id="log"></ol></div>
+<footer>MandateGate · Incident Drill · this page reads <a href="/status.json">/status.json</a></footer>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dur = (s) => s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min';
+async function refresh() {
+  try {
+    const s = await (await fetch('/status.json', { cache: 'no-store' })).json();
+    $('state').textContent = s.ok ? (s.chain.caughtUp ? 'Operational' : 'Operational, catching up') : 'Degraded';
+    $('state').className = 'pill ' + (s.ok ? (s.chain.caughtUp ? 'ok' : 'warn') : 'bad');
+    $('up').textContent = dur(s.uptimeSeconds);
+    $('behind').textContent = s.chain.behindBlocks ?? '…';
+    $('behindl').textContent = s.chain.caughtUp ? 'blocks behind the chain tip: caught up' : 'blocks behind the chain tip' + (s.chain.catchUpMinutes ? ', about ' + s.chain.catchUpMinutes + ' min to catch up' : '') + ' (' + s.chain.blocksPerSecond + ' blocks/s)';
+    $('vruns').textContent = s.last24h.visitors.runs;
+    const u = s.uptime; $('uptime').textContent = u ? u.percent + '%' : 'not measured yet';
+    $('uptimel').textContent = u ? 'up, ' + u.checks + ' checks from outside, median ' + u.medianMs + ' ms (last 24 h)' : 'no outside checks yet';
+    const v = s.last24h.visitors, o = s.last24h.operatorTests, av = s.last24h.attacks.visitors, ao = s.last24h.attacks.operatorTests;
+    $('runs').innerHTML = [['Runs', v.runs, o.runs], ['Deployed', v.ok, o.ok], ['Stopped or refused', v.denied, o.denied], ['Kill switch', v.killSwitch, o.killSwitch],
+      ['Driven by own agent (MCP)', v.viaMcp, o.viaMcp], ['Errors', v.errors, o.errors], ['Attacks sent / refused', av.sent + ' / ' + av.refused, ao.sent + ' / ' + ao.refused]]
+      .map(([l, a, b]) => '<tr><td>' + l + '</td><td class="n">' + a + '</td><td class="n">' + b + '</td></tr>').join('');
+    $('chain').innerHTML = [['Follower height', s.chain.followerHeight ?? '…'], ['Chain tip', s.chain.tip ?? '…'], ['Work order', s.workOrder.id], ['Expires', s.workOrder.expiresAt.slice(0, 16).replace('T', ' ') + ' UTC'],
+      ['Calls checked (all time)', s.allTime.callsChecked], ['MCP sessions open', s.mcp.openSessions], ['EUDemo paid (all time)', s.allTime.paidEUDemo], ['Deploys approved with Concordium ID', s.allTime.approvedById], ['Deploys approved with TEAM DEMO', s.allTime.approvedTeamDemo]]
+      .map(([l, a]) => '<tr><td>' + l + '</td><td class="n">' + esc(a) + '</td></tr>').join('');
+    $('cnote').textContent = s.chain.note;
+    $('log').innerHTML = s.events.map((e) => '<li><span class="t">' + esc(e.at.slice(5, 19).replace('T', ' ')) + '</span><span class="lv-' + e.level + '">' + e.level + '</span><span>' + esc(e.text) + '</span></li>').join('');
+  } catch { $('state').textContent = 'Unreachable'; $('state').className = 'pill bad'; }
+}
+refresh(); setInterval(refresh, 5000);
 </script>
 </body>
 </html>`;
