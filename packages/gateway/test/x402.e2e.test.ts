@@ -260,3 +260,10 @@ test('facilitator lookups survive a 502 from the public node; token decimals are
   await assert.rejects(s.getTokenBalance('x', 'EUDemo'), /account not found/);
   assert.equal(balanceCalls, 1);
 });
+
+test('hardenSigner: waiting for finalization survives a rate limit (the transfer is already submitted)', async () => {
+  let waits = 0;
+  const s = hardenSigner({ async waitForFinalization(h: string) { waits++; if (waits === 1) throw new Error('Received HTTP status code 429'); return { hash: h, ok: true }; } });
+  assert.deepEqual(await s.waitForFinalization('ab'), { hash: 'ab', ok: true });
+  assert.equal(waits, 2);
+});

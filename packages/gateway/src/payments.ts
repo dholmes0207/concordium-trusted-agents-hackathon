@@ -45,11 +45,17 @@ export interface PaymentProcessor {
 /**
  * The facilitator signer's read-only lookups (account info, token balance, token decimals) retried on transient node
  * errors, and token decimals cached: a single 502 from the public node must not refuse a valid payment.
+ * Waiting for finalization is retried longer: by then the transfer is submitted, and a rate limit (429) while waiting
+ * must not refuse an action that was in fact paid.
  */
-export function hardenSigner<S extends { getAccountInfo?: Function; getTokenBalance?: Function; getTokenDecimals?: Function }>(signer: S): S {
+export function hardenSigner<S extends { getAccountInfo?: Function; getTokenBalance?: Function; getTokenDecimals?: Function; waitForFinalization?: Function }>(signer: S): S {
   const s = signer as any;
   for (const k of ['getAccountInfo', 'getTokenBalance'] as const) {
     if (typeof s[k] === 'function') { const f = s[k].bind(s); s[k] = (...a: unknown[]) => retryRead(() => f(...a)); }
+  }
+  if (typeof s.waitForFinalization === 'function') {
+    const f = s.waitForFinalization.bind(s);
+    s.waitForFinalization = (...a: unknown[]) => retryRead(() => f(...a), 8, 1000);
   }
   if (typeof s.getTokenDecimals === 'function') {
     const f = s.getTokenDecimals.bind(s), cache = new Map<string, number>();
@@ -87,7 +93,8 @@ export class X402Processor implements PaymentProcessor {
   async settle(payload: PaymentPayload, req: PaymentRequirements) {
     // The sponsor signature uses the gateway account's nonce: same queue as anchors, VRA and VAA.
     const s = await this.queue.run(() => this.scheme.settle(payload, req));
-    return s.success ? { ok: true as const, payer: s.payer ?? '', txHash: s.transaction } : { ok: false as const, reason: s.errorReason ?? 'settle_failed' };
+    // On failure the transaction hash, if it was submitted, goes into the reason so the audit record can be checked on chain.
+    return s.success ? { ok: true as const, payer: s.payer ?? '', txHash: s.transaction } : { ok: false as const, reason: (s.errorReason ?? 'settle_failed') + (s.transaction ? ` (tx ${s.transaction})` : '') };
   }
 }
 
