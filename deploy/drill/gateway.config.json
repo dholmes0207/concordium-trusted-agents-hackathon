@@ -1,0 +1,65 @@
+{
+  "audience": "mgate:customer-b",
+  "mockOpsUrl": "http://127.0.0.1:7401",
+  "dataDir": "(set by scripts/drill.ts)",
+  "trustedAgents": [],
+  "onboardedOwners": [
+    "3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"
+  ],
+  "providers": {
+    "files": [
+      "(set by scripts/drill.ts)"
+    ],
+    "required": true
+  },
+  "mandates": {
+    "trustedIssuers": [
+      "3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"
+    ],
+    "maxStalenessSeconds": 60
+  },
+  "audit": {
+    "intervalSeconds": 120
+  },
+  "approvals": {
+    "holdSeconds": 300,
+    "teamDemo": true
+  },
+  "gatewayAccountKey": "gateway-B.export",
+  "payments": {
+    "asset": "EUDemo",
+    "amount": "500000",
+    "payTo": "2zmbEkwHcYCMz6369NicRQmu1bpxGS33KRM2PE4QAxUfQLWch8",
+    "maxTimeoutSeconds": 540
+  },
+  "outcomes": {
+    "checkAfterSeconds": 30,
+    "refundStake": false
+  },
+  "bond": {
+    "contract": "<13261,0>",
+    "required": true
+  },
+  "walletConnect": {
+    "projectId": "bd9f1533c726b1f3b1f47e4967d722b2"
+  },
+  "display": {
+    "company": "Acme Ops",
+    "customer": "Customer B",
+    "agents": {
+      "1505": {
+        "name": "HolmesGPT",
+        "org": "Acme Ops"
+      },
+      "1558": {
+        "name": "Payments Watcher",
+        "org": "Acme Ops"
+      }
+    },
+    "services": {
+      "payments": "Payments",
+      "billing": "Billing",
+      "customer-db": "Customer DB"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "attestation": {
+    "v": 1,
+    "kind": "provider",
+    "id": "pv_20261202_e4a3d8",
+    "provider": {
+      "name": "Acme Ops",
+      "legalName": "Acme Ops Ltd"
+    },
+    "owner": {
+      "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+      "account": "3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"
+    },
+    "agents": [
+      {
+        "registry": "<12802,0>",
+        "tokenId": "1505"
+      },
+      {
+        "registry": "<12802,0>",
+        "tokenId": "1558"
+      }
+    ],
+    "issuedAt": 1796223935,
+    "expiresAt": 1827759935,
+    "nonce": "8207e1fd634d27accd6a9fcf054514e1"
+  },
+  "hash": "381956a92a4982653379f0c7ae7202b0ba8d65900402ac452e30168e46b87993",
+  "ownerSignature": {
+    "0": {
+      "0": "570d07c7f813ace96b99feb23c3fcdcebb747e8887bff1d95c1e92b04c89ebba15feb8204c622ff33aa04de0efba0ac2501a8f43a126ada64f27ce6414864708"
+    }
+  },
+  "anchor": {
+    "txHash": "3e6cf0ac8d0529ef9113134d762043a79265be9576f451799d2a1fa42d66c649",
+    "block": "ca8b7aed59c22884e1554876bf091ceb0433f77e75b8d4dac4bbf86b3c1aceb4"
+  }
+}

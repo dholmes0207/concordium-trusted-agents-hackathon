@@ -58,15 +58,25 @@
   }
 
   /** The six identity checks, run in the browser against the Agent Registry indexer, the badge API and the card itself. */
+  // Works for any agent in the registry: our two are known in advance, any other is looked up in the indexer first.
   async function runChecks(tokenId) {
-    const A = AGENTS[tokenId];
+    tokenId = String(tokenId).replace(/^#/, '').trim();
+    const A = AGENTS[tokenId] || {};
     const INDEXER = `https://agent-registry-indexer.concordium.com/agents/${tokenId}?network=testnet`;
-    const BADGE_CHECK = `https://agent-registry-mcp.concordium.com/v1/check-badge/${A.badge}?network=testnet`;
     let rec = null, cardBuf = null, card = null, badge = null;
-    const [r1, r2, r3] = await Promise.allSettled([getJson(INDEXER), fetch(A.card, { cache: 'no-store' }).then((r) => r.arrayBuffer()), getJson(BADGE_CHECK)]);
+    const r1 = await Promise.allSettled([getJson(INDEXER)]).then((x) => x[0]);
     if (r1.status === 'fulfilled') rec = r1.value.agent || r1.value;
+    const cardUrl = A.card || rec?.agent_uri || '';
+    const badgeRef = A.badge || rec?.owner_account || '';
+    const [r2, r3] = await Promise.allSettled([
+      cardUrl ? fetch(cardUrl, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }) : Promise.reject(new Error('no card url')),
+      badgeRef ? getJson(`https://agent-registry-mcp.concordium.com/v1/check-badge/${badgeRef}?network=testnet`) : Promise.reject(new Error('no badge')),
+    ]);
     if (r2.status === 'fulfilled') { cardBuf = r2.value; try { card = JSON.parse(new TextDecoder().decode(cardBuf)); } catch { card = null; } }
-    if (r3.status === 'fulfilled') badge = (r3.value.agents && r3.value.agents[0]) || r3.value;
+    if (r3.status === 'fulfilled') {
+      const list = r3.value.agents || [r3.value];
+      badge = list.find((b) => String(b.token_id ?? b.tokenId ?? b.agent_id ?? '') === tokenId) || list[0];
+    }
 
     const ext = card?.capabilities?.extensions?.find((e) => String(e.uri || '').includes('concordium-badge'));
     const cardOwner = String(ext?.params?.owner?.account || '').split(':').pop();
@@ -80,7 +90,7 @@
       { title: 'Active', source: 'indexer',
         state: rec?.status === 'Active' ? 'ok' : 'bad', detail: rec ? `On-chain status: ${rec.status}.` : 'Agent record not reachable.' },
       { title: 'Same URL', source: 'indexer + card',
-        state: rec?.agent_uri === A.card ? 'ok' : 'bad', detail: rec ? 'The URI on chain is the card this page fetched.' : '—' },
+        state: rec?.agent_uri && rec.agent_uri === cardUrl ? 'ok' : 'bad', detail: rec ? 'The URI on chain is the card this page fetched.' : '—' },
       { title: 'Same bytes', source: 'computed here',
         state: localSha && localSha === chainSha ? 'ok' : 'bad',
         detail: localSha ? `SHA-256 of the card ${short(localSha)} ${localSha === chainSha ? '=' : '≠'} on-chain hash ${short(chainSha)}.` : 'Card not reachable.' },
@@ -92,7 +102,7 @@
         detail: badge ? (badge.badge_valid ? 'Concordium’s own badge check reports the badge as valid.' : `Issues: ${(badge.issues || []).join(', ') || 'unknown'}.`) : 'Badge API not reachable.' },
     ];
     const passed = checks.filter((c) => c.state === 'ok').length;
-    return { checks, card, owner: rec?.owner_account || '', passed, ok: passed === checks.length, at: new Date() };
+    return { checks, card, owner: rec?.owner_account || '', found: !!rec, cardUrl, passed, ok: passed === checks.length, at: new Date() };
   }
 
   // Minimal gRPC-web call to the node's InvokeInstance (read-only, no keys), with hand-rolled protobuf.

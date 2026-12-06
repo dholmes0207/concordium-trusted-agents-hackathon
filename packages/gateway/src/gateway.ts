@@ -48,7 +48,11 @@ export interface GatewayConfig {
   /** L3: public base URL of the approval pages (default http://127.0.0.1:<port>). */
   approvalBaseUrl?: string;
   /** L3: enable the approval flow (needs `gatewayAccountKey`). */
-  approvals?: { holdSeconds?: number; idpIndexes?: number[] };
+  /**
+   * `teamDemo`: public drill only. Adds POST /approvals/:id/team-demo, which approves without an identity proof and is
+   * recorded as such in the audit log. Never set it for a real customer.
+   */
+  approvals?: { holdSeconds?: number; idpIndexes?: number[]; teamDemo?: boolean };
   /** Customer B's account key file in ~/ccd-keys (pays for VRA/VAA, audit anchors, sponsorship). */
   gatewayAccountKey?: string;
   /** x402 extension: price per level-2 action, paid by the agent wallet within the work-order budget. */
@@ -279,7 +283,8 @@ export class Gateway {
     // Performance bond: the agent's owner has a live bond for this customer and this work order.
     let bond: BondInfo | null = null;
     if (this.cfg.bond && this.bonds && this.bondedActions().includes(tool.action)) {
-      try { bond = await this.bonds.find(r.agent.tokenId, m.woHash ?? ''); } catch (e) {
+      // The provider bonds the work order it was given (the root of the chain); a delegation inside it is covered by that bond.
+      try { bond = await this.bonds.find(m.wo?.agent.tokenId ?? r.agent.tokenId, m.chain[0]?.hash ?? m.woHash ?? ''); } catch (e) {
         this.logError('bond', 'bond lookup failed: ' + (e as Error).message, { requestId: r.requestId });
         if (this.cfg.bond.required !== false) return deny('bond_unverifiable');
       }
@@ -518,9 +523,22 @@ export class Gateway {
     if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('bad work order hash');
     this.suspended.add(hash);
     const rec = this.audit.append('revocation', { by: 'customer', workOrderHash: hash, note, ...(actor ? { actor: actor.username, actorRole: actor.role } : {}) });
+    // Actions held for approval under this work order (or any delegation below it) end now instead of waiting.
+    this.approvals?.rejectWhere((p) => this.chainOf(p.subject.workOrderHash).includes(hash), 'work_order_suspended_by_customer');
     let anchorTx: string | undefined;
     if (this.anchorer) anchorTx = (await this.anchorer.anchorNow()).txHash;
     return { seq: rec.seq, anchorTx };
+  }
+
+  /** Hashes from a grant up to its root work order, as seen by this gateway. */
+  private chainOf(hash: string): string[] {
+    const out: string[] = [];
+    for (let h: string | undefined = hash, i = 0; h && i < 8; i++) {
+      out.push(h);
+      const g = this.seenWorkOrders.get(h);
+      h = g?.kind === 'delegation' ? g.d.parent : undefined;
+    }
+    return out;
   }
 
   /** Snapshot for the dashboard: work orders, budget, chain view, approvals, recent audit records. */
@@ -1037,6 +1055,10 @@ export class Gateway {
       if (!who) return;
       if (who !== 'open') this.audit.append('access', { event: 'approval_rejected', actor: who.username, detail: { approvalId: p.id, role: who.role } });
       return send(200, publicView(this.approvals.reject(p.id)!));
+    }
+    if (parts[2] === 'team-demo' && req.method === 'POST') {
+      if (!this.cfg.approvals?.teamDemo) return send(404, { error: 'team_demo_disabled' });
+      return send(200, publicView(this.approvals.approveTeamDemo(p.id)!));
     }
     if (parts[2] === 'presentation' && req.method === 'POST') {
       let body: { presentation?: unknown; salt?: string };

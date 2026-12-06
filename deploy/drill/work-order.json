@@ -1,0 +1,65 @@
+{
+  "v": 1,
+  "id": "wo_20261205_e29810",
+  "issuer": {
+    "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+    "account": "3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"
+  },
+  "audience": "mgate:customer-b",
+  "agent": {
+    "tokenId": "1505",
+    "keyAddress": "0xA3198Ee065B9f633aa36030C34310836Bf37c650"
+  },
+  "scope": {
+    "actions": [
+      {
+        "action": "logs.read",
+        "resources": [
+          "svc:*"
+        ],
+        "approval": "none"
+      },
+      {
+        "action": "service.status",
+        "resources": [
+          "svc:*"
+        ],
+        "approval": "none"
+      },
+      {
+        "action": "service.restart",
+        "resources": [
+          "svc:payments",
+          "svc:billing"
+        ],
+        "approval": "none",
+        "maxPerHour": 5
+      },
+      {
+        "action": "service.scale",
+        "resources": [
+          "svc:payments"
+        ],
+        "approval": "none",
+        "maxPerHour": 5
+      },
+      {
+        "action": "deploy.prod",
+        "resources": [
+          "svc:payments"
+        ],
+        "approval": "required"
+      }
+    ]
+  },
+  "budget": {
+    "asset": "EUDemo",
+    "maxSpend": "10000000"
+  },
+  "delegation": {
+    "maxDepth": 1
+  },
+  "notBefore": 1796496600,
+  "expiresAt": 1796583060,
+  "nonce": "832d8f8664f57911b70c55c2494ca705"
+}

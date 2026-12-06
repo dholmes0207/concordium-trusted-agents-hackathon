@@ -23,7 +23,8 @@
     "demo:up": "tsx scripts/demo-up.ts",
     "verify:testnet": "tsx src/verify-testnet.ts",
     "attacks": "tsx src/attacks.ts",
-    "users": "tsx src/users-cli.ts"
+    "users": "tsx src/users-cli.ts",
+    "drill": "tsx scripts/drill.ts"
   },
   "dependencies": {
     "@concordium/browser-wallet-api-helpers": "3.3.0",

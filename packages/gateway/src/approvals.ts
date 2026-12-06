@@ -24,7 +24,8 @@ export interface PendingApproval {
   vraTx?: string;
   status: 'creating' | 'pending' | 'approved' | 'rejected' | 'expired' | 'failed';
   reason?: string;
-  approver?: { credentialId: string; issuer: string; named?: boolean };
+  /** `teamDemo`: approved with the demo button of a public drill (no identity proof; see GatewayConfig.approvals.teamDemo). */
+  approver?: { credentialId: string; issuer: string; named?: boolean; teamDemo?: boolean };
   vaaTx?: string;
   createdAt: number;
 }
@@ -125,6 +126,26 @@ export class ApprovalService {
     p.approver = { credentialId: who.credentialId, issuer: who.issuer, named: !!p.approverCommitment };
     p.vaaTx = who.vaaTx;
     return this.settle(p, 'approved');
+  }
+
+  /**
+   * Public demo only (GatewayConfig.approvals.teamDemo): approve without a proof, recorded as a TEAM DEMO approval.
+   * Refused when the work order names an approver: a named engineer can only be satisfied by their own proof.
+   */
+  approveTeamDemo(id: string): PendingApproval | undefined {
+    const p = this.items.get(id);
+    if (!p || p.status !== 'pending') return p;
+    if (p.approverCommitment) return this.settle(p, 'rejected', 'approver_not_named_in_work_order');
+    if (Date.now() > p.subject.expiresAt * 1000) return this.settle(p, 'expired', 'approval_timeout');
+    p.approver = { credentialId: 'team-demo', issuer: 'none: not an identity proof', named: false, teamDemo: true };
+    return this.settle(p, 'approved');
+  }
+
+  /** Closes every pending approval that matches (e.g. its work order was stopped with the kill switch). */
+  rejectWhere(match: (p: PendingApproval) => boolean, reason: string): PendingApproval[] {
+    const hit = [...this.items.values()].filter((p) => p.status === 'pending' && match(p));
+    for (const p of hit) this.settle(p, 'rejected', reason);
+    return hit;
   }
 
   reject(id: string, reason = 'rejected_by_approver'): PendingApproval | undefined {

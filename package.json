@@ -18,7 +18,8 @@
     "demo:prep": "sh infra/demo-prep.sh",
     "verify:testnet": "pnpm --filter @mandate-gate/gateway verify:testnet",
     "attacks": "pnpm --filter @mandate-gate/gateway attacks",
-    "users": "pnpm --filter @mandate-gate/gateway users"
+    "users": "pnpm --filter @mandate-gate/gateway users",
+    "drill": "pnpm --filter @mandate-gate/gateway drill"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
