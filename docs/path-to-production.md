@@ -36,8 +36,12 @@ or `pnpm verify:testnet`; details in [concordium-integration.md](concordium-inte
   the customer when a deploy turns out unhealthy.
 - **Records:** hash-chained audit anchored before each privileged action; customer dashboard with five roles and
   sign-in with the ID App; a kill switch.
-- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 109 TypeScript tests and 7 contract tests in
+- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 112 TypeScript tests and 7 contract tests in
   CI; 17 attacks refused (`pnpm attacks`).
+- **Operations:** the public drill runs as a service with a [threat model](security/threat-model.md) (11 threats,
+  each with its control and its test), per-visitor and global limits load-tested
+  ([report](ops/load-test-2026-12-07.md)), a [release process](ops/release.md) (PR, CI, local staging, tag, deploy,
+  smoke test, rollback), a [runbook](ops/runbook.md) and a [changelog](../CHANGELOG.md).
 
 ## 3. Mainnet facts we checked
 

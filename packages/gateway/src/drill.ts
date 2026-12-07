@@ -13,6 +13,7 @@
  * internal gateway port. The gateway's dashboard stays private (sign-in).
  */
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import { RateLimiter, InFlight, clientIp, isPublicApprovalPath } from './guard.js';
 import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -50,11 +51,22 @@ export interface DrillLimits {
   runsPerDay: number; gapSeconds: number; runsPerHourPerIp: number; attacksPerHourPerIp: number;
   /** Bring your own agent (MCP): open sessions, calls per run, MCP requests per IP and hour, and how long a tool call may wait. */
   mcpSessions: number; mcpCallsPerRun: number; mcpRequestsPerHourPerIp: number; mcpWaitSeconds: number;
+  /** MCP sessions one visitor may hold open, and minutes an unused session is kept. */
+  mcpSessionsPerIp: number; mcpIdleMinutes: number;
+  /** Every request, per visitor and minute (the drill page polls every 2.5 s, the status page every 5 s). */
+  requestsPerMinutePerIp: number;
+  /** Requests handled at once; past it the drill answers 503 at once instead of queueing (MCP streams count too). */
+  maxInFlight: number;
+  /** Identity proofs submitted to approval pages, per visitor and hour (each valid one is a transaction). */
+  approvalProofsPerHourPerIp: number;
 }
 const DEFAULT_LIMITS: DrillLimits = {
   runsPerDay: 40, gapSeconds: 45, runsPerHourPerIp: 4, attacksPerHourPerIp: 30,
   // A tool call answers within 20 s (hosting routers cut requests at 30 s); a held deploy is then followed with deploy_result.
   mcpSessions: 20, mcpCallsPerRun: 40, mcpRequestsPerHourPerIp: 600, mcpWaitSeconds: 20,
+  // One visitor cannot fill every MCP slot (and hold the drill shut for others) by opening sessions and leaving them.
+  mcpSessionsPerIp: 3, mcpIdleMinutes: 10,
+  requestsPerMinutePerIp: 240, maxInFlight: 200, approvalProofsPerHourPerIp: 20,
 };
 
 interface Run {
@@ -73,19 +85,8 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const VERIFY_JS = join(HERE, '../web/audit-verify.js');
 const CHAIN_JS = join(HERE, '../../../site/assets/chain.js');
 const FIX_VERSION = 'v2.2.1';
-
-/**
- * The visitor's address for the per-visitor limits. Behind a proxy (Heroku router, Cloudflare tunnel) it is the address
- * the proxy appended last to X-Forwarded-For; the first entries are whatever the client sent, so they never count.
- * CF-Connecting-IP is used only when the drill is known to sit behind Cloudflare (MGATE_TRUST_CF_IP=1): anywhere else a
- * client can send that header itself, with a new address on every request, and get around every per-visitor limit.
- */
-export function clientIp(headers: Record<string, string | string[] | undefined>, socketAddress: string | undefined, trustCf: boolean): string {
-  const cf = headers['cf-connecting-ip'];
-  if (trustCf && typeof cf === 'string' && cf) return cf;
-  const fwd = String(headers['x-forwarded-for'] ?? '').split(',').pop()?.trim();
-  return fwd || socketAddress || '';
-}
+/** Release of this server (root package.json), shown by /healthz so a deploy can be checked. */
+const RELEASE = (() => { try { return String(JSON.parse(readFileSync(join(HERE, '../../../package.json'), 'utf8')).version ?? 'dev'); } catch { return 'dev'; } })();
 
 export async function startDrill(o: DrillOptions) {
   const limits = { ...DEFAULT_LIMITS, ...(o.limits ?? {}) };
@@ -147,12 +148,11 @@ export async function startDrill(o: DrillOptions) {
   const readLines = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : []);
   const runs: Run[] = readLines(runsFile).slice(-200).map((r: Run) => ({ ...r, token: '', ip: '' }));
   let current: Run | null = null;
-  const ipHits = new Map<string, number[]>();
-  const hit = (k: string, perHour: number) => {
-    const now = Date.now(), list = (ipHits.get(k) ?? []).filter((t) => now - t < 3_600_000);
-    if (list.length >= perHour) return false;
-    list.push(now); ipHits.set(k, list); return true;
-  };
+  // Per-visitor counters (runs, attacks, MCP requests, proofs: per hour; every request: per minute), bounded in memory.
+  const hourly = new RateLimiter(), perMinute = new RateLimiter();
+  const hit = (k: string, perHour: number) => hourly.take(k, perHour, 3_600_000).ok;
+  setInterval(() => { hourly.prune(3_600_000); perMinute.prune(60_000); }, 60_000).unref();
+  const inFlight = new InFlight(limits.maxInFlight);
 
   /** One call as agent #1505 under the run's mandate, paying once (x402, EUDemo) if the gateway asks for it. */
   async function agentStep(c: ProxyConfig, run: Run, tool: string, params: Record<string, unknown>) {
@@ -398,7 +398,7 @@ export async function startDrill(o: DrillOptions) {
   setInterval(() => {
     for (const [id, s] of sessions) {
       releaseIfIdle(s.m, 'agent_went_quiet', 3 * 60_000);
-      if (Date.now() - s.lastUsed > 30 * 60_000) { sessions.delete(id); void s.transport.close(); void s.server.close(); }
+      if (Date.now() - s.lastUsed > limits.mcpIdleMinutes * 60_000) { sessions.delete(id); void s.transport.close(); void s.server.close(); }
     }
   }, 15_000).unref();
 
@@ -410,9 +410,10 @@ export async function startDrill(o: DrillOptions) {
     if (existing) { existing.lastUsed = Date.now(); return existing.transport.handleRequest(req, res); }
     if (req.method !== 'POST') return send(res, 400, { error: 'no_session', message: 'Start with an MCP initialize request.' });
     let body: unknown;
-    try { body = await readJson(req, 64 * 1024); } catch { return send(res, 413, { error: 'bad_request' }); }
+    try { body = await readJson(req, 64 * 1024); } catch { return send(res, 413, { error: 'bad_request' }, 'application/json', { connection: 'close' }); }
     if (!isInitializeRequest(body)) return send(res, 400, { jsonrpc: '2.0', error: { code: -32000, message: 'Unknown or expired session: initialize again.' }, id: null });
     if (sessions.size >= limits.mcpSessions) return send(res, 503, { error: 'too_many_sessions' });
+    if (!isOperator(req) && [...sessions.values()].filter((x) => x.ip === ip).length >= limits.mcpSessionsPerIp) return send(res, 429, { error: 'too_many_sessions_for_you', message: `At most ${limits.mcpSessionsPerIp} open MCP sessions per visitor; close one or wait ${limits.mcpIdleMinutes} minutes.` });
     const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0];
     const sess = { ip, operator: isOperator(req), base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
     sess.transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), enableJsonResponse: true,
@@ -422,9 +423,14 @@ export async function startDrill(o: DrillOptions) {
     await sess.server.connect(sess.transport);
     return sess.transport.handleRequest(req, res, body);
   }
+  // Too large (by its Content-Length, or once it passes `max`): rejected without reading the rest, so the caller can
+  // still answer 413 (and close the connection) instead of the client seeing a reset.
   const readJson = (req: IncomingMessage, max: number) => new Promise<unknown>((resolve, reject) => {
-    let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { reject(new Error('too_large')); req.destroy(); } });
-    req.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
+    if (Number(req.headers['content-length'] ?? 0) > max) return reject(new Error('too_large'));
+    let s = '', done = false;
+    req.on('data', (c) => { if (done) return; s += c; if (s.length > max) { done = true; req.pause(); reject(new Error('too_large')); } });
+    req.on('end', () => { if (done) return; done = true; try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
+    req.on('error', (e) => { if (!done) { done = true; reject(e); } });
   });
 
   /* ---------- status (operator view, public, no secrets) ---------- */
@@ -499,15 +505,18 @@ export async function startDrill(o: DrillOptions) {
   /* ---------- HTTP ---------- */
   const ipOf = (req: IncomingMessage) => clientIp(req.headers, req.socket.remoteAddress, process.env.MGATE_TRUST_CF_IP === '1');
   const isOperator = (req: IncomingMessage) => !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
-  const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
+  const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json', extra: Record<string, string> = {}) => {
     // No framing: the page holds the approve and kill buttons (clickjacking).
-    res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    res.writeHead(code, { ...extra, 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
       'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" });
     res.end(type === 'application/json' ? JSON.stringify(body) : String(body));
   };
   const readBody = (req: IncomingMessage) => new Promise<any>((resolve) => {
-    let s = ''; req.on('data', (c) => { s += c; if (s.length > 4096) req.destroy(); });
-    req.on('end', () => { try { resolve(s ? JSON.parse(s) : {}); } catch { resolve({}); } });
+    // Too large: answered as an empty body (so the handler still ends) and the rest of the upload is not read.
+    let s = '', done = false;
+    req.on('data', (c) => { if (done) return; s += c; if (s.length > 4096) { done = true; req.pause(); resolve({}); } });
+    req.on('end', () => { if (done) return; done = true; try { resolve(s ? JSON.parse(s) : {}); } catch { resolve({}); } });
+    req.on('error', () => { if (!done) { done = true; resolve({}); } });
   });
   const proxy = (req: IncomingMessage, res: ServerResponse) => {
     const up = httpRequest({ host: '127.0.0.1', port: o.gatewayPort, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${o.gatewayPort}` } }, (r) => {
@@ -518,6 +527,14 @@ export async function startDrill(o: DrillOptions) {
   };
 
   const server = createServer(async (req, res) => {
+    // Guards first, before any work: a full server answers 503 at once, a visitor over the per-minute limit 429.
+    const release = inFlight.enter();
+    if (!release) return send(res, 503, { error: 'busy', message: 'The drill is busy, try again in a few seconds.' }, 'application/json', { 'retry-after': '5' });
+    res.once('close', release);
+    if (!isOperator(req)) {
+      const t = perMinute.take('req:' + ipOf(req), limits.requestsPerMinutePerIp, 60_000);
+      if (!t.ok) return send(res, 429, { error: 'too_many_requests', retryInSeconds: t.retryAfterSeconds }, 'application/json', { 'retry-after': String(t.retryAfterSeconds) });
+    }
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
     try {
@@ -525,11 +542,16 @@ export async function startDrill(o: DrillOptions) {
       if (path === '/mcp') return await mcpRoute(req, res);
       if (path === '/status') return send(res, 200, STATUS_PAGE, 'text/html; charset=utf-8');
       if (path === '/status.json') return send(res, 200, statusView());
-      if (path === '/healthz') return send(res, 200, { ok: true, chain: index ? String(index.lastHeight) : null });
+      if (path === '/healthz') return send(res, 200, { ok: true, release: RELEASE, chain: index ? String(index.lastHeight) : null });
       if (path === '/drill/audit-verify.js') return send(res, 200, readFileSync(VERIFY_JS, 'utf8'), 'text/javascript');
       if (path === '/drill/chain.js') return send(res, 200, existsSync(CHAIN_JS) ? readFileSync(CHAIN_JS, 'utf8') : '', 'text/javascript');
-      // The approval page and its data come from the gateway itself (proof submission included).
-      if (path === '/approve.js' || (path.startsWith('/approvals/') && !path.endsWith('/reject'))) return proxy(req, res);
+      // The approval page, its data and identity proofs come from the gateway itself; nothing else under /approvals is
+      // passed through (the TEAM DEMO shortcut is /drill/run/<id>/approve-demo, behind the run's token).
+      if (path === '/approve.js' || path.startsWith('/approvals/')) {
+        if (!isPublicApprovalPath(req.method, path)) return send(res, 404, { error: 'not_found' });
+        if (req.method === 'POST' && !isOperator(req) && !hit('proof:' + ipOf(req), limits.approvalProofsPerHourPerIp)) return send(res, 429, { error: 'too_many_proofs' });
+        return proxy(req, res);
+      }
 
       if (path === '/drill/state' && req.method === 'GET') {
         const today = runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length;

@@ -1,0 +1,15 @@
+{
+  "runsPerDay": 40,
+  "gapSeconds": 45,
+  "runsPerHourPerIp": 4,
+  "attacksPerHourPerIp": 30,
+  "mcpSessions": 20,
+  "mcpSessionsPerIp": 3,
+  "mcpIdleMinutes": 10,
+  "mcpCallsPerRun": 40,
+  "mcpRequestsPerHourPerIp": 600,
+  "mcpWaitSeconds": 20,
+  "requestsPerMinutePerIp": 240,
+  "maxInFlight": 200,
+  "approvalProofsPerHourPerIp": 20
+}
