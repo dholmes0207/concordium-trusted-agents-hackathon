@@ -106,7 +106,7 @@ export class BudgetBook {
     if (auditFile && existsSync(auditFile)) {
       for (const l of readFileSync(auditFile, 'utf8').split('\n')) {
         if (!l.trim()) continue;
-        const r = JSON.parse(l) as { kind: string; data: { workOrderHash?: string; chain?: string[]; amount?: string; amountMicroCcd?: string; signature?: string } };
+        const r = JSON.parse(l) as { kind: string; data: { workOrderHash?: string; chain?: string[]; amount?: string; amountMicroCcd?: string; signature?: string; txHash?: string | null } };
         // `amountMicroCcd`: records written before PLT support (always CCD). A work order has one asset, so
         // spending is counted per work order in that asset's smallest unit.
         const amount = r.data.amount ?? r.data.amountMicroCcd;
@@ -114,6 +114,10 @@ export class BudgetBook {
           // A sub-agent's payment counts against every link of its delegation chain.
           for (const h of r.data.chain ?? [r.data.workOrderHash]) this.add(h, BigInt(amount));
           if (r.data.signature) this.used.add(r.data.signature);
+        }
+        // A payment returned because the action never ran (kind "refund", sent) no longer counts against the budget.
+        if (r.kind === 'refund' && r.data.txHash && r.data.workOrderHash && r.data.amount) {
+          for (const h of r.data.chain ?? [r.data.workOrderHash]) this.add(h, -BigInt(r.data.amount));
         }
       }
     }

@@ -1,5 +1,5 @@
 import { Gateway, type GatewayConfig } from './gateway.js';
-import { MandateIndex, pollingChainSource } from './mandates.js';
+import { MandateIndex, issuerChainSource } from './mandates.js';
 import { RegistryAgentVerifier } from './agents.js';
 import { ApprovalService } from './approvals.js';
 import { SdkApprovalBackend } from './verifier.js';
@@ -17,7 +17,7 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
   let index: MandateIndex | undefined;
   if (cfg.mandates) {
     index = new MandateIndex(new Set(cfg.mandates.trustedIssuers), cfg.mandates.maxStalenessSeconds ?? 30);
-    const src = await pollingChainSource(CCD_GRPC.host, CCD_GRPC.port);
+    const src = await issuerChainSource(CCD_GRPC.host, CCD_GRPC.port, cfg.mandates.trustedIssuers);
     const from = opts.startHeight ?? (cfg.mandates.startHeight !== undefined ? BigInt(cfg.mandates.startHeight) : undefined);
     // If the node fails for longer than the read retries cover, the gateway fails closed (the view goes stale) and the
     // follower starts again from the next block after a pause.
@@ -40,8 +40,9 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
     ? new ProviderBook(cfg.providers.files, undefined, join(cfg.dataDir, 'providers.jsonl'), (h) => index?.revocation(h) === 'revoked') : undefined;
 
   const payments = key && cfg.payments ? new X402Processor(cfg.payments, key, txq) : undefined;
-  // Stake refunds (outcome check) are transfers from the gateway's account, in the same transaction queue.
-  const refunder = key && cfg.outcomes?.refundStake
+  // Refunds (a stake after a healthy outcome, or a payment for an action that never ran) are transfers from the
+  // gateway's account, in the same transaction queue.
+  const refunder = key && (cfg.outcomes?.refundStake || payments)
     ? (to: string, amount: bigint, asset: string, memo: string) => txq.run(() => (isCcd(asset) ? sendTransfer(to, amount, key, memo) : sendTokenTransfer(to, amount, asset, key, memo)))
     : undefined;
   // Performance bonds: read the bond contract as this customer; outcomes are recorded from the gateway account.

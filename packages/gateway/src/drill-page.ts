@@ -145,6 +145,9 @@ function steps(run) {
     if (r.kind === 'outcome') out.push({ c: d.healthy ? 'ok' : 'bad', i: 'heartbeat', t: d.healthy ? 'Outcome: healthy, recorded in the bond contract' : 'Outcome: unhealthy, the bond pays the customer', d: 'Version, replicas and logs checked 30 s after the deploy.', x: d.bond?.tx ? txl(d.bond.tx, 'bond') : '' });
     if (r.kind === 'revocation') out.push({ c: 'bad', i: 'hand-palm', t: 'Kill switch', d: 'The incident mandate is stopped at the gateway, and the stop is anchored.', x: r.anchor ? txl(r.anchor.txHash, 'anchor') : '' });
     if (r.kind === 'decision' && d.decision === 'deny') out.push({ c: 'bad', i: 'prohibit', t: 'Refused: ' + esc(d.action || ''), d: esc(why(d.reason)) });
+    if (r.kind === 'refund') out.push(d.txHash
+      ? { c: 'ok', i: 'arrow-u-up-left', t: 'Payment returned to the agent', d: 'The agent paid but the deploy never ran, so the gateway sent the 0.5 EUDemo back.', x: txl(d.txHash) }
+      : { c: 'bad', i: 'warning-circle', t: 'Payment not yet returned', d: 'Sending the 0.5 EUDemo back failed; it is in the audit log for the customer to settle.' });
   }
   return out;
 }

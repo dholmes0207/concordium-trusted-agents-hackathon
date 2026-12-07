@@ -432,6 +432,7 @@ export async function startDrill(o: DrillOptions) {
     if (r.kind === 'execution') note(d.ok ? 'info' : 'error', `executed ${d.action ?? actionOf.get(d.requestId) ?? ''}: ${d.ok ? 'ok' : d.error}`);
     if (r.kind === 'outcome') note(d.healthy ? 'info' : 'warn', `outcome ${d.healthy ? 'healthy' : 'unhealthy'}${d.bond?.tx ? ' (bond tx ' + String(d.bond.tx).slice(0, 10) + '…)' : ''}`);
     if (r.kind === 'revocation') note('warn', `kill switch: mandate ${String(d.workOrderHash ?? '').slice(0, 10)}… stopped`);
+    if (r.kind === 'refund') note(d.txHash ? 'info' : 'error', d.txHash ? `refunded ${Number(d.amount) / 1e6} ${d.asset} after ${d.reason} (tx ${String(d.txHash).slice(0, 10)}…)` : `refund after ${d.reason} failed: ${d.error}`);
   });
   // Node and follower trouble is printed with console.error by the gateway: keep it in the status log too.
   const consoleError = console.error.bind(console);
@@ -474,7 +475,7 @@ export async function startDrill(o: DrillOptions) {
       chain: { followerHeight: h >= 0n ? String(h) : null, tip: tip ? String(tip.height) : null, behindBlocks: behind, caughtUp: behind !== null && behind <= 10,
         blocksPerSecond: Math.round(follower.rate * 10) / 10,
         catchUpMinutes: behind !== null && behind > 10 && follower.rate > 0.6 ? Math.round(behind / (follower.rate - 0.5) / 60) : null,
-        note: 'The gateway reads every block from the work order\'s anchor on, to see revocations; it serves requests while it catches up.' },
+        note: 'From the work order\'s anchor on, the gateway reads the blocks holding a transaction from the work order\'s issuer (found by its account nonce), to see revocations; after a restart it catches up in seconds.' },
       workOrder: { id: o.workOrder.id, hash: woHash, expiresAt: new Date(o.workOrder.expiresAt * 1000).toISOString() },
       last24h: { visitors: count(day.filter((r) => !r.operator)), operatorTests: count(day.filter((r) => r.operator)), attacks: { visitors: atk(false), operatorTests: atk(true) } },
       allTime: stats(), mcp: { openSessions: sessions.size }, uptime: measuredUptime(),

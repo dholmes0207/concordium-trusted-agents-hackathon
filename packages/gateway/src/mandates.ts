@@ -67,13 +67,19 @@ export class MandateIndex {
     return this.revoked.has(hash) ? 'revoked' : 'ok';
   }
 
-  /** The view is confirmed current up to the chain tip (no newer finalized block exists). */
-  heartbeat(): void { this.lastBlockAt = this.clock(); }
+  /**
+   * The view is confirmed current up to `height`, the chain tip (no newer finalized block exists). A source may skip
+   * blocks it knows hold nothing from a trusted issuer; the heartbeat then moves the view past them.
+   */
+  heartbeat(height?: bigint): void {
+    this.lastBlockAt = this.clock();
+    if (height !== undefined && height > this.lastHeight) this.lastHeight = height;
+  }
 
   /** Runs the follow loop until the source ends. */
   async follow(src: ChainSource, fromHeight?: bigint): Promise<void> {
     for await (const b of src.blocks(fromHeight)) {
-      if ('heartbeat' in b) this.heartbeat(); else this.ingest(b);
+      if ('heartbeat' in b) this.heartbeat(b.height); else this.ingest(b);
     }
   }
 }
@@ -132,6 +138,87 @@ export async function pollingChainSource(host: string, port: number, intervalMs 
       }
     },
   };
+}
+
+/**
+ * The heights in [lo, hi] whose block holds a transaction sent by one of the watched accounts, found by bisection on
+ * their nonces. Every transaction raises its sender's nonce (a sponsored one too), so where the nonces are the same at
+ * two heights, nothing between them was sent by those accounts. `before` is the nonces after block lo - 1, `after`
+ * after block hi, `nonceAt(h)` after block h. About 2·log2(hi - lo) reads per block found, none for the rest.
+ */
+export async function heightsWithTxs(lo: bigint, hi: bigint, before: string, after: string,
+  nonceAt: (h: bigint) => Promise<string>): Promise<bigint[]> {
+  if (before === after || lo > hi) return [];
+  if (lo === hi) return [lo];
+  const mid = (lo + hi) / 2n;
+  const m = await nonceAt(mid);
+  return [...await heightsWithTxs(lo, mid, before, m, nonceAt), ...await heightsWithTxs(mid + 1n, hi, m, after, nonceAt)];
+}
+
+/** The node calls the issuer source needs (a ConcordiumGRPCNodeClient has them). */
+export interface IssuerSourceClient {
+  getConsensusStatus(): Promise<{ lastFinalizedBlockHeight: bigint; lastFinalizedBlock: any }>;
+  getBlocksAtHeight(h: bigint): Promise<any[]>;
+  getAccountInfo(account: any, blockHash?: any): Promise<{ accountNonce: { value: bigint } }>;
+  getBlockTransactionEvents(blockHash: any): AsyncIterable<any>;
+}
+
+/**
+ * Chain source (default) that reads only the blocks holding a transaction from a trusted issuer: the only blocks the
+ * mandate index can learn anything from (MGATE-WO, MGATE-WOREV). Each poll asks for the chain tip and the issuers'
+ * nonces at it; when a nonce moved, the blocks are found by bisection (heightsWithTxs). Catching up thousands of blocks
+ * after a restart takes a few dozen reads instead of hours of reading every block, so a revocation anchored while the
+ * gateway was down is seen within seconds of the restart; at the tip it is about 2 reads per poll.
+ */
+export function issuerChainSourceFrom(client: IssuerSourceClient, issuers: string[], toAccount: (a: string) => unknown,
+  intervalMs = POLL_MS): ChainSource {
+  const hashAt = async (h: bigint) => (await client.getBlocksAtHeight(h))[0];
+  const noncesIn = async (block: unknown) => (await Promise.all(issuers.map(async (a) => {
+    try { return String((await client.getAccountInfo(toAccount(a), block)).accountNonce.value); } catch (e) {
+      // An account that did not exist yet at that block has sent nothing.
+      if (/not.?found/i.test(String((e as Error)?.message))) return '0';
+      throw e;
+    }
+  }))).join(',');
+  const eventsOf = (hash: unknown) => retryRead(async () => {
+    const out: RegisterDataEvent[] = [];
+    for await (const item of client.getBlockTransactionEvents(hash)) {
+      const s = item as any;
+      if (s.transactionType === 'registerData' && s.dataRegistered?.data) {
+        out.push({ sender: s.sender.address, dataHex: s.dataRegistered.data, txHash: s.hash.toString() });
+      }
+    }
+    return out;
+  });
+  return {
+    async *blocks(fromHeight?: bigint) {
+      let next = fromHeight ?? (await client.getConsensusStatus()).lastFinalizedBlockHeight;
+      let before = next > 0n ? await noncesIn(await hashAt(next - 1n)) : issuers.map(() => '0').join(',');
+      for (;;) {
+        const st = await client.getConsensusStatus();
+        const tip = st.lastFinalizedBlockHeight;
+        if (next <= tip) {
+          const after = await noncesIn(st.lastFinalizedBlock);
+          const nonceAt = async (h: bigint) => (h === tip ? after : noncesIn(await hashAt(h)));
+          for (const h of await heightsWithTxs(next, tip, before, after, nonceAt)) {
+            const hash = await hashAt(h);
+            yield { height: h, hash: hash.toString(), events: await eventsOf(hash) };
+          }
+          before = after;
+          next = tip + 1n;
+        }
+        yield { heartbeat: true as const, height: tip };
+        await new Promise((r) => setTimeout(r, intervalMs));
+      }
+    },
+  };
+}
+
+export async function issuerChainSource(host: string, port: number, issuers: string[]): Promise<ChainSource> {
+  const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
+  const { AccountAddress } = await import('@concordium/web-sdk');
+  const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
+  return issuerChainSourceFrom(client as unknown as IssuerSourceClient, issuers, (a) => AccountAddress.fromBase58(a));
 }
 
 /** Streaming chain source over the Concordium node gRPC API (kept for comparison). */

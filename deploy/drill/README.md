@@ -84,18 +84,27 @@ Before Heroku, the drill ran on a laptop behind a Cloudflare quick tunnel:
 Client addresses come from `CF-Connecting-IP`, or the last `X-Forwarded-For` entry behind other proxies.
 
 ## After a restart
-The gateway reads the chain from the block that anchored the work order, to see any revocation since. It finds the
-work order at once and serves the drill while it catches up, 3 blocks at a time with a short pause (about 3 blocks/s,
-under the public node's rate limit; testnet grows by about 0.5 blocks/s). A revocation anchored after the point it has
-read is seen once it gets there, so for a work order anchored days earlier, issue a fresh one before a long session.
-If the node fails for longer than the read retries cover, the follower pauses for 10 s and resumes; the gateway refuses requests only once its view of the chain is older than `maxStalenessSeconds` (60 s in the drill).
+The gateway must see any revocation anchored since the work order, so it follows the chain from the block that
+anchored it. Only a trusted issuer (company A) can issue or revoke a work order, and every transaction raises its
+sender's nonce (a sponsored one too). So the follower does not read every block: each poll (every 4 s) asks for the
+chain tip and the issuer's nonce there, and when the nonce moved it finds the blocks with the issuer's transactions by
+bisection and reads only those. On testnet, catching up the 30,000 blocks since 6 Dec took 37 s and found both drill
+work orders; before, it read every block at about 3 blocks/s, hours after each restart, and a revocation in a block it
+had not reached yet was not seen until it got there. Until the follower has reached the tip the gateway refuses
+requests (its view is stale). If the node fails for longer than the read retries cover, the follower pauses for 10 s
+and resumes; the gateway refuses requests only once its view of the chain is older than `maxStalenessSeconds` (60 s
+in the drill).
+
+If the agent has paid and the action then cannot run (the audit anchor fails, or the customer's infrastructure cannot
+be reached), the gateway sends the payment back from customer B's account with the memo `MGATE refund <request>`,
+records it in the audit log (kind `refund`, with the transaction) and takes it off the work order's spend.
 
 While the gateway sends a transaction or waits for one (approval request, x402 settlement, audit anchor, bond outcome),
-the follower pauses its catch-up, so the transaction gets the node's rate limit first; finalization waits retry 8 times.
+the follower pauses, so the transaction gets the node's rate limit first; finalization waits retry 8 times.
 We added this after the first run on Heroku (7 Dec, 04:13 UTC): the follower was catching up about 26,000 blocks, the
 node answered 429, the audit anchor's wait gave up and the deploy was refused (`audit_anchor_failed`) after the agent
 had paid 0.5 EUDemo. The same run after the fix, while the follower was still catching up, went through: approval,
-payment, audit anchor, deploy, and the in-browser check of the anchor.
+payment, audit anchor, deploy, and the in-browser check of the anchor. That run also led to the refund above.
 
 On Heroku the public node also answers 429 now and then with the follower at the tip, most likely because the dyno's
 outgoing address is shared with other apps. Reads now retry 7 times with jitter (about 15 s), block events included,

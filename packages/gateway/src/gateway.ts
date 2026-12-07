@@ -383,11 +383,28 @@ export class Gateway {
     // Fail-closed: the allow decision must be durable before executing.
     this.audit.append('decision', { requestId: r.requestId, action: tool.action, decision: 'allow', level: tool.level, workOrderHash: m.woHash, approvalId: approvalId ?? null,
       ...(bond ? { bond: { contract: this.bonds!.contract, id: bond.id, remainingMicroCcd: bond.remaining.toString() } } : {}) });
+    // The agent paid but the action will not run (our side failed): send the payment back and record it.
+    const refundUnrun = async (reason: string): Promise<Record<string, unknown>> => {
+      if (!stake || !this.refunder) return {};
+      const base = { requestId: r.requestId, reason, to: stake.payer, amount: stake.amount, asset: stake.asset, workOrderHash: m.woHash, chain: m.chain.map((c) => c.hash) };
+      try {
+        const txHash = (await this.refunder(stake.payer, BigInt(stake.amount), stake.asset, `MGATE refund ${r.requestId}`)).txHash;
+        for (const c of m.chain) this.budget.add(c.hash, -BigInt(stake.amount)); // as the payment was counted
+        this.audit.append('refund', { ...base, txHash });
+        return { refundTx: txHash };
+      } catch (e) {
+        this.logError('payment', 'refund failed: ' + (e as Error).message, { requestId: r.requestId });
+        this.audit.append('refund', { ...base, txHash: null, error: (e as Error).message.slice(0, 200) });
+        return { refundTx: null, refundError: 'refund_failed' };
+      }
+    };
+
     // L4: level-2 actions run only after the allow decision (and its approval) is anchored on chain.
     if (this.anchorer && tool.level === 2) {
       try { await this.anchorer.anchorNow(); } catch (e) {
         this.ledger.finish(r.requestId, 'failed');
-        return deny('audit_anchor_failed', { error: (e as Error).message.slice(0, 200) });
+        const refused = deny('audit_anchor_failed', { error: (e as Error).message.slice(0, 200), paid: true });
+        return { ...refused, ...await refundUnrun('audit_anchor_failed') };
       }
     }
     try {
@@ -406,7 +423,7 @@ export class Gateway {
       this.ledger.finish(r.requestId, 'failed');
       this.logError('infrastructure', 'ops API unreachable: ' + (e as Error).message, { action: tool.action, requestId: r.requestId });
       const rec = this.audit.append('execution', { requestId: r.requestId, ok: false, error: 'infrastructure_unreachable' });
-      return { status: 'denied', reason: 'infrastructure_unreachable', auditSeq: rec.seq };
+      return { status: 'denied', reason: 'infrastructure_unreachable', auditSeq: rec.seq, ...await refundUnrun('infrastructure_unreachable') };
     }
   }
 

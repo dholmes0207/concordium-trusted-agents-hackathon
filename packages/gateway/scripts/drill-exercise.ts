@@ -30,6 +30,8 @@ async function startPage() {
   for (;;) {
     const r = await post('/drill/run');
     if (r.id) return r as { id: string; token: string };
+    // Visitors' limits (a hosted drill counts these runs as a visitor's): waiting would only spin until the hour is over.
+    if (r.error === 'too_many_runs' || r.error === 'daily_limit') { log('  start:', r.error, '(stopping)'); process.exit(2); }
     log('  start:', r.error, r.retryInSeconds ?? ''); await sleep(((r.retryInSeconds ?? 30) + 2) * 1000);
   }
 }

@@ -172,6 +172,43 @@ test('settlement failure: the action does not run', async () => {
   assert.equal(r.reason, 'payment_settle_failed: node_unreachable');
 });
 
+test('paid, then the audit anchor fails: the action does not run and the payment goes back', async () => {
+  const wo = makeWo(); anchorWo(wo);
+  const g = gateway as any, saved = g.anchorer;
+  g.anchorer = { anchorNow: async () => { throw new Error('Received HTTP status code 429'); } };
+  const before = refunds.length, opsBefore = (await (await fetch(`http://127.0.0.1:${OPS_PORT}/ops/service.status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"service":"payments"}' })).json() as any).result;
+  const out = call(wo, payment()); await settle('approve');
+  const r = await out; g.anchorer = saved;
+  assert.equal(r.reason, 'audit_anchor_failed');
+  // Stake refunds of earlier tests' outcomes may land meanwhile: find this one by its memo.
+  const mine = refunds.slice(before).filter((x) => /^MGATE refund /.test(x.memo));
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].amount, 500000n);
+  assert.equal(r.refundTx, 'refund_' + (refunds.indexOf(mine[0]) + 1));
+  const recs = readFileSync(join(dataDir, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const refund = recs.filter((x: { kind: string }) => x.kind === 'refund').at(-1);
+  assert.equal(refund.data.reason, 'audit_anchor_failed');
+  assert.equal(refund.data.amount, '500000');
+  // Nothing was deployed.
+  const opsAfter = (await (await fetch(`http://127.0.0.1:${OPS_PORT}/ops/service.status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"service":"payments"}' })).json() as any).result;
+  assert.deepEqual(opsAfter, opsBefore);
+  // The refunded payment no longer counts against the work order's budget.
+  assert.equal(g.budget.spentOf(toHex(workOrderHashBytes(wo))), 0n);
+});
+
+test('paid, then the customer\'s infrastructure cannot be reached: the payment goes back', async () => {
+  const wo = makeWo(); anchorWo(wo);
+  const g = gateway as any, saved = g.cfg.mockOpsUrl;
+  const before = refunds.length;
+  g.cfg.mockOpsUrl = 'http://127.0.0.1:1';
+  const out = call(wo, payment()); await settle('approve');
+  const r = await out; g.cfg.mockOpsUrl = saved;
+  assert.equal(r.reason, 'infrastructure_unreachable');
+  const mine = refunds.slice(before).filter((x) => /^MGATE refund /.test(x.memo));
+  assert.equal(mine.length, 1);
+  assert.equal(r.refundTx, 'refund_' + (refunds.indexOf(mine[0]) + 1));
+});
+
 test('proxy stop rule: refuses to pay past the budget or its local cap', async () => {
   const payer = { accountAddress: {} as never, signer: {} as never };
   assert.equal(await payFor({ ...base, payer }, { accepts: [REQ], budget: { asset: 'CCD', max: '1000000', spent: '800000' } }, 0n), 'budget_exceeded');
