@@ -85,7 +85,7 @@ The gateway reads the chain from the block that anchored the work order, to see 
 work order at once and serves the drill while it catches up, 3 blocks at a time with a short pause (about 3 blocks/s,
 under the public node's rate limit; testnet grows by about 0.5 blocks/s). A revocation anchored after the point it has
 read is seen once it gets there, so for a work order anchored days earlier, issue a fresh one before a long session.
-If the node fails for longer than the read retries cover, the gateway fails closed and the follower resumes 10 s later.
+If the node fails for longer than the read retries cover, the follower pauses for 10 s and resumes; the gateway refuses requests only once its view of the chain is older than `maxStalenessSeconds` (60 s in the drill).
 
 While the gateway sends a transaction or waits for one (approval request, x402 settlement, audit anchor, bond outcome),
 the follower pauses its catch-up, so the transaction gets the node's rate limit first; finalization waits retry 8 times.
@@ -95,6 +95,6 @@ had paid 0.5 EUDemo. The same run after the fix, while the follower was still ca
 payment, audit anchor, deploy, and the in-browser check of the anchor.
 
 On Heroku the public node also answers 429 now and then with the follower at the tip, most likely because the dyno's
-outgoing address is shared with other apps. Reads now retry 6 times with jitter (about 8 s), block events included,
+outgoing address is shared with other apps. Reads now retry 7 times with jitter (about 15 s), block events included,
 and the follower polls every 4 s (`MGATE_POLL_MS`; testnet finalizes about every 2 s). Before that change one
 bond lookup gave up and the deploy was refused (`bond_unverifiable`) before anything was paid.

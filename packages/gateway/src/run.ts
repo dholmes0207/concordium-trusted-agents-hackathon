@@ -22,7 +22,7 @@ export async function startGateway(cfg: GatewayConfig, port: number, opts: { sta
     // If the node fails for longer than the read retries cover, the gateway fails closed (the view goes stale) and the
     // follower starts again from the next block after a pause.
     const follow = (h: bigint | undefined): void => void index!.follow(src, h).catch((e) => {
-      console.error('chain follower stopped (gateway fails closed until it resumes in 10 s):', e.message);
+      console.error(`chain follower paused for 10 s after a node error (the gateway refuses only once its view of the chain is older than ${cfg.mandates!.maxStalenessSeconds ?? 30} s):`, e.message);
       setTimeout(() => follow(index!.lastHeight >= 0n ? index!.lastHeight + 1n : h), 10_000).unref();
     });
     follow(from);

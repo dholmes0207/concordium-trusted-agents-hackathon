@@ -42,9 +42,9 @@ export function withReadRetry<T extends object>(client: T): T {
         if (!first || typeof (first as Promise<unknown>).then !== 'function') return first;
         return (first as Promise<unknown>).catch((e) => {
           if (!isTransient(e)) throw e;
-          // About 8 s in all: on a host whose outgoing address is shared (Heroku), the public node's rate limit is hit
-          // by other apps' traffic too, and a short burst of 429s must not refuse a run.
-          return retryRead(() => v.apply(target, a) as Promise<unknown>, 6, 500);
+          // About 15 s in all: on a host whose outgoing address is shared (Heroku), the public node's rate limit is spent
+          // by other apps' traffic too and can refuse every call for several seconds; that must not refuse a run.
+          return retryRead(() => v.apply(target, a) as Promise<unknown>, 7, 700);
         });
       };
     },
