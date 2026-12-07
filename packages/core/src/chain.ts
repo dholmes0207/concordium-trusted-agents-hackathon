@@ -19,7 +19,8 @@ export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400
   for (let i = 1; ; i++) {
     try { return await f(); } catch (e) {
       if (i >= tries || !isTransient(e)) throw e;
-      await new Promise((r) => setTimeout(r, delayMs * i));
+      // Linear backoff with jitter, so that calls refused together by a rate limit do not all come back together.
+      await new Promise((r) => setTimeout(r, delayMs * i * (0.75 + Math.random() / 2)));
     }
   }
 }
@@ -41,7 +42,9 @@ export function withReadRetry<T extends object>(client: T): T {
         if (!first || typeof (first as Promise<unknown>).then !== 'function') return first;
         return (first as Promise<unknown>).catch((e) => {
           if (!isTransient(e)) throw e;
-          return retryRead(() => v.apply(target, a) as Promise<unknown>, 3);
+          // About 8 s in all: on a host whose outgoing address is shared (Heroku), the public node's rate limit is hit
+          // by other apps' traffic too, and a short burst of 429s must not refuse a run.
+          return retryRead(() => v.apply(target, a) as Promise<unknown>, 6, 500);
         });
       };
     },

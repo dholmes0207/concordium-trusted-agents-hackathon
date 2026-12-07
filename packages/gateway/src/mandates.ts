@@ -86,7 +86,10 @@ const CATCH_UP_PAUSE_MS = Number(process.env.MGATE_CATCH_UP_PAUSE_MS ?? 250);
  * and reads any new blocks by height. Detects a revocation within about one poll after the block
  * is finalized, and emits heartbeats so the staleness check reflects "confirmed at tip".
  */
-export async function pollingChainSource(host: string, port: number, intervalMs = 1000): Promise<ChainSource> {
+// Testnet finalizes a block about every 2 s, so asking more often only spends the public node's rate limit.
+const POLL_MS = Number(process.env.MGATE_POLL_MS ?? 2000);
+
+export async function pollingChainSource(host: string, port: number, intervalMs = POLL_MS): Promise<ChainSource> {
   const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
   const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
   const eventsOf = async (hash: any): Promise<RegisterDataEvent[]> => {
