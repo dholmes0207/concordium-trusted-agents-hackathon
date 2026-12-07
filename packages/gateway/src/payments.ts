@@ -51,7 +51,7 @@ export interface PaymentProcessor {
 export function hardenSigner<S extends { getAccountInfo?: Function; getTokenBalance?: Function; getTokenDecimals?: Function; waitForFinalization?: Function }>(signer: S): S {
   const s = signer as any;
   for (const k of ['getAccountInfo', 'getTokenBalance'] as const) {
-    if (typeof s[k] === 'function') { const f = s[k].bind(s); s[k] = (...a: unknown[]) => retryRead(() => f(...a)); }
+    if (typeof s[k] === 'function') { const f = s[k].bind(s); s[k] = (...a: unknown[]) => retryRead(() => f(...a), 7, 700); }
   }
   if (typeof s.waitForFinalization === 'function') {
     const f = s.waitForFinalization.bind(s);
@@ -60,7 +60,7 @@ export function hardenSigner<S extends { getAccountInfo?: Function; getTokenBala
   if (typeof s.getTokenDecimals === 'function') {
     const f = s.getTokenDecimals.bind(s), cache = new Map<string, number>();
     s.getTokenDecimals = async (id: string) => {
-      if (!cache.has(id)) cache.set(id, await retryRead(() => f(id)));
+      if (!cache.has(id)) cache.set(id, await retryRead(() => f(id), 7, 700));
       return cache.get(id)!;
     };
   }
