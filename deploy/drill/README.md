@@ -15,6 +15,9 @@ No keys are in the repository.
 
 ## Heroku
 Live at https://mandategate-drill-29960c8d1bc5.herokuapp.com/ (app `mandategate-drill`, Europe, one Basic dyno, deployed by hand from `main`).
+First approval there with a real Concordium ID App (7 Dec, 05:55 UTC, from a phone): [approval request](https://ccdexplorer.io/testnet/transaction/b3f6dbc2fd51a35105cf6d32b5e3d11ffd5ae3ee0091f888de6a88d5e7dd668d) ·
+[verified approval](https://ccdexplorer.io/testnet/transaction/d7b26952b12fc1cd2e150fdf38c618279e51feca02d7d4f066653967ecaa987b) · [payment 0.5 EUDemo](https://ccdexplorer.io/testnet/transaction/505545cb68c4e09d9f215d057742af30e7da76dacbe699cfd789f1626b31545f) ·
+[audit anchor](https://ccdexplorer.io/testnet/transaction/ac0c377aa5c158f959d01bf001f0d732dc05d42d033094d204991d0ea265e5e3) · [bond outcome, healthy](https://ccdexplorer.io/testnet/transaction/d78bed51dc5848213140fe2d4cdea6c1415e773a2be19df5f906958fe051aeec).
 
 1. Create an app and connect this GitHub repository (Deploy → GitHub), branch `main`.
 2. Settings → Config Vars:
