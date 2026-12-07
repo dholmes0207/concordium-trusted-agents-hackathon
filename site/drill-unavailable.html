@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drill paused · MandateGate</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#17191d;--muted:#5d6470;--line:#e3e6eb;--acc:#2563eb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#171a21;--fg:#e8e9ec;--muted:#9097a3;--line:#262b35;--acc:#6ea8ff}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#171a21;--fg:#e8e9ec;--muted:#9097a3;--line:#262b35;--acc:#6ea8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:48px 16px}
+.brand{font-weight:600;color:var(--muted);font-size:14px;margin-bottom:20px}
+h1{font-size:28px;line-height:1.2;margin:0 0 12px}
+p{color:var(--muted);margin:0 0 20px}
+ul{list-style:none;padding:0;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+li{padding:14px 16px;border-top:1px solid var(--line)}li:first-child{border-top:0}
+a{color:var(--acc);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}
+li span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">MandateGate · Incident Drill</div>
+  <h1>The live drill is paused for a moment.</h1>
+  <p>It is restarting or under maintenance and will be back shortly. Everything it shows is on Concordium testnet, so you can check it without it:</p>
+  <ul>
+    <li><a href="https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify">20 on-chain checks in your browser</a><span>Agent registry, work order, approvals, payments, audit anchors and bond, read from the public testnet node.</span></li>
+    <li><a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/deploy/drill#readme">Drill test logs</a><span>Over 130 runs, every transaction linked to CCDExplorer.</span></li>
+    <li><a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/JUDGING.md">JUDGING.md</a><span>What to check and how, including <code>pnpm verify:testnet</code> and <code>pnpm attacks</code>.</span></li>
+    <li><a href="https://demo.mandategate.ryzn.pro/">Try the live drill again</a><span>demo.mandategate.ryzn.pro</span></li>
+  </ul>
+</main>
+</body>
+</html>

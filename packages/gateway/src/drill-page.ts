@@ -29,6 +29,7 @@ nav.top .links{margin-left:auto;display:flex;gap:20px;font-size:14px}nav.top .li
 h1{font-size:clamp(28px,3.6vw,40px);line-height:1.08;letter-spacing:-.03em;font-weight:600;margin:0 0 14px}
 .lead{color:var(--muted);font-size:16.5px;max-width:60ch;margin:0}
 .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;align-items:center}.hint{font-size:13px;color:var(--faint)}
+.notice{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--wait,#f5b942);border-radius:10px;font-size:14px;line-height:1.55}.notice a{color:inherit;text-decoration:underline}
 .stats{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .stats div{padding:12px 14px;border-bottom:1px solid var(--line)}.stats div:nth-child(odd){border-right:1px solid var(--line)}.stats div:nth-last-child(-n+2){border-bottom:0}
 .stats b{display:block;font:600 22px/1.1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.stats span{font-size:12.5px;color:var(--muted)}
@@ -66,6 +67,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;justify
     <h1>You are the on-call engineer.</h1>
     <p class="lead">Customer B's Payments service is failing. Acme Ops' AI agent #1505 wants to deploy a fix to production. The gateway checks it on Concordium testnet and holds the deploy until a verified person approves it: you.</p>
     <div class="cta"><button class="btn primary" id="start"><i class="ph ph-siren"></i>Start the incident</button><a class="btn" href="#byo"><i class="ph ph-robot"></i>Or bring your own agent</a><span class="hint" id="limits"></span></div>
+    <div class="notice" id="notice" role="status" hidden></div>
   </div>
   <div class="stats" id="stats"><div><b>…</b><span>calls checked</span></div><div><b>…</b><span>refused</span></div><div><b>…</b><span>deploys approved with Concordium ID</span></div><div><b>…</b><span>EUDemo paid by the agent</span></div></div>
 </section>
@@ -111,6 +113,17 @@ const TX = 'https://ccdexplorer.io/testnet/transaction/';
 const txl = (h, label) => h ? '<a class="x" href="' + TX + h + '" target="_blank" rel="noopener">' + esc(label || h.slice(0, 8) + '…') + ' ↗</a>' : '';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 for (const e of document.querySelectorAll('.mcpurl')) e.textContent = location.origin;
+// Invite link (reserved runs, e.g. for judges): kept in this browser and taken out of the address bar.
+let INVITE = (() => {
+  const q = new URLSearchParams(location.search).get('invite');
+  if (q) { store.set('mg-invite', q); const u = new URL(location.href); u.searchParams.delete('invite'); history.replaceState(null, '', u); }
+  return q || store.get('mg-invite') || '';
+})();
+// When the drill is busy, used up or cannot be reached, the evidence is still checkable elsewhere.
+const REPO = 'https://github.com/dholmes0207/concordium-trusted-agents-hackathon';
+const FALLBACK = '<b>The evidence does not depend on this page:</b> <a href="https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify" target="_blank" rel="noopener">20 on-chain checks in your browser</a> · <a href="' + REPO + '/tree/main/deploy/drill#readme" target="_blank" rel="noopener">test logs, every transaction linked</a> · <a href="' + REPO + '/blob/main/JUDGING.md" target="_blank" rel="noopener">JUDGING.md</a>';
+const notice = (msg) => { const n = $('notice'); n.innerHTML = esc(msg) + '<br>' + FALLBACK; n.hidden = false; };
+let fails = 0;
 let mine = (() => { try { return JSON.parse(store.get('mg-drill') || 'null'); } catch { return null; } })();
 let lastRunId = null, lastRun = null;
 // A visitor's own agent (MCP) hands its human a link to its run: /?run=<id>#token=<token>.
@@ -188,17 +201,27 @@ async function refresh() {
     const t = s.stats;
     $('stats').innerHTML = [[t.callsChecked, 'calls checked'], [t.refused, 'refused'], [t.approvedById, 'deploys approved with Concordium ID'], [t.paidEUDemo.toLocaleString(), 'EUDemo paid by the agent']]
       .map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
-    $('limits').textContent = s.current ? 'A drill is running: watch it below.' : (s.limits.runsPerDay - s.limits.runsToday) + ' testnet runs left today';
+    fails = 0;
+    $('limits').textContent = s.current ? 'A drill is running: watch it below.'
+      : INVITE ? Math.max(0, s.limits.invitedRunsPerDay - s.invitedRunsToday) + ' reserved runs left today (invite link)'
+      : Math.max(0, s.limits.runsPerDay - s.limits.runsToday) + ' testnet runs left today';
     $('start').disabled = !!s.current;
     if (!s.current && !lastRunId && s.recent.length) lastRunId = s.recent[0].id; // show the latest run to a new visitor
     if (s.current) { lastRunId = s.current.id; renderRun(s.current, true); }
     else if (lastRunId) { const r = await fetch('/drill/run/' + lastRunId); if (r.ok) renderRun(await r.json(), false); lastRunId = lastRunId; }
-  } catch (e) { $('limits').textContent = 'Reconnecting…'; }
+  } catch (e) { $('limits').textContent = 'Reconnecting…'; if (++fails === 3) notice('The live drill cannot be reached right now (restarting or overloaded). It retries on its own.'); }
 }
 $('start').onclick = async () => {
   $('start').disabled = true;
-  const r = await fetch('/drill/run', { method: 'POST' }); const j = await r.json();
-  if (!r.ok) { alert(j.message || (j.error + (j.retryInSeconds ? ' (try again in ' + j.retryInSeconds + ' s)' : ''))); $('start').disabled = false; return; }
+  let r, j;
+  try { r = await fetch('/drill/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(INVITE ? { invite: INVITE } : {}) }); j = await r.json(); }
+  catch { notice('The live drill cannot be reached right now.'); $('start').disabled = false; return; }
+  if (!r.ok) {
+    if (j.error === 'invalid_invite') { store.set('mg-invite', ''); INVITE = ''; }
+    notice(j.message || (j.error + (j.retryInSeconds ? ' (try again in ' + j.retryInSeconds + ' s)' : '')));
+    $('start').disabled = false; return;
+  }
+  $('notice').hidden = true;
   mine = j; store.set('mg-drill', JSON.stringify(j)); lastRunId = j.id; refresh();
 };
 (async () => {

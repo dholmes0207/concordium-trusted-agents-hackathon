@@ -13,7 +13,7 @@
  * internal gateway port. The gateway's dashboard stays private (sign-in).
  */
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
-import { RateLimiter, InFlight, clientIp, isPublicApprovalPath } from './guard.js';
+import { RateLimiter, InFlight, Banlist, clientIp, isPublicApprovalPath, inviteCode, inviteMatches, type Strike } from './guard.js';
 import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -46,6 +46,8 @@ export interface DrillOptions {
   /** Public base URL (e.g. https://demo.example), used in links. */
   publicUrl?: string;
   limits?: Partial<DrillLimits>;
+  /** Secret the invite code for reserved runs is derived from (the gateway key file's contents); none: no invites. */
+  inviteSecret?: string | Buffer;
 }
 export interface DrillLimits {
   runsPerDay: number; gapSeconds: number; runsPerHourPerIp: number; attacksPerHourPerIp: number;
@@ -59,6 +61,10 @@ export interface DrillLimits {
   maxInFlight: number;
   /** Identity proofs submitted to approval pages, per visitor and hour (each valid one is a transaction). */
   approvalProofsPerHourPerIp: number;
+  /** Reserved runs for people with the invite link (judges), a pool apart from the public runs, per day and per visitor and hour. */
+  invitedRunsPerDay: number; invitedRunsPerHourPerIp: number;
+  /** Escalating temporary bans (see Banlist in guard.ts). */
+  banAfterRefusalsPer10Min: number; banAfterNotFoundPer10Min: number; banAfterBadInvitesPerHour: number; banMinutes: number[];
 }
 const DEFAULT_LIMITS: DrillLimits = {
   runsPerDay: 40, gapSeconds: 45, runsPerHourPerIp: 4, attacksPerHourPerIp: 30,
@@ -67,6 +73,9 @@ const DEFAULT_LIMITS: DrillLimits = {
   // One visitor cannot fill every MCP slot (and hold the drill shut for others) by opening sessions and leaving them.
   mcpSessionsPerIp: 3, mcpIdleMinutes: 10,
   requestsPerMinutePerIp: 240, maxInFlight: 200, approvalProofsPerHourPerIp: 20,
+  // Judges always find runs left, even when someone used up the public ones.
+  invitedRunsPerDay: 15, invitedRunsPerHourPerIp: 8,
+  banAfterRefusalsPer10Min: 120, banAfterNotFoundPer10Min: 30, banAfterBadInvitesPerHour: 5, banMinutes: [15, 60, 1440],
 };
 
 interface Run {
@@ -76,6 +85,8 @@ interface Run {
   source: 'page' | 'mcp';
   /** Started from the host itself (our own test runs), kept apart from visitors' runs in every count. */
   operator: boolean;
+  /** Started with the invite link: counted in the reserved pool, not the public one. */
+  invited?: boolean;
   reason?: string; requestIds: string[]; delegationHash?: string; approvalId?: string; deployRequestId?: string;
   attacks: Array<{ name: string; reason: string; refused: boolean; at: number }>;
   killed?: { at: number; anchorTx?: string };
@@ -153,6 +164,20 @@ export async function startDrill(o: DrillOptions) {
   const hit = (k: string, perHour: number) => hourly.take(k, perHour, 3_600_000).ok;
   setInterval(() => { hourly.prune(3_600_000); perMinute.prune(60_000); }, 60_000).unref();
   const inFlight = new InFlight(limits.maxInFlight);
+  const bans = new Banlist(limits);
+  setInterval(() => bans.prune(), 60_000).unref();
+  const INVITE = o.inviteSecret ? inviteCode(o.inviteSecret) : undefined;
+  const strike = (ip: string, kind: Strike) => {
+    const b = bans.strike(ip, kind);
+    if (b) note('warn', `a visitor is blocked for ${b.minutes} min (${b.reason === 'refused' ? 'kept going past the limits' : b.reason === 'not_found' ? 'probing unknown paths' : 'guessing invite codes'})`);
+  };
+  /** undefined: no invite sent; true: valid; false: wrong (a strike towards a ban). */
+  const checkInvite = (ip: string, given: unknown): boolean | undefined => {
+    if (given === undefined || given === null || given === '') return undefined;
+    if (INVITE && inviteMatches(given, INVITE)) return true;
+    strike(ip, 'bad_invite');
+    return false;
+  };
 
   /** One call as agent #1505 under the run's mandate, paying once (x402, EUDemo) if the gateway asks for it. */
   async function agentStep(c: ProxyConfig, run: Run, tool: string, params: Record<string, unknown>) {
@@ -267,18 +292,25 @@ export async function startDrill(o: DrillOptions) {
     return s;
   }
 
+  /** Visitors' runs in the last 24 hours, in the reserved (invite) pool or the public one. */
+  const runsToday = (invited: boolean) => runs.filter((r) => !r.operator && !!r.invited === invited && Date.now() - r.startedAt < 86_400_000).length;
   /** A new run, if the drill is free and within its limits (shared by the page and by visitors' own agents). */
-  function newRun(ip: string, source: Run['source'], operator = false): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
+  function newRun(ip: string, source: Run['source'], operator = false, invited = false): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
     if (current) return { code: 409, error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' };
     const last = runs[runs.length - 1];
     if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return { code: 429, error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) };
     // Our own tests from the host (operator) pay from our wallets and do not use up the visitors' daily or hourly runs.
-    if (!operator && runs.filter((r) => !r.operator && Date.now() - r.startedAt < 86_400_000).length >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s testnet runs are used up. Try the attacks, or check the evidence with pnpm verify:testnet.' };
-    if (!operator && !hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
-    const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, operator, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
+    if (!operator && invited) {
+      if (runsToday(true) >= limits.invitedRunsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s reserved runs are used up. The evidence stays checkable: see the links below.' };
+      if (!hit('irun:' + ip, limits.invitedRunsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
+    } else if (!operator) {
+      if (runsToday(false) >= limits.runsPerDay) return { code: 429, error: 'daily_limit', message: 'Today\'s public testnet runs are used up. Try the attacks, or check the evidence: see the links below.' };
+      if (!hit('run:' + ip, limits.runsPerHourPerIp)) return { code: 429, error: 'too_many_runs' };
+    }
+    const run: Run = { id: `run_${randomBytes(5).toString('hex')}`, token: randomBytes(16).toString('hex'), ip, source, operator, invited: invited && !operator, startedAt: Date.now(), status: 'running', requestIds: [], attacks: [] };
     runs.push(run); if (runs.length > 200) runs.shift();
     current = run;
-    note('info', `${run.id} started (${source === 'mcp' ? 'own agent over MCP' : 'drill page'}${operator ? ', operator test' : ''})`);
+    note('info', `${run.id} started (${source === 'mcp' ? 'own agent over MCP' : 'drill page'}${operator ? ', operator test' : run.invited ? ', invite link' : ''})`);
     return run;
   }
   const endRun = (run: Run, status: Run['status'], reason?: string) => {
@@ -293,7 +325,7 @@ export async function startDrill(o: DrillOptions) {
   // A visitor adds this server to their own agent (Claude Code, Cursor, any MCP client). Their model decides; this
   // hosted proxy signs each call as agent #1505 under a fresh incident mandate, and the real gateway checks it.
   interface McpRun { run: Run; cfg: ProxyConfig; calls: number; lastCall: number; deploy?: Promise<Record<string, any>>; deployResult?: Record<string, any> }
-  interface McpSession { transport: StreamableHTTPServerTransport; server: McpServer; ip: string; operator: boolean; base: string; lastUsed: number; m?: McpRun }
+  interface McpSession { transport: StreamableHTTPServerTransport; server: McpServer; ip: string; operator: boolean; invited: boolean; base: string; lastUsed: number; m?: McpRun }
   const sessions = new Map<string, McpSession>();
   const text = (v: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: JSON.stringify(v, null, 2) }], ...(isError ? { isError: true } : {}) });
   const runLink = (sess: McpSession, run: Run) => `${sess.base}/?run=${run.id}#token=${run.token}`;
@@ -301,7 +333,7 @@ export async function startDrill(o: DrillOptions) {
 
   async function mcpStart(sess: McpSession) {
     if (sess.m && sess.m.run.status === 'running') return { started: false, m: sess.m };
-    const run = newRun(sess.ip, 'mcp', sess.operator);
+    const run = newRun(sess.ip, 'mcp', sess.operator, sess.invited);
     if ('error' in run) return { error: run };
     try {
       await resetIncident();
@@ -414,8 +446,11 @@ export async function startDrill(o: DrillOptions) {
     if (!isInitializeRequest(body)) return send(res, 400, { jsonrpc: '2.0', error: { code: -32000, message: 'Unknown or expired session: initialize again.' }, id: null });
     if (sessions.size >= limits.mcpSessions) return send(res, 503, { error: 'too_many_sessions' });
     if (!isOperator(req) && [...sessions.values()].filter((x) => x.ip === ip).length >= limits.mcpSessionsPerIp) return send(res, 429, { error: 'too_many_sessions_for_you', message: `At most ${limits.mcpSessionsPerIp} open MCP sessions per visitor; close one or wait ${limits.mcpIdleMinutes} minutes.` });
+    // An invite link works for a visitor's own agent too: https://<demo>/mcp?invite=<code>
+    const inv = checkInvite(ip, new URL(req.url ?? '/', 'http://x').searchParams.get('invite') ?? undefined);
+    if (inv === false) return send(res, 403, { error: 'invalid_invite', message: 'This invite code is not valid. Remove ?invite= to use the public runs.' });
     const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0];
-    const sess = { ip, operator: isOperator(req), base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
+    const sess = { ip, operator: isOperator(req), invited: inv === true, base: o.publicUrl ?? `${proto}://${req.headers.host}`, lastUsed: Date.now() } as McpSession;
     sess.transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), enableJsonResponse: true,
       onsessioninitialized: (id) => { sessions.set(id, sess); } });
     sess.transport.onclose = () => { releaseIfIdle(sess.m, 'agent_disconnected', 0); if (sess.transport.sessionId) sessions.delete(sess.transport.sessionId); };
@@ -498,6 +533,7 @@ export async function startDrill(o: DrillOptions) {
       workOrder: { id: o.workOrder.id, hash: woHash, expiresAt: new Date(o.workOrder.expiresAt * 1000).toISOString() },
       last24h: { visitors: count(day.filter((r) => !r.operator)), operatorTests: count(day.filter((r) => r.operator)), attacks: { visitors: atk(false), operatorTests: atk(true) } },
       allTime: stats(), mcp: { openSessions: sessions.size }, uptime: measuredUptime(),
+      protection: { ...bans.stats(), runsToday: { public: runsToday(false), invited: runsToday(true) } },
       events: events.slice(-120).reverse(),
     };
   }
@@ -531,8 +567,13 @@ export async function startDrill(o: DrillOptions) {
     const release = inFlight.enter();
     if (!release) return send(res, 503, { error: 'busy', message: 'The drill is busy, try again in a few seconds.' }, 'application/json', { 'retry-after': '5' });
     res.once('close', release);
-    if (!isOperator(req)) {
-      const t = perMinute.take('req:' + ipOf(req), limits.requestsPerMinutePerIp, 60_000);
+    const ip = ipOf(req), operator = isOperator(req);
+    if (!operator) {
+      // A banned visitor is turned away before anything else; refused requests count towards a ban.
+      const left = bans.blocked(ip);
+      if (left !== undefined) return send(res, 403, { error: 'temporarily_blocked', retryInSeconds: left, message: `Too many refused requests from your address: blocked for ${Math.ceil(left / 60)} more minutes.` }, 'application/json', { 'retry-after': String(left) });
+      res.once('finish', () => { if (res.statusCode === 429) strike(ip, 'refused'); });
+      const t = perMinute.take('req:' + ip, limits.requestsPerMinutePerIp, 60_000);
       if (!t.ok) return send(res, 429, { error: 'too_many_requests', retryInSeconds: t.retryAfterSeconds }, 'application/json', { 'retry-after': String(t.retryAfterSeconds) });
     }
     const url = new URL(req.url ?? '/', 'http://x');
@@ -554,12 +595,13 @@ export async function startDrill(o: DrillOptions) {
       }
 
       if (path === '/drill/state' && req.method === 'GET') {
-        const today = runs.filter((r) => Date.now() - r.startedAt < 86_400_000).length;
+        const today = runsToday(false);
         return send(res, 200, {
           current: current ? runView(current) : null,
           recent: runs.slice(-6).reverse().filter((r) => r !== current).map((r) => ({ id: r.id, source: r.source, status: r.status, reason: r.reason ?? null, startedAt: r.startedAt, endedAt: r.endedAt ?? null })),
           stats: stats(), limits: { ...limits, runsToday: today }, chainHeight: index ? String(index.lastHeight) : null,
           workOrder: { id: o.workOrder.id, hash: woHash, expiresAt: o.workOrder.expiresAt, budget: o.workOrder.budget ?? null },
+          invitedRunsToday: runsToday(true),
         });
       }
       if (path.startsWith('/drill/run/') && req.method === 'GET') {
@@ -567,7 +609,10 @@ export async function startDrill(o: DrillOptions) {
         return r ? send(res, 200, runView(r)) : send(res, 404, { error: 'unknown_run' });
       }
       if (path === '/drill/run' && req.method === 'POST') {
-        const run = newRun(ipOf(req), 'page', isOperator(req));
+        const body = await readBody(req);
+        const inv = checkInvite(ip, body.invite);
+        if (inv === false) return send(res, 403, { error: 'invalid_invite', message: 'This invite link is not valid. Open the drill without ?invite= to use the public runs.' });
+        const run = newRun(ip, 'page', operator, inv === true);
         if ('error' in run) return send(res, run.code, run);
         void runIncident(run);
         return send(res, 200, { id: run.id, token: run.token });
@@ -616,6 +661,8 @@ export async function startDrill(o: DrillOptions) {
         const start = Math.max(from, anch.seq - 499);
         return send(res, 200, { records: records().filter((r) => r.seq >= start && r.seq <= anch.seq), anchor: { seq: anch.seq, head: anch.head, txHash: anch.txHash } });
       }
+      // Unknown paths (scanners looking for /wp-admin, .env, …) count towards a ban; /favicon.ico is a browser's.
+      if (!operator && path !== '/favicon.ico') strike(ip, 'not_found');
       return send(res, 404, { error: 'not_found' });
     } catch (e) {
       gw.logError('drill', (e as Error).message, { path });

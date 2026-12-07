@@ -61,6 +61,8 @@ and its healthy outcome recorded in the bond contract
 ## Limits
 Set in [`limits.json`](limits.json) (changed by pull request; see [docs/ops/release.md](../../docs/ops/release.md)). Every path: 240 requests per
 minute per visitor, at most 200 requests in flight. Why each limit exists: [threat model](../../docs/security/threat-model.md).
+Reserved runs: 15 a day behind an invite link (`npx tsx packages/gateway/scripts/drill-invite.ts` prints it; for judges, never
+in public posts). Addresses that keep going past the limits are blocked for 15 minutes, then 1 hour, then 24 hours.
 One run at a time (page or MCP), at least 45 s apart, 40 per day, 4 per hour per visitor (our own tests from the host do not count towards these); 30 attacks per hour per
 visitor. MCP: 20 open sessions (3 per visitor, closed after 10 idle minutes), 40 tool calls per run, 600 requests per hour per visitor; a run whose agent makes no
 call for 3 minutes, or disconnects, ends so it does not hold the drill.

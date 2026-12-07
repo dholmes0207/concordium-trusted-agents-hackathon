@@ -4,7 +4,10 @@
 // Requests carry X-Forwarded-For, as the Heroku router adds it, so the drill treats them as visitors (not as our own
 // tests from the host). Nothing here starts a run, approves or attacks: no transaction is sent, only reads.
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { KEYS_DIR } from '@mandate-gate/core';
+import { inviteCode } from '../src/guard.js';
 
 const args = process.argv.slice(2);
 const BASE = (args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--out') ?? 'http://127.0.0.1:7500').replace(/\/$/, '');
@@ -54,10 +57,12 @@ console.log(`drill ${BASE}, release ${health.release}, ${perMin} requests/min pe
 // 2. One visitor floods: everything past the per-minute limit is refused, quickly.
 {
   const { out, seconds } = await pool(2000, 50, () => hit('/drill/state', '203.0.113.2'));
-  const ok = count(out, 200), lim = count(out, 429);
-  const limMs = out.filter((r) => r.status === 429).map((r) => r.ms);
-  check('One visitor floods (2,000 requests, 50 at a time)', ok <= perMin && ok + lim === 2000,
-    `${ok} served, ${lim} refused (429) in ${seconds.toFixed(1)} s (${Math.round(2000 / seconds)} req/s); refusals p95 ${pct(limMs, 95).toFixed(1)} ms`);
+  const ok = count(out, 200), lim = count(out, 429), blocked = count(out, 403);
+  const limMs = out.filter((r) => r.status === 429 || r.status === 403).map((r) => r.ms);
+  check('One visitor floods (2,000 requests, 50 at a time)', ok <= perMin && ok + lim + blocked === 2000,
+    `${ok} served, ${lim} refused (429), then ${blocked} blocked (403) in ${seconds.toFixed(1)} s (${Math.round(2000 / seconds)} req/s); refusals p95 ${pct(limMs, 95).toFixed(1)} ms`);
+  const after = await hit('/drill/state', '203.0.113.2');
+  check('The flooding visitor is then blocked', after.status === 403, `HTTP ${after.status} on the next request (15 minutes, longer if it comes back)`);
 }
 // 3. The same visitor makes up a new CF-Connecting-IP on every request: still one visitor.
 {
@@ -88,13 +93,35 @@ console.log(`drill ${BASE}, release ${health.release}, ${perMin} requests/min pe
   for (let i = 0; i < limits.mcpSessionsPerIp! + 1; i++) st.push((await init()).status);
   check(`One visitor opens ${st.length} MCP sessions`, st.slice(0, -1).every((s) => s === 200) && st.at(-1) === 429, `HTTP ${st.join(', ')}`);
 }
+// 8. A scanner probing for paths gets blocked; ordinary 404s (the favicon) do not count.
+{
+  const probes = ['/wp-admin', '/.env', '/admin', '/phpmyadmin', '/.git/config', '/backup.zip'];
+  const st: number[] = [];
+  for (let i = 0; i < limits.banAfterNotFoundPer10Min! + 2; i++) st.push((await hit(probes[i % probes.length]!, '203.0.113.8')).status);
+  const fav: number[] = [];
+  for (let i = 0; i < limits.banAfterNotFoundPer10Min! + 2; i++) fav.push((await hit('/favicon.ico', '203.0.113.9')).status);
+  check(`Scanner probing ${st.length} unknown paths`, st.at(-1) === 403 && st.slice(0, limits.banAfterNotFoundPer10Min!).every((s) => s === 404), `404 × ${st.filter((s) => s === 404).length}, then 403`);
+  check('A browser asking for /favicon.ico is not blocked', fav.every((s) => s === 404), `${fav.length} × HTTP 404, no block`);
+}
+// 9. Invite codes: a wrong one is refused (no run starts) and guessing gets blocked; the right one is accepted.
+{
+  const st: number[] = [];
+  for (let i = 0; i < limits.banAfterBadInvitesPerHour! + 1; i++) st.push((await hit('/drill/run', '203.0.113.10', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: 'guess' + i.toString().padStart(11, '0') }) })).status);
+  const then = (await hit('/healthz', '203.0.113.10')).status;
+  check(`Guessing invite codes (${st.length} tries)`, st.every((s) => s === 403) && then === 403, `HTTP ${st.join(', ')}; then ${then} on any path`);
+  const cfg = JSON.parse(readFileSync(join(import.meta.dirname, '../../../deploy/drill/gateway.config.json'), 'utf8')) as { gatewayAccountKey: string };
+  const code = inviteCode(readFileSync(join(KEYS_DIR, cfg.gatewayAccountKey)));
+  const ok = await hit('/mcp?invite=' + code, '203.0.113.11', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'load-test', version: '1' } } }) });
+  check('The real invite code (own agent over MCP)', ok.status === 200, `HTTP ${ok.status}: session opened in the reserved pool (no run started)`);
+}
 // 7. Oversized bodies.
 {
   const r = await hit('/mcp', '203.0.113.7', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(200_000) });
   check('200 KB body to /mcp', r.status === 413, `HTTP ${r.status}`);
 }
 
-const report = `# Drill load test, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC\n\nLocal drill (release ${health.release}), ${perMin} requests/min per visitor, testnet reads only.\n\n| Result | Test | Measured |\n|---|---|---|\n${rows.join('\n')}\n`;
+const report = `# Drill load test, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC\n\nLocal drill (release ${health.release}) on a developer laptop, ${perMin} requests/min per visitor, testnet reads only. The numbers show how\nthe limits behave (who is served, refused or blocked, how fast); throughput on the Heroku dyno is lower. Script:\n\`packages/gateway/scripts/drill-load-test.ts\`.\n\n| Result | Test | Measured |\n|---|---|---|\n${rows.join('\n')}\n`;
 if (OUT) writeFileSync(OUT, report);
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

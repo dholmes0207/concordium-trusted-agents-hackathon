@@ -36,7 +36,7 @@ or `pnpm verify:testnet`; details in [concordium-integration.md](concordium-inte
   the customer when a deploy turns out unhealthy.
 - **Records:** hash-chained audit anchored before each privileged action; customer dashboard with five roles and
   sign-in with the ID App; a kill switch.
-- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 112 TypeScript tests and 7 contract tests in
+- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 114 TypeScript tests and 7 contract tests in
   CI; 17 attacks refused (`pnpm attacks`).
 - **Operations:** the public drill runs as a service with a [threat model](security/threat-model.md) (11 threats,
   each with its control and its test), per-visitor and global limits load-tested
@@ -58,7 +58,7 @@ or `pnpm verify:testnet`; details in [concordium-integration.md](concordium-inte
 
 | By | Milestone | What ships | Waits for | Done when |
 |---|---|---|---|---|
-| 31 Dec 2026 | **M0. Testnet hardening** | Incident Drill hosted for anyone to try; external review of our envelope, digest and anchor formats; gateway packaged as a container with a Helm chart; EURQ on testnet next to EUDemo | — | A stranger can run the drill and `verify:testnet` passes from the hosted page |
+| 31 Dec 2026 | **M0. Testnet hardening** | Incident Drill hosted for anyone to try; drill quotas per verified person with the Concordium ID App (sybil resistance) and a CDN/WAF in front; external review of our envelope, digest and anchor formats; gateway packaged as a container with a Helm chart; EURQ on testnet next to EUDemo | — | A stranger can run the drill and `verify:testnet` passes from the hosted page |
 | 31 Jan 2027 | **M1. Mainnet identity and contract** | Agents registered on the mainnet registry `<10082,0>` by an account created from the provider's Global FinReg business identity; gateway requires the `legalName`/LEI proof at onboarding; bond contract reviewed by an independent auditor, then deployed on mainnet with caps (section 5); approval through Human Consent Request when it ships, Verify & Access V1 until then | Human Consent Request (in testing) | `verify:mainnet` (same checks, mainnet addresses) passes against our own pilot agents |
 | 28 Feb 2027 | **M2. Keys out of files** | Gateway and agent keys in a KMS or an MPC custodian such as Dfns; agent key in Concordium Signer once it ships; x402 hot wallet with a balance limit; company account as a multi-signature account | Concordium Signer (planned Feb 2027) | No signing key is readable by the gateway process |
 | 31 Mar 2027 | **M3. Closed mainnet pilot** | One provider and one customer, on a real cluster, within the limits in section 5; prices and budgets in EURQ; payments settled in one batch per day | EURQ on mainnet | 30 days of pilot with every privileged action approved, paid, anchored and checkable |
@@ -97,6 +97,7 @@ Chosen by us to keep the first real money small and every failure cheap:
 | Storage and scale | One gateway process, JSON-lines files | Database, replicas sharing one transaction queue per account (M4) |
 | Chain access | Public nodes and the hosted Agent Registry services | Our own nodes, the hosted services as fallback, alerts on chain lag (M4) |
 | Compliance and privacy (GDPR, EU AI Act) | Audit records stay off chain, only hashes are anchored; no personal data stored, only salted hashes | Retention policy, data-processing agreement between provider and customer, mapping to Article 12 (M3) |
+| Public demo abuse | Per-visitor limits, escalating temporary bans, a reserved pool of runs behind an invite link for judges, a fallback page ([threat model](security/threat-model.md)) | **Sybil resistance with Concordium ID**: each verified person gets their own quota, keyed on a salted hash of an identity attribute proven with Verify & Access, so many IP addresses no longer means many visitors; a CDN/WAF in front (M0) |
 | Security review | Internal tests and `pnpm attacks`; `pnpm audit` leaves two advisories: zod 3 (memory use on oversized input, which request size caps of 64 KB and 4 KB keep out) and uuid in the Concordium SDK (a code path we do not call) | External review of formats (M0) and of the contract (M1); move to zod 4 (M0); penetration test of the gateway (M3) |
 
 ## 7. Costs per privileged action on mainnet

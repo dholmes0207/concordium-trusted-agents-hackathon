@@ -11,5 +11,15 @@
   "mcpWaitSeconds": 20,
   "requestsPerMinutePerIp": 240,
   "maxInFlight": 200,
-  "approvalProofsPerHourPerIp": 20
+  "approvalProofsPerHourPerIp": 20,
+  "invitedRunsPerDay": 15,
+  "invitedRunsPerHourPerIp": 8,
+  "banAfterRefusalsPer10Min": 120,
+  "banAfterNotFoundPer10Min": 30,
+  "banAfterBadInvitesPerHour": 5,
+  "banMinutes": [
+    15,
+    60,
+    1440
+  ]
 }
