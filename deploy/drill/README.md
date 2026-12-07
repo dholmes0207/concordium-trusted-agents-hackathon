@@ -96,5 +96,5 @@ payment, audit anchor, deploy, and the in-browser check of the anchor.
 
 On Heroku the public node also answers 429 now and then with the follower at the tip, most likely because the dyno's
 outgoing address is shared with other apps. Reads now retry 6 times with jitter (about 8 s), block events included,
-and the follower polls every 2 s (`MGATE_POLL_MS`), about how often testnet finalizes a block. Before that change one
+and the follower polls every 4 s (`MGATE_POLL_MS`; testnet finalizes about every 2 s). Before that change one
 bond lookup gave up and the deploy was refused (`bond_unverifiable`) before anything was paid.
