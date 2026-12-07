@@ -379,7 +379,8 @@ export async function startDrill(o: DrillOptions) {
     }, async () => {
       const r = await mcpStart(sess);
       if ('error' in r) return text(r.error, true);
-      return text({ status: r.started ? 'started' : 'already_running', ...incidentInfo(sess, r.m) });
+      return text({ status: r.started ? 'started' : 'already_running', ...incidentInfo(sess, r.m),
+        ...(r.started ? { note: 'A new incident: Payments is back on the faulty release v2.2.0.' } : {}) });
     });
     for (const tool of TOOLS) {
       mcp.registerTool(tool.name, {
@@ -388,7 +389,14 @@ export async function startDrill(o: DrillOptions) {
           + (tool.name === 'deploy_prod' ? ' Answers within about 20 s: if the deploy is still held for approval, give your human the page link and call deploy_result.' : ''),
       }, async (params) => {
         let m = sess.m;
-        if (!m || m.run.status !== 'running') {
+        if (m && m.run.status !== 'running') {
+          // The agent's incident is over. A new one would put the service back on the faulty release, which an agent
+          // checking its own fix reads as a rollback (found 7 Dec with Codex: it redeployed and paid again). So reads
+          // still go to the service under the run's mandate (valid 15 minutes) while no other run is on; anything else
+          // says the incident is closed and how to start a new one.
+          if (!(tool.level === 0 && !current)) return text({ status: 'incident_closed', run: m.run.status, reason: m.run.reason ?? null, deploy: m.deployResult ?? null,
+            message: 'Your incident run has ended. Call start_incident to begin a new incident (the service is put back on the faulty release).' });
+        } else if (!m) {
           const r = await mcpStart(sess);
           if ('error' in r) return text({ status: 'not_started', ...r.error }, true);
           m = r.m;
