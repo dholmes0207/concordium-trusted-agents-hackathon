@@ -9,8 +9,8 @@ at stake. Then it anchors the record.
 ## 1. Watch (3 min)
 Demo video: *link in the README*.
 
-Or try it live: the [Incident Drill](https://mandategate-drill-29960c8d1bc5.herokuapp.com/) puts you in the on-call seat on testnet. TEAM DEMO approves without a
-wallet; your own Concordium ID App works too. Uptime and the chain follower are on [`/status`](https://mandategate-drill-29960c8d1bc5.herokuapp.com/status).
+Or try it live: the [Incident Drill](https://demo.mandategate.ryzn.pro/) puts you in the on-call seat on testnet. TEAM DEMO approves without a
+wallet; your own Concordium ID App works too. Uptime and the chain follower are on [`/status`](https://demo.mandategate.ryzn.pro/status).
 
 ## 2. Check the evidence yourself (1 min, no keys)
 **No install:** open [Check it yourself](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify). Your browser runs the same 20 checks (the same code, `packages/gateway/src/evidence.ts`) against Concordium's public testnet node over gRPC-web.
