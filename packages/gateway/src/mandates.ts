@@ -94,7 +94,7 @@ export async function pollingChainSource(host: string, port: number, intervalMs 
   const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
   const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
   // The events of a block come as a stream, which the client wrapper cannot retry; read it whole and retry that.
-  const eventsOf = (hash: any) => retryRead(() => readEvents(hash), 6, 500);
+  const eventsOf = (hash: any) => retryRead(() => readEvents(hash));
   const readEvents = async (hash: any): Promise<RegisterDataEvent[]> => {
     const out: RegisterDataEvent[] = [];
     for await (const item of client.getBlockTransactionEvents(hash)) {

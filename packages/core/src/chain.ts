@@ -15,7 +15,7 @@ export const isTransient = (e: unknown) =>
   /\b(429|502|503|504)\b|UNAVAILABLE|unavailable|RESOURCE_EXHAUSTED|ECONNRESET|DEADLINE[ _]EXCEEDED|timed? ?out/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
 
 /** Retries a read-only call on transient node errors (never used for submitting a transaction). */
-export async function retryRead<T>(f: () => Promise<T>, tries = 4, delayMs = 400): Promise<T> {
+export async function retryRead<T>(f: () => Promise<T>, tries = 7, delayMs = 700): Promise<T> {
   for (let i = 1; ; i++) {
     try { return await f(); } catch (e) {
       if (i >= tries || !isTransient(e)) throw e;
