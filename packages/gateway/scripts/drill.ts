@@ -39,5 +39,8 @@ const meta = JSON.parse(readFileSync(join(drillDir, 'work-order.meta.json'), 'ut
 if (!existsSync(join(import.meta.dirname, '../dist-web/approve.js'))) execFileSync('node', [join(import.meta.dirname, '../web/build.mjs')], { stdio: 'inherit' });
 
 const port = Number(process.env.PORT ?? 7500);
-await startDrill({ port, gatewayPort: Number(process.env.MGATE_GATEWAY_PORT ?? 7600), opsPort: Number(process.env.MGATE_OPS_PORT ?? 7601), cfg, workOrder, anchorHeight: BigInt(meta.anchorHeight) });
+// Limits for visitors live in deploy/drill/limits.json (changed through a pull request like any code; see docs/ops/runbook.md).
+const limitsFile = join(drillDir, 'limits.json');
+const limits = existsSync(limitsFile) ? JSON.parse(readFileSync(limitsFile, 'utf8')) : undefined;
+await startDrill({ port, gatewayPort: Number(process.env.MGATE_GATEWAY_PORT ?? 7600), opsPort: Number(process.env.MGATE_OPS_PORT ?? 7601), cfg, workOrder, anchorHeight: BigInt(meta.anchorHeight), limits });
 console.log(`Incident Drill on http://127.0.0.1:${port}  (work order ${workOrder.id}, expires ${new Date(workOrder.expiresAt * 1000).toISOString()})`);
