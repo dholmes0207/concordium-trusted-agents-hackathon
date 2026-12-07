@@ -14,6 +14,8 @@ approval pages. The gateway itself, the simulated infrastructure and the mandate
 No keys are in the repository.
 
 ## Heroku
+Live at https://mandategate-drill-29960c8d1bc5.herokuapp.com/ (app `mandategate-drill`, Europe, one Basic dyno, deployed by hand from `main`).
+
 1. Create an app and connect this GitHub repository (Deploy → GitHub), branch `main`.
 2. Settings → Config Vars:
 
@@ -84,3 +86,10 @@ work order at once and serves the drill while it catches up, 3 blocks at a time 
 under the public node's rate limit; testnet grows by about 0.5 blocks/s). A revocation anchored after the point it has
 read is seen once it gets there, so for a work order anchored days earlier, issue a fresh one before a long session.
 If the node fails for longer than the read retries cover, the gateway fails closed and the follower resumes 10 s later.
+
+While the gateway sends a transaction or waits for one (approval request, x402 settlement, audit anchor, bond outcome),
+the follower pauses its catch-up, so the transaction gets the node's rate limit first; finalization waits retry 8 times.
+We added this after the first run on Heroku (7 Dec, 04:13 UTC): the follower was catching up about 26,000 blocks, the
+node answered 429, the audit anchor's wait gave up and the deploy was refused (`audit_anchor_failed`) after the agent
+had paid 0.5 EUDemo. The same run after the fix, while the follower was still catching up, went through: approval,
+payment, audit anchor, deploy, and the in-browser check of the anchor.
