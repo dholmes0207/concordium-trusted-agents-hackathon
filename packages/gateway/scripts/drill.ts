@@ -25,7 +25,7 @@ if (Object.keys(KEYS).some((k) => process.env[k])) {
 }
 
 const { startDrill } = await import('../src/drill.js');
-const { WorkOrderSchema } = await import('@mandate-gate/core');
+const { WorkOrderSchema, KEYS_DIR } = await import('@mandate-gate/core');
 const { execFileSync } = await import('node:child_process');
 
 const drillDir = resolve(process.env.MGATE_DRILL_DIR ?? join(root, 'deploy/drill'));
@@ -42,5 +42,7 @@ const port = Number(process.env.PORT ?? 7500);
 // Limits for visitors live in deploy/drill/limits.json (changed through a pull request like any code; see docs/ops/runbook.md).
 const limitsFile = join(drillDir, 'limits.json');
 const limits = existsSync(limitsFile) ? JSON.parse(readFileSync(limitsFile, 'utf8')) : undefined;
-await startDrill({ port, gatewayPort: Number(process.env.MGATE_GATEWAY_PORT ?? 7600), opsPort: Number(process.env.MGATE_OPS_PORT ?? 7601), cfg, workOrder, anchorHeight: BigInt(meta.anchorHeight), limits });
+await startDrill({ port, gatewayPort: Number(process.env.MGATE_GATEWAY_PORT ?? 7600), opsPort: Number(process.env.MGATE_OPS_PORT ?? 7601), cfg, workOrder, anchorHeight: BigInt(meta.anchorHeight), limits,
+  // The invite code for reserved runs is derived from the gateway key (scripts/drill-invite.ts prints the link).
+  inviteSecret: readFileSync(join(KEYS_DIR, cfg.gatewayAccountKey)) });
 console.log(`Incident Drill on http://127.0.0.1:${port}  (work order ${workOrder.id}, expires ${new Date(workOrder.expiresAt * 1000).toISOString()})`);

@@ -12,7 +12,15 @@ For whoever is on call for https://demo.mandategate.ryzn.pro/ (Heroku app `manda
 | `audit_anchor_failed` or `infrastructure_unreachable` after a payment | Node failure at the wrong moment | The gateway refunds the agent (`refund` in `/status`). Check the refund transaction on CCDExplorer |
 | Payments refused (insufficient balance) | Agent wallet out of EUDemo, or customer B out of CCD for fees | Top up from the testnet faucet / EUDemo issuer; no deploy needed |
 | Work order expired or budget used up | `deploy/drill/work-order.json` past `expiresAt` or 150 EUDemo spent | Issue a new work order with `packages/issuer` (company A's tool), commit `work-order.json` and its meta, deploy |
+| A judge reports `daily_limit` | Public runs used up | Send them the invite link (`npx tsx packages/gateway/scripts/drill-invite.ts`): 15 reserved runs a day |
+| `/status` shows blocked visitors | An address kept going past the limits, scanned paths or guessed invite codes (T12) | Nothing to do: bans expire (15 min, 1 h, 24 h). If an ordinary visitor was caught (many people behind one address), raise the thresholds in `limits.json` |
+| The invite link leaked publicly | — | Rotating the gateway key rotates the code; until then the reserved pool is capped at 15 runs a day like any other |
 | A key may have leaked | — | Move the funds, create new testnet accounts, replace the `MGATE_KEY_*` config vars (the dyno restarts), rotate the agent's CIS-8 key on chain |
+
+## Fallback pages
+Heroku shows its own pages when the app is down or in maintenance. Set these config vars once (Settings → Config Vars;
+they are not secret) so visitors see our fallback page with the links to the on-chain evidence instead:
+`ERROR_PAGE_URL` and `MAINTENANCE_PAGE_URL` = `https://dholmes0207.github.io/concordium-trusted-agents-hackathon/drill-unavailable.html`.
 
 ## Escalation
 One operator (the team lead). Changes go through [release.md](release.md); an emergency rollback or maintenance mode

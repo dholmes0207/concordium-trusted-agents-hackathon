@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:7500').replace(/\/$/, '');
 const root = join(import.meta.dirname, '../../..');
 const EXPECT = process.argv[3] ?? JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-const LIMITS = JSON.parse(readFileSync(join(root, 'deploy/drill/limits.json'), 'utf8')) as Record<string, number>;
+const LIMITS = JSON.parse(readFileSync(join(root, 'deploy/drill/limits.json'), 'utf8')) as Record<string, unknown>;
 let failed = 0;
 const check = (name: string, ok: boolean, detail = '') => { if (!ok) failed++; console.log(`${ok ? '✔' : '✘'} ${name}${detail ? ': ' + detail : ''}`); };
 const get = async (path: string, init?: RequestInit) => { const r = await fetch(BASE + path, init); return { r, text: await r.text() }; };
@@ -34,8 +34,8 @@ check('security headers', hd.get('x-frame-options') === 'DENY' && /frame-ancesto
   `x-frame-options ${hd.get('x-frame-options')}`);
 if (BASE.startsWith('https://')) check('HTTPS', true, 'served over TLS');
 
-const st = JSON.parse((await get('/drill/state')).text) as { limits: Record<string, number>; workOrder: { id: string; expiresAt: number } };
-const diff = Object.keys(LIMITS).filter((k) => st.limits[k] !== LIMITS[k]);
+const st = JSON.parse((await get('/drill/state')).text) as { limits: Record<string, unknown>; workOrder: { id: string; expiresAt: number } };
+const diff = Object.keys(LIMITS).filter((k) => JSON.stringify(st.limits[k]) !== JSON.stringify(LIMITS[k]));
 check('limits match deploy/drill/limits.json', !diff.length, diff.length ? `differ: ${diff.join(', ')}` : `${Object.keys(LIMITS).length} limits`);
 const days = (st.workOrder.expiresAt * 1000 - Date.now()) / 86_400_000;
 check('work order valid', days > 1, `${st.workOrder.id}, ${days.toFixed(1)} days left`);

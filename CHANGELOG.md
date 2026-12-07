@@ -3,6 +3,15 @@
 Releases of the hosted drill and the gateway. Versions follow semver; `/healthz` reports the running one.
 How a release is made: [docs/ops/release.md](docs/ops/release.md).
 
+## 1.1.0 (7 Dec 2026)
+- T4: a reserved pool of 15 runs a day behind an invite link (for judges), apart from the 40 public runs; the code is an
+  HMAC of the gateway key (`drill-invite.ts` prints the link), so no new secret is stored. Works for MCP agents too.
+- T12: escalating temporary bans (15 min, 1 h, 24 h) for addresses that keep going past the limits, scan unknown paths
+  or guess invite codes; counts on `/status`.
+- T13: when the drill is busy, used up or unreachable, its page links to the evidence that does not depend on it; a
+  static fallback page on GitHub Pages for Heroku's error and maintenance pages; JUDGING.md says what to do.
+- Roadmap: quotas per verified person with the Concordium ID App (sybil resistance), kept for M0.
+
 ## 1.0.0 (7 Dec 2026)
 First tagged release, running at https://demo.mandategate.ryzn.pro/.
 

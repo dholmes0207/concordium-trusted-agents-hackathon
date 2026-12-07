@@ -11,6 +11,9 @@ Demo video: *link in the README*.
 
 Or try it live: the [Incident Drill](https://demo.mandategate.ryzn.pro/) puts you in the on-call seat on testnet. TEAM DEMO approves without a
 wallet; your own Concordium ID App works too. Uptime and the chain follower are on [`/status`](https://demo.mandategate.ryzn.pro/status).
+If the public runs of the day are used up, the **invite link in our submission** opens a reserved pool of runs for judges.
+If the drill is down, nothing is lost: everything it does is on chain, so sections 2 and 3 below work without it
+(the [fallback page](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/drill-unavailable.html) lists the same links).
 
 ## 2. Check the evidence yourself (1 min, no keys)
 **No install:** open [Check it yourself](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify). Your browser runs the same 20 checks (the same code, `packages/gateway/src/evidence.ts`) against Concordium's public testnet node over gRPC-web.
@@ -79,5 +82,5 @@ cargo concordium verify-build --module contracts/dist/mgate_bond.wasm.v1   # "So
 ## The four criteria, briefly
 - **Depth of integration**: Agent Registry (CIS-8004) and badge; sign-in to the customer's dashboard with the Concordium ID App; CIS-8 key binding; Register Data anchors; sponsored transactions; Verify & Access V1 from the Browser Wallet and the ID App, with a named approver; x402 in the EUDemo stablecoin (a protocol-level token); our own smart contract that reads the Agent Registry; MCP.
 - **Credible path to production**: [docs/path-to-production.md](docs/path-to-production.md) has a dated roadmap to a closed mainnet pilot in March 2027 with its limits (bond, spending, volume), mainnet facts we checked (registry `<10082,0>`, the fee rate), costs in euros per action (about €0.08 per approved deploy, €0.03 batched), the business identity route (Global FinReg) and the move from the bond contract to Protocol-Level Locks.
-- **It works**: a real Kubernetes cluster and the real HolmesGPT. Every claim is checkable on chain (`pnpm verify:testnet`). 112 TypeScript tests and 7 contract tests run in CI. The Incident Drill ran 138 test runs on 6 and 7 Dec with every transaction linked ([evening](deploy/drill/test-log-2026-12-06-evening.md), [night](deploy/drill/test-log-2026-12-06-night.md)), including one failure we found, fixed and wrote up; after the fix, 124 runs in a row without a failure.
+- **It works**: a real Kubernetes cluster and the real HolmesGPT. Every claim is checkable on chain (`pnpm verify:testnet`). 114 TypeScript tests and 7 contract tests run in CI. The Incident Drill ran 138 test runs on 6 and 7 Dec with every transaction linked ([evening](deploy/drill/test-log-2026-12-06-evening.md), [night](deploy/drill/test-log-2026-12-06-night.md)), including one failure we found, fixed and wrote up; after the fix, 124 runs in a row without a failure.
 - **Usefulness**: managed-service providers already let AI agents touch customers' production systems. The customer can now check every step, and the provider has money at stake that it only gets back when its deploys turn out healthy.
