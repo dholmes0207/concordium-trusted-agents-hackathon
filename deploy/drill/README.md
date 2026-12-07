@@ -82,7 +82,9 @@ Each run costs customer B about 5 testnet transactions and the agent wallet 0.5 
 Before Heroku, the drill ran on a laptop behind a Cloudflare quick tunnel:
 `cloudflared tunnel --config <file with "no-autoupdate: true"> --url http://127.0.0.1:7500`
 (an explicit config keeps any `~/.cloudflared/config.yml` of other tunnels out). The URL changes on every start.
-Client addresses come from `CF-Connecting-IP`, or the last `X-Forwarded-For` entry behind other proxies.
+Set `MGATE_TRUST_CF_IP=1` there, so client addresses come from `CF-Connecting-IP`. Anywhere else (Heroku) the drill
+uses the last `X-Forwarded-For` entry, which the router appends; a `CF-Connecting-IP` a client sends itself is ignored, so
+it cannot get around the per-visitor limits.
 
 ## After a restart
 The gateway must see any revocation anchored since the work order, so it follows the chain from the block that

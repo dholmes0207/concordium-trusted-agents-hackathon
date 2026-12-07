@@ -74,6 +74,19 @@ const VERIFY_JS = join(HERE, '../web/audit-verify.js');
 const CHAIN_JS = join(HERE, '../../../site/assets/chain.js');
 const FIX_VERSION = 'v2.2.1';
 
+/**
+ * The visitor's address for the per-visitor limits. Behind a proxy (Heroku router, Cloudflare tunnel) it is the address
+ * the proxy appended last to X-Forwarded-For; the first entries are whatever the client sent, so they never count.
+ * CF-Connecting-IP is used only when the drill is known to sit behind Cloudflare (MGATE_TRUST_CF_IP=1): anywhere else a
+ * client can send that header itself, with a new address on every request, and get around every per-visitor limit.
+ */
+export function clientIp(headers: Record<string, string | string[] | undefined>, socketAddress: string | undefined, trustCf: boolean): string {
+  const cf = headers['cf-connecting-ip'];
+  if (trustCf && typeof cf === 'string' && cf) return cf;
+  const fwd = String(headers['x-forwarded-for'] ?? '').split(',').pop()?.trim();
+  return fwd || socketAddress || '';
+}
+
 export async function startDrill(o: DrillOptions) {
   const limits = { ...DEFAULT_LIMITS, ...(o.limits ?? {}) };
   const cfg: GatewayConfig = { ...o.cfg, mockOpsUrl: `http://127.0.0.1:${o.opsPort}`, approvals: { ...(o.cfg.approvals ?? {}), teamDemo: true } };
@@ -484,14 +497,7 @@ export async function startDrill(o: DrillOptions) {
   }
 
   /* ---------- HTTP ---------- */
-  // Behind a proxy (Cloudflare tunnel, Heroku router) the client is the address the proxy appended last; the first
-  // entries of X-Forwarded-For are whatever the client sent, so they are never used for limits.
-  const ipOf = (req: IncomingMessage) => {
-    const cf = req.headers['cf-connecting-ip'];
-    if (typeof cf === 'string' && cf) return cf;
-    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim();
-    return fwd || req.socket.remoteAddress || '';
-  };
+  const ipOf = (req: IncomingMessage) => clientIp(req.headers, req.socket.remoteAddress, process.env.MGATE_TRUST_CF_IP === '1');
   const isOperator = (req: IncomingMessage) => !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
   const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
     // No framing: the page holds the approve and kill buttons (clickjacking).
