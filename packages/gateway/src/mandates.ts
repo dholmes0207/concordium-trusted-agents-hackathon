@@ -1,4 +1,4 @@
-import { decodeAnchor, toHex, withReadRetry } from '@mandate-gate/core';
+import { decodeAnchor, toHex, txInFlight, withReadRetry } from '@mandate-gate/core';
 
 /**
  * L2 chain index. Follows finalized blocks and records MandateGate anchors sent by the
@@ -107,6 +107,8 @@ export async function pollingChainSource(host: string, port: number, intervalMs 
         // Catching up (e.g. after a restart): read up to CATCH_UP_BATCH blocks in parallel, then hand them over in order.
         // One block at a time was barely faster than the chain grows (about 0.7 vs 0.5 blocks/s on testnet).
         while (next <= tip) {
+          // A transaction of ours is being sent or awaited: let it have the node first.
+          while (txInFlight() > 0) await new Promise((r) => setTimeout(r, 250));
           const end = next + BigInt(CATCH_UP_BATCH) - 1n < tip ? next + BigInt(CATCH_UP_BATCH) - 1n : tip;
           const heights: bigint[] = [];
           for (let h = next; h <= end; h++) heights.push(h);

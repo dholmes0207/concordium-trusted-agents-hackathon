@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
 import { ExactConcordiumScheme } from '@x402/concordium/exact/facilitator';
 import { toConcordiumFacilitatorSigner } from '@x402/concordium';
-import { CCD_GRPC, CCD_TESTNET_CAIP2, loadAccount, retryRead } from '@mandate-gate/core';
+import { CCD_GRPC, CCD_TESTNET_CAIP2, loadAccount, retryRead, withPriority } from '@mandate-gate/core';
 import type { SerialQueue } from './txqueue.js';
 
 /**
@@ -92,7 +92,7 @@ export class X402Processor implements PaymentProcessor {
   }
   async settle(payload: PaymentPayload, req: PaymentRequirements) {
     // The sponsor signature uses the gateway account's nonce: same queue as anchors, VRA and VAA.
-    const s = await this.queue.run(() => this.scheme.settle(payload, req));
+    const s = await this.queue.run(() => withPriority(() => this.scheme.settle(payload, req)));
     // On failure the transaction hash, if it was submitted, goes into the reason so the audit record can be checked on chain.
     return s.success ? { ok: true as const, payer: s.payer ?? '', txHash: s.transaction } : { ok: false as const, reason: (s.errorReason ?? 'settle_failed') + (s.transaction ? ` (tx ${s.transaction})` : '') };
   }

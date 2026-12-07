@@ -48,6 +48,27 @@ export function withReadRetry<T extends object>(client: T): T {
   });
 }
 
+/**
+ * Transactions being sent or awaited right now. The chain follower pauses its catch-up while any are, so that sends and
+ * finalization waits get the public node's rate limit first (a deep catch-up once starved an audit anchor of it).
+ */
+let inFlight = 0;
+export const txInFlight = () => inFlight;
+export async function withPriority<T>(f: () => Promise<T>): Promise<T> {
+  inFlight++;
+  try { return await f(); } finally { inFlight--; }
+}
+
+type Hash = Parameters<ConcordiumGRPCNodeClient['waitForTransactionFinalization']>[0];
+/**
+ * Sends a transaction and waits for it with priority over the follower. The wait retries longer than other reads: once
+ * sent, the transaction is on its way to the chain, and giving up early would lose its outcome.
+ */
+export const sendAndWait = <H extends Hash>(c: ConcordiumGRPCNodeClient, send: () => Promise<H>) => withPriority(async () => {
+  const hash = await send();
+  return { hash, outcome: await retryRead(() => c.waitForTransactionFinalization(hash), 8, 1000) };
+});
+
 export const grpc = () => withReadRetry(new ConcordiumGRPCNodeClient(CCD_GRPC.host, CCD_GRPC.port, credentials.createSsl()));
 
 /** Loads a Browser Wallet `.export` from ~/ccd-keys. Key material is never printed. */
@@ -92,8 +113,7 @@ export async function sendRegisterData(bytes: Uint8Array, senderKey: string, spo
   } else {
     finalized = await Transaction.signAndFinalize(configured.build(), sender.signer);
   }
-  const hash = await c.sendTransaction(finalized);
-  const outcome = await c.waitForTransactionFinalization(hash);
+  const { hash, outcome } = await sendAndWait(c, () => c.sendTransaction(finalized));
   const s = outcome.summary as any;
   if (s.transactionType !== 'registerData') throw new Error(`transaction failed: ${JSON.stringify(s.rejectReason ?? s).slice(0, 300)}`);
   const data = new Uint8Array(Buffer.from(s.dataRegistered.data, 'hex'));
@@ -117,8 +137,7 @@ export async function sendTransfer(to: string, microCcd: bigint, senderKey: stri
   const { nonce } = await c.getNextAccountNonce(sender.address);
   const tx = Transaction.transfer({ amount: CcdAmount.fromMicroCcd(microCcd), toAddress: AccountAddress.fromBase58(to) }, blob)
     .addMetadata({ sender: sender.address, nonce, expiry: TransactionExpiry.futureMinutes(5) }).build();
-  const hash = await c.sendTransaction(await Transaction.signAndFinalize(tx, sender.signer));
-  const outcome = await c.waitForTransactionFinalization(hash);
+  const { hash, outcome } = await sendAndWait(c, async () => c.sendTransaction(await Transaction.signAndFinalize(tx, sender.signer)));
   const s = outcome.summary as any;
   if (s.transactionType !== 'transferWithMemo') throw new Error(`transfer failed: ${JSON.stringify(s.rejectReason ?? s).slice(0, 300)}`);
   return { txHash: hash.toString(), block: outcome.blockHash.toString(), explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}` };
@@ -133,12 +152,11 @@ export async function sendTokenTransfer(to: string, amount: bigint, tokenId: str
   const c = grpc();
   const sender = loadAccount(senderKey);
   const token = await Token.fromId(c, TokenId.fromString(tokenId));
-  const hash = await Token.transfer(token, sender.address, {
+  const { hash, outcome } = await sendAndWait(c, () => Token.transfer(token, sender.address, {
     recipient: AccountAddress.fromBase58(to),
     amount: TokenAmount.create(amount, token.info.state.decimals),
     memo: CborMemo.fromString(memo.slice(0, 200)),
-  }, sender.signer, undefined, { autoScale: false, validate: true });
-  const outcome = await c.waitForTransactionFinalization(hash);
+  }, sender.signer, undefined, { autoScale: false, validate: true }));
   const s = outcome.summary as any;
   if (s.transactionType !== 'tokenUpdate') throw new Error(`token transfer failed: ${JSON.stringify(s.rejectReason ?? s, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)).slice(0, 300)}`);
   return { txHash: hash.toString(), block: outcome.blockHash.toString(), explorer: `https://ccdexplorer.io/testnet/transaction/${hash.toString()}` };

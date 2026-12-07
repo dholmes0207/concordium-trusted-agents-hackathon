@@ -14,7 +14,7 @@ import {
   ReturnValue, Transaction, TransactionExpiry, deserializeReceiveReturnValue, serializeInitContractParameters,
   serializeUpdateContractParameters,
 } from '@concordium/web-sdk';
-import { grpc, loadAccount } from './chain.js';
+import { grpc, loadAccount, sendAndWait } from './chain.js';
 
 export const BOND_CONTRACT = 'mgate_bond';
 const NAME = () => ContractName.fromString(BOND_CONTRACT);
@@ -111,8 +111,7 @@ export class BondClient {
       amount: CcdAmount.fromMicroCcd(microCcd), address: this.address,
       receiveName: ReceiveName.create(NAME(), EntrypointName.fromString(entry)), message: await this.param(entry, value),
     }, ENERGY).addMetadata({ sender: sender.address, nonce, expiry: TransactionExpiry.futureMinutes(5) }).build();
-    const hash = await c.sendTransaction(await Transaction.signAndFinalize(tx, sender.signer));
-    const outcome = await c.waitForTransactionFinalization(hash);
+    const { hash, outcome } = await sendAndWait(c, async () => c.sendTransaction(await Transaction.signAndFinalize(tx, sender.signer)));
     const s = outcome.summary as any;
     if (s.transactionType !== 'update') throw new Error(`bond ${entry} rejected (tx ${hash.toString()}): ${JSON.stringify(s.rejectReason ?? s, (_k, v) => (typeof v === 'bigint' ? String(v) : v)).slice(0, 300)}`);
     return {
