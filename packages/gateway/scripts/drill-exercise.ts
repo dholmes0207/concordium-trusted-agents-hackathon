@@ -13,7 +13,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildReport } from './drill-report.js';
 
-const BASE = 'http://127.0.0.1:7500';
+// MGATE_DRILL_URL points it at a hosted drill instead; those runs come through the public URL and count as visitors.
+const BASE = process.env.MGATE_DRILL_URL ?? 'http://127.0.0.1:7500';
 const rounds = Number(process.argv[2] ?? 8), minutes = Number(process.argv[3] ?? 16);
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

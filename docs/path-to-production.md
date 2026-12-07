@@ -36,7 +36,7 @@ or `pnpm verify:testnet`; details in [concordium-integration.md](concordium-inte
   the customer when a deploy turns out unhealthy.
 - **Records:** hash-chained audit anchored before each privileged action; customer dashboard with five roles and
   sign-in with the ID App; a kill switch.
-- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 101 TypeScript tests and 7 contract tests in
+- **Quality:** real Kubernetes (kind) and the real HolmesGPT, unchanged; 103 TypeScript tests and 7 contract tests in
   CI; 17 attacks refused (`pnpm attacks`).
 
 ## 3. Mainnet facts we checked

@@ -62,13 +62,27 @@ export async function withPriority<T>(f: () => Promise<T>): Promise<T> {
   try { return await f(); } finally { inFlight--; }
 }
 
+/**
+ * A send refused by the node's rate limit (429 / RESOURCE_EXHAUSTED) never reached the node, so sending the same signed
+ * transaction again is safe. Other errors (a timeout, a 502) may hide an accepted transaction and are not retried.
+ */
+const rateLimited = (e: unknown) => /\b429\b|RESOURCE_EXHAUSTED/i.test(String((e as Error)?.message) + ' ' + String((e as { code?: unknown })?.code));
+export async function retrySend<T>(send: () => Promise<T>, tries = 7, delayMs = 700): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await send(); } catch (e) {
+      if (i >= tries || !rateLimited(e)) throw e;
+      await new Promise((r) => setTimeout(r, delayMs * i * (0.75 + Math.random() / 2)));
+    }
+  }
+}
+
 type Hash = Parameters<ConcordiumGRPCNodeClient['waitForTransactionFinalization']>[0];
 /**
  * Sends a transaction and waits for it with priority over the follower. The wait retries longer than other reads: once
  * sent, the transaction is on its way to the chain, and giving up early would lose its outcome.
  */
 export const sendAndWait = <H extends Hash>(c: ConcordiumGRPCNodeClient, send: () => Promise<H>) => withPriority(async () => {
-  const hash = await send();
+  const hash = await retrySend(send);
   return { hash, outcome: await retryRead(() => c.waitForTransactionFinalization(hash), 8, 1000) };
 });
 

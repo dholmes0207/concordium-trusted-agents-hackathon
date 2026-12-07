@@ -79,3 +79,22 @@ test('anchor CBOR round-trips and stays under 256 bytes', () => {
   assert.ok(bytes.length < 80);
   assert.deepEqual(decodeAnchor(bytes), a);
 });
+
+test('retrySend: a send refused by the rate limit is sent again; other errors are not', async () => {
+  const { retrySend } = await import('../src/chain.js');
+  let calls = 0;
+  const hash = await retrySend(async () => { if (++calls < 3) throw new Error('Received HTTP status code 429'); return 'h'; }, 7, 1);
+  assert.equal(hash, 'h'); assert.equal(calls, 3);
+  calls = 0; // a 502 may hide an accepted transaction: never resent
+  await assert.rejects(retrySend(async () => { calls++; throw new Error('Received HTTP status code 502'); }, 7, 1), /502/);
+  assert.equal(calls, 1);
+});
+
+test('withPriority: the follower sees a transaction in flight until it settles', async () => {
+  const { withPriority, txInFlight } = await import('../src/chain.js');
+  let seen = -1;
+  await withPriority(async () => { seen = txInFlight(); });
+  assert.equal(seen, 1); assert.equal(txInFlight(), 0);
+  await assert.rejects(withPriority(async () => { throw new Error('x'); }));
+  assert.equal(txInFlight(), 0);
+});
