@@ -41,7 +41,8 @@ export class RegistryAgentVerifier implements AgentVerifier {
     const hit = this.cache.get(key);
     if (!opts.fresh && hit && Date.now() - hit.checkedAt < this.cacheSeconds * 1000) return hit;
 
-    this.ready ??= this.mcp.init();
+    // A failed start is not kept: the next check tries again.
+    this.ready ??= this.mcp.init().catch((e) => { this.ready = undefined; throw e; });
     await this.ready;
     const reasons: string[] = [];
     const agent = await this.mcp.call('agent_of', { token_id: r.agent.tokenId, network: CCD_NETWORK });

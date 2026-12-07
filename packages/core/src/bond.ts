@@ -66,6 +66,8 @@ export class BondClient {
       if (!s) throw new Error('bond module has no embedded schema');
       return s.buffer;
     })();
+    // A failed load (the node's rate limit, say) must not be kept: the next lookup tries again.
+    this.schema.catch(() => { this.schema = undefined; });
     return this.schema;
   }
 
