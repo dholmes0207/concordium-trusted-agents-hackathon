@@ -1,4 +1,4 @@
-import { decodeAnchor, toHex, txInFlight, withReadRetry } from '@mandate-gate/core';
+import { decodeAnchor, retryRead, toHex, txInFlight, withReadRetry } from '@mandate-gate/core';
 
 /**
  * L2 chain index. Follows finalized blocks and records MandateGate anchors sent by the
@@ -92,7 +92,9 @@ const POLL_MS = Number(process.env.MGATE_POLL_MS ?? 2000);
 export async function pollingChainSource(host: string, port: number, intervalMs = POLL_MS): Promise<ChainSource> {
   const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
   const client = withReadRetry(new ConcordiumGRPCNodeClient(host, port, credentials.createSsl()));
-  const eventsOf = async (hash: any): Promise<RegisterDataEvent[]> => {
+  // The events of a block come as a stream, which the client wrapper cannot retry; read it whole and retry that.
+  const eventsOf = (hash: any) => retryRead(() => readEvents(hash), 6, 500);
+  const readEvents = async (hash: any): Promise<RegisterDataEvent[]> => {
     const out: RegisterDataEvent[] = [];
     for await (const item of client.getBlockTransactionEvents(hash)) {
       const s = item as any;

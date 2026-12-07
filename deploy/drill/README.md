@@ -93,3 +93,8 @@ We added this after the first run on Heroku (7 Dec, 04:13 UTC): the follower was
 node answered 429, the audit anchor's wait gave up and the deploy was refused (`audit_anchor_failed`) after the agent
 had paid 0.5 EUDemo. The same run after the fix, while the follower was still catching up, went through: approval,
 payment, audit anchor, deploy, and the in-browser check of the anchor.
+
+On Heroku the public node also answers 429 now and then with the follower at the tip, most likely because the dyno's
+outgoing address is shared with other apps. Reads now retry 6 times with jitter (about 8 s), block events included,
+and the follower polls every 2 s (`MGATE_POLL_MS`), about how often testnet finalizes a block. Before that change one
+bond lookup gave up and the deploy was refused (`bond_unverifiable`) before anything was paid.
