@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "id": "wo_20261206_0849bc",
+  "id": "wo_20261207_5c5b37",
   "issuer": {
     "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
     "account": "3zKuq9cgzYgSs1cXE2ugGq3WkBNkPsAChj1fLSH8HhoQXoNL6s"
@@ -54,12 +54,12 @@
   },
   "budget": {
     "asset": "EUDemo",
-    "maxSpend": "50000000"
+    "maxSpend": "150000000"
   },
   "delegation": {
     "maxDepth": 1
   },
-  "notBefore": 1796563817,
-  "expiresAt": 1797427877,
-  "nonce": "b7852e65442e88216d081c4701edeb8a"
+  "notBefore": 1796617383,
+  "expiresAt": 1797222243,
+  "nonce": "5433fc683648d2192d858a89cb2b57dc"
 }
