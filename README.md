@@ -69,7 +69,7 @@ MandateGate asks for **proofs the customer can check itself**, across two compan
 ![MandateGate: an unchanged agent calls the customer's gateway, which checks every call on Concordium](docs/img/mandategate-flow.svg)
 
 ```text
-Any MCP agent (HolmesGPT, Claude Code)
+Any MCP agent (HolmesGPT, Claude Code, Codex CLI)
    │ MCP (stdio)
    ▼
 agent-proxy (company A) ── signed request ──▶ MandateGate (customer B, MCP over HTTP) ──▶ customer infrastructure

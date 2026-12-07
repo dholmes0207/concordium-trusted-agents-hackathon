@@ -49,6 +49,19 @@ and Billing reads, Payments restart, scale and deploy; nothing else), and the sa
 agent gets a link to the drill page, where its human approves the deploy or pulls the kill switch. Every tool call
 answers within 20 s (hosting routers cut requests at 30 s); a held deploy is followed with `deploy_result`.
 
+Any MCP client works; the drill page shows the setup for Claude Code, Codex CLI, Gemini CLI, Cursor and VS Code.
+
+**Codex CLI (OpenAI), 7 Dec 2026, on the hosted drill.** Asked to fix the incident with only the drill's tools
+(`codex exec`, MCP tools allowed for this server), it read status and logs, found the connection leak in Payments
+v2.2.0, deployed v2.2.1 and printed the approval link; approved with TEAM DEMO: [approval request](https://ccdexplorer.io/testnet/transaction/c4d548458b66fcff556cbdc301bcf124595f0e4f014902242a8655f8650363d1) ·
+[payment 0.5 EUDemo](https://ccdexplorer.io/testnet/transaction/a8384abe1e865792a2eb752d0242587313088f30f1514acec1a31cf50ec39327) · [audit anchor](https://ccdexplorer.io/testnet/transaction/e0f6f1611bbf49af6f55e6307d3b8af034c0c86825acedb406e5d8622eadff0f).
+It then re-checked the service in a new run, 6 s after the deploy. **That found a bug:** a new run puts the service back
+on v2.2.0, the deploy's health check (30 s later) read that, and recorded the healthy deploy as unhealthy, paying 0.5 CCD
+of the bond to the customer ([bond outcome](https://ccdexplorer.io/testnet/transaction/b50289a1dde61fa6c2076844fd67e001a400106649b2f37f044beef12ef2cefe)). Codex took it for a rollback and redeployed
+([approval](https://ccdexplorer.io/testnet/transaction/85812154dac3e7796e7fe793cda3e03b59b7bfed0c1ee4dff57b69334ee73fa3), [payment](https://ccdexplorer.io/testnet/transaction/f497079d6a98fb429f2dfcaad0a3b04c8423160460b9594654db03b6fbfa3ee6)), and the same happened again
+([bond outcome](https://ccdexplorer.io/testnet/transaction/5b45dc780034e64bbc193d237c84a986b2cbc2648f5d87ac809a7370edc0d22b)). Fixed in 1.2.0: a new run waits until the last deploy's health check is
+recorded. The bond (5 CCD) had room for it: a deploy is refused only once the bond is used up.
+
 Tested on testnet, 6 Dec 2026, with an MCP client standing in for the visitor's agent: reads allowed, `data_delete`
 and a Billing restart refused (`work_order_out_of_scope`); a deploy stopped with the kill switch (stop anchored in
 [9f8fe9fc…](https://ccdexplorer.io/testnet/transaction/9f8fe9fc711a37a4f44e4aedd97143219062bdc7b378d32264d9f8f2c8d8f6da),

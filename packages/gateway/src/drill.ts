@@ -159,6 +159,10 @@ export async function startDrill(o: DrillOptions) {
   const readLines = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : []);
   const runs: Run[] = readLines(runsFile).slice(-200).map((r: Run) => ({ ...r, token: '', ip: '' }));
   let current: Run | null = null;
+  // A deploy's health check runs `checkAfterSeconds` after it and decides the bond. The next run puts the service back on
+  // the faulty release, so it waits until that check is recorded (found 7 Dec: a Codex agent started a new run 6 s after
+  // its deploy, the check then saw v2.2.0 and recorded a healthy deploy as unhealthy). Safety margin if no outcome comes.
+  let outcomeDueBy = 0;
   // Per-visitor counters (runs, attacks, MCP requests, proofs: per hour; every request: per minute), bounded in memory.
   const hourly = new RateLimiter(), perMinute = new RateLimiter();
   const hit = (k: string, perHour: number) => hourly.take(k, perHour, 3_600_000).ok;
@@ -297,6 +301,10 @@ export async function startDrill(o: DrillOptions) {
   /** A new run, if the drill is free and within its limits (shared by the page and by visitors' own agents). */
   function newRun(ip: string, source: Run['source'], operator = false, invited = false): Run | { code: number; error: string; message?: string; retryInSeconds?: number } {
     if (current) return { code: 409, error: 'busy', message: 'Another visitor is running the drill. Watch it live; you can start yours when it ends.' };
+    if (Date.now() < outcomeDueBy) {
+      const left = Math.ceil((outcomeDueBy - Date.now()) / 1000);
+      return { code: 409, error: 'busy', retryInSeconds: Math.min(left, (o.cfg.outcomes?.checkAfterSeconds ?? 30) + 5), message: 'The last deploy\'s health check is running (it decides the bond); the next run can start in a few seconds.' };
+    }
     const last = runs[runs.length - 1];
     if (last && Date.now() - last.startedAt < limits.gapSeconds * 1000) return { code: 429, error: 'too_soon', retryInSeconds: Math.ceil((limits.gapSeconds * 1000 - (Date.now() - last.startedAt)) / 1000) };
     // Our own tests from the host (operator) pay from our wallets and do not use up the visitors' daily or hourly runs.
@@ -484,6 +492,8 @@ export async function startDrill(o: DrillOptions) {
     if (r.kind === 'approval') note('info', `approved ${d.approver?.teamDemo ? 'with TEAM DEMO' : 'with Concordium ID (VAA ' + String(d.vaaTx ?? '').slice(0, 10) + '…)'}`);
     if (r.kind === 'payment') note('info', `paid ${Number(d.amount) / 1e6} ${d.asset} (tx ${String(d.txHash ?? '').slice(0, 10)}…)`);
     if (r.kind === 'execution') note(d.ok ? 'info' : 'error', `executed ${d.action ?? actionOf.get(d.requestId) ?? ''}: ${d.ok ? 'ok' : d.error}`);
+    if (r.kind === 'execution' && d.ok && (d.action ?? actionOf.get(d.requestId)) === 'deploy.prod' && o.cfg.outcomes) outcomeDueBy = Date.now() + ((o.cfg.outcomes.checkAfterSeconds ?? 30) + 90) * 1000;
+    if (r.kind === 'outcome') outcomeDueBy = 0;
     if (r.kind === 'outcome') note(d.healthy ? 'info' : 'warn', `outcome ${d.healthy ? 'healthy' : 'unhealthy'}${d.bond?.tx ? ' (bond tx ' + String(d.bond.tx).slice(0, 10) + '…)' : ''}`);
     if (r.kind === 'revocation') note('warn', `kill switch: mandate ${String(d.workOrderHash ?? '').slice(0, 10)}… stopped`);
     if (r.kind === 'refund') note(d.txHash ? 'info' : 'error', d.txHash ? `refunded ${Number(d.amount) / 1e6} ${d.asset} after ${d.reason} (tx ${String(d.txHash).slice(0, 10)}…)` : `refund after ${d.reason} failed: ${d.error}`);

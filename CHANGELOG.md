@@ -3,6 +3,13 @@
 Releases of the hosted drill and the gateway. Versions follow semver; `/healthz` reports the running one.
 How a release is made: [docs/ops/release.md](docs/ops/release.md).
 
+## 1.2.0 (7 Dec 2026)
+- Bring your own agent: the drill page shows the setup for Claude Code, Codex CLI, Gemini CLI, Cursor, VS Code and any
+  other MCP client. Tested end to end with Codex CLI (OpenAI) on the hosted drill (`deploy/drill/README.md`).
+- Fix: a new run no longer starts while the last deploy's health check is pending. Found by the Codex test: a run started
+  6 s after a deploy put the service back on the faulty release, and the check recorded the healthy deploy as unhealthy
+  (0.5 CCD of the bond paid to the customer, twice). The bond outcome is the money at stake, so this mattered.
+
 ## 1.1.0 (7 Dec 2026)
 - T4: a reserved pool of 15 runs a day behind an invite link (for judges), apart from the 40 public runs; the code is an
   HMAC of the gateway key (`drill-invite.ts` prints the link), so no new secret is stored. Works for MCP agents too.

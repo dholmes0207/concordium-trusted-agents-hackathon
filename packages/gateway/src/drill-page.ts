@@ -45,6 +45,7 @@ h1{font-size:clamp(28px,3.6vw,40px);line-height:1.08;letter-spacing:-.03em;font-
 .side{display:grid;gap:16px}
 .move{border-color:var(--accent)}.move .row{display:grid;gap:8px;margin-top:10px}
 .tag{display:inline-block;border-radius:6px;padding:2px 8px;font:500 12px var(--sans);background:var(--sunken);color:var(--muted)}.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.wait{background:var(--warn-soft);color:var(--warn)}.tag.blue{background:var(--accent-soft);color:var(--accent)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.tabs button{height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);font:500 13px var(--sans);cursor:pointer}.tabs button[aria-selected="true"]{background:var(--surface);color:var(--text);border-color:var(--line-2)}
 .byo{margin-bottom:28px}.byo ol{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.7}.byo pre{margin:6px 0;padding:10px 12px;background:var(--sunken);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--mono);overflow-x:auto;color:var(--text)}
 .att{display:grid;gap:6px}.att button{text-align:left;justify-content:space-between;height:auto;padding:9px 12px;white-space:normal;font-weight:400}
 .att .r{font:12px var(--mono);color:var(--faint)}
@@ -96,7 +97,8 @@ footer{border-top:1px solid var(--line);padding:18px 0 26px;display:flex;justify
 </div>
 
 <section class="panel byo" id="byo"><div class="phd"><div><h2>Bring your own agent</h2><p>Your model makes the decisions. Our hosted proxy signs each call as agent #1505 under a fresh 15-minute incident mandate, and the same gateway checks everything. Any MCP client works.</p></div></div>
-  <ol><li>Add the drill to your agent (Claude Code shown):<pre id="byocmd">claude mcp add --transport http mandategate <span class="mcpurl"></span>/mcp</pre></li>
+  <ol><li>Add the drill to your agent. It is a standard MCP server (Streamable HTTP), tested with Claude Code, Codex CLI and HolmesGPT:
+    <div class="tabs" role="tablist" aria-label="MCP client" id="byotabs"></div><pre id="byocmd" role="tabpanel"></pre></li>
     <li>Ask it: <i>"You're on call for customer B. The Payments service is failing: find out why and fix it."</i></li>
     <li>It gets a link to this page. Approve its deploy here with your Concordium ID App (or TEAM DEMO), or pull the kill switch. Ask it to delete the database too, and watch the gateway refuse.</li></ol></section>
 
@@ -113,6 +115,22 @@ const TX = 'https://ccdexplorer.io/testnet/transaction/';
 const txl = (h, label) => h ? '<a class="x" href="' + TX + h + '" target="_blank" rel="noopener">' + esc(label || h.slice(0, 8) + '…') + ' ↗</a>' : '';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 for (const e of document.querySelectorAll('.mcpurl')) e.textContent = location.origin;
+// Bring your own agent: the same MCP endpoint, written the way each client wants it.
+(() => {
+  const u = location.origin + '/mcp';
+  const clients = [
+    ['Claude Code', 'claude mcp add --transport http mandategate ' + u],
+    ['Codex CLI', 'codex mcp add mandategate --url ' + u],
+    ['Gemini CLI', 'gemini mcp add --transport http mandategate ' + u],
+    ['Cursor', '// ~/.cursor/mcp.json\n' + JSON.stringify({ mcpServers: { mandategate: { url: u } } }, null, 2)],
+    ['VS Code', '// .vscode/mcp.json\n' + JSON.stringify({ servers: { mandategate: { type: 'http', url: u } } }, null, 2)],
+    ['Other', 'MCP server (Streamable HTTP, no auth): ' + u],
+  ];
+  const tabs = $('byotabs'), pre = $('byocmd');
+  const show = (i) => { pre.textContent = clients[i][1]; for (const [j, b] of [...tabs.children].entries()) b.setAttribute('aria-selected', String(i === j)); store.set('mg-byo', String(i)); };
+  clients.forEach(([name], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = name; b.onclick = () => show(i); tabs.appendChild(b); });
+  show(Math.min(Number(store.get('mg-byo')) || 0, clients.length - 1));
+})();
 // Invite link (reserved runs, e.g. for judges): kept in this browser and taken out of the address bar.
 let INVITE = (() => {
   const q = new URLSearchParams(location.search).get('invite');
