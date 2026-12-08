@@ -1,27 +1,30 @@
 # Demo video script (≤ 3 minutes)
 
-> Requirement: *up to 3 minutes, showing your core flow working.* Everything below runs live on testnet,
-> against a real Kubernetes cluster (`pnpm demo:prep`, `pnpm demo:up`, HolmesGPT in the dashboard's Agent console via `sh demo/holmes/holmes.sh --console`), with
-> customer B's dashboard (`http://127.0.0.1:7400/dashboard`) on screen next to the agent. Guide: `Tailieu/Huong-dan-demo-HolmesGPT.md` (Claude Code works the same way: `demo/claude-agent`).
+> Requirement: *up to 3 minutes, showing your core flow working.* Two settings, both live on Concordium testnet:
+> **A.** the full demo on a real Kubernetes cluster with the real HolmesGPT (`pnpm demo:prep`, `pnpm demo:up`,
+> `HOLMES_MODEL=gpt-5.4 sh demo/holmes/holmes.sh --console`; guide: `Tailieu/Huong-dan-demo-HolmesGPT.md`), and
+> **B.** the hosted Incident Drill at https://demo.mandategate.ryzn.pro (approval with a real Concordium ID App on a phone,
+> attacks, kill switch, an OpenAI Codex agent over MCP). Shot list and checklist: `Tailieu/Kich-ban-quay-video.md`.
+> Narration is about 400 words (≈150 words a minute).
 
-| Time | Scene | What to show | What to say |
+| Time | Scene | On screen | Narration |
 |---|---|---|---|
-| 0:00–0:20 | Problem | Title slide, one diagram: provider's agent → customer's systems | "AI agents now operate customers' infrastructure. The customer cannot check which agent is calling, who authorised it, or whether a human approved a risky action." |
-| 0:20–0:40 | Product | Architecture diagram from `docs/architecture.md` | "MandateGate is a gateway on the customer's side. The agent is unchanged; every call is checked on Concordium." |
-| 0:40–1:05 | Agent investigates | HolmesGPT (unchanged, its own kubectl/bash/internet tools switched off): "Service payments is slow and failing. Investigate and fix it." Real Kubernetes logs (pool exhausted); each call appears live on the dashboard with green checks | "HolmesGPT is agent #1505, registered on Concordium; every call it makes is signed with its key; the gateway checks its identity and its work order on chain." |
-| 1:05–1:20 | Payment | Gateway terminal: `payment_required` → paid automatically | "Deploys cost 0.5 EUDemo, a euro stablecoin, from the agent's own wallet, within a 10 EUDemo budget set in the work order. The agent holds no CCD: the customer pays the fee." |
-| 1:20–1:50 | Approval | Approval page with the action; Browser Wallet popup; Approve | "The deploy is held until an engineer approves exactly this action with a Concordium ID proof. No personal data is shared." |
-| 1:50–2:05 | Result | Agent reports `v2.2.1` deployed, pool healthy | "Approval verified on chain, payment settled, decision anchored, then executed." |
-| 2:05–2:20 | Delegation | Lead agent hands "watch payments for 30 min, max 2 restarts" to sub-agent #1558 (`delegate_task`); dashboard shows the delegation under the work order; `pnpm sub-agent` restarts payments when the pool runs dry, the third restart is refused (`rate_limited`) | "Agents delegate too. The sub-agent gets only a narrower part of the mandate, signed by the lead, checked on every call." |
-| 2:20–2:35 | Rejections | "Restart customer-db" → red card on the dashboard (`work_order_out_of_scope`); press **Stop this agent now** on the work order → lead and sub-agent both refused (`work_order_suspended_by_customer`), stop anchored | "Outside its mandate it is stopped, and the customer can pull the plug on the whole chain at any time: the stop itself is on chain." |
-| 2:35–2:50 | Proof | CCDExplorer tabs: work order, VRA, VAA, payment, audit anchor; `verify-audit` → `RESULT: OK` | "Every step is on chain, and the audit log can be verified by anyone holding it." |
-| 2:50–3:00 | Path to production | One slide: KMS keys, own node, ID App, pilot | "Next: ID App approvals and a pilot on mainnet." |
+| 0:00–0:15 | **Problem** | Title card: "No proof on Concordium, no action." Then one line diagram: provider's AI agent → customer's production | "AI agents now restart services and deploy to production for customers. The customer can't check which agent is calling, what it was allowed to do, or whether a human really approved." |
+| 0:15–0:30 | **Product** | `docs/img/mandategate-flow.svg`, the five checks lit one by one | "MandateGate is a gateway on the customer's side. Every call is checked on Concordium: the agent's registry identity, its work order, a human approval with a Concordium ID proof, an x402 payment in a euro stablecoin, and an audit anchor, before anything runs." |
+| 0:30–1:00 | **Real agent, real cluster** (A) | HolmesGPT terminal (left) and customer B's dashboard (right). Prompt: "Service payments is failing. Investigate and fix it." Calls appear on the dashboard with green checks; ask it to restart customer-db → red card `work_order_out_of_scope` | "This is HolmesGPT, unchanged, on a real Kubernetes cluster. It can only act through the gateway, as agent #1505 from the Agent Registry. Reads are allowed. Outside its work order it is refused, and the reason is logged." (speed up the agent's thinking ×4) |
+| 1:00–1:15 | **Payment** (A) | Dashboard: `payment_required` → paid 0.5 EUDemo; CCDExplorer tab of the payment | "A production deploy costs 0.5 EUDemo, paid by the agent over x402 inside the work order's budget. Its wallet holds no CCD: the customer sponsors the fee." |
+| 1:15–1:45 | **Human approval** (B) | Hosted drill: Start the incident → held for approval → "Approve with your Concordium ID" → phone screen: Concordium ID App opens, shows the request, Approve → drill page: verified approval, audit anchored, deployed, bond outcome healthy | "The deploy is held until a verified person approves exactly this action. I approve with my own Concordium ID App: a zero-knowledge proof, no personal data shared. The decision is anchored on chain before the deploy runs, and the provider's performance bond, held by our contract, records the outcome." |
+| 1:45–2:05 | **Break it, stop it** (B) | Drill page: press two attacks (tampered version, prompt injection) → "refused" with reasons; next run: **Kill switch** → stopped, stop anchored, nothing paid | "While it waits, anyone can attack it: tampered parameters, replay, a forged work order, prompt injection. Each one is refused. And the customer can stop the agent at any time; the stop is on chain too." |
+| 2:05–2:25 | **Any agent** (B) | Drill page "Bring your own agent" tabs; Codex terminal working the incident; its approval link; result | "It isn't tied to one agent. Here OpenAI's Codex works the same incident over MCP, under the same checks. Testing with real agents also found two bugs in our bond logic; we fixed them, and every run is linked in the repo." |
+| 2:25–2:45 | **Check it yourself** | Homepage → "Run the 20 checks in your browser" → all green; one CCDExplorer tab | "You don't have to trust us. Your browser re-checks twenty facts against a public Concordium node: ownership, work orders, approvals, payments, anchors and the bond." |
+| 2:45–3:00 | **Path to production** | One slide: hosted drill with a threat model, load test, runbook · mainnet registry and Global FinReg business identity · keys in KMS · closed pilot | "The drill already runs as a public service, load-tested and with a runbook. Next: mainnet registration with a business identity, keys in a KMS, and a pilot with a real provider. MandateGate: no proof on Concordium, no action." |
 
 ## Recording checklist
-- [ ] `HOLMES_MODEL=gpt-5.4` for the recording (about 40–60k tokens per run; free tier 250k/day for that model group)
-- [ ] Issue a fresh work order (`wo issue --hours 8 --sponsor`) and start `pnpm demo:up` before recording
-- [ ] Wallet on **testnet**; agent wallet has test CCD
-- [ ] No private keys, seed phrases, `.export` files or API keys on screen
-- [ ] CCDExplorer tabs pre-opened (fill in the hashes from the run, or from `docs/concordium-integration.md`)
-- [ ] Speed up the waiting parts (approval page load, finality) rather than cutting them
-- [ ] Video uploaded as **public / unlisted**; link opens while logged out
+- [ ] Hosted drill free and healthy: `/status` shows no run in progress, follower at the tip
+- [ ] Phone: Concordium ID App on **testnet** with an identity; screen recording on
+- [ ] For setting A: `pnpm demo:prep` (fresh work order, payments back on the faulty release) and `pnpm demo:up`; do not
+      record A while a hosted run is in progress (both send from customer B's account)
+- [ ] `HOLMES_MODEL=gpt-5.4` (about 40–60k tokens per run)
+- [ ] Nothing secret on screen: no keys, `.export` files, `.env`, API keys, Heroku config vars, or the judges' invite link
+- [ ] Speed up waits (finality, model thinking); never cut a step out of the middle of a flow
+- [ ] Upload public or unlisted; the link must open while logged out
