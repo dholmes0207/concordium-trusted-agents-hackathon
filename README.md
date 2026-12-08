@@ -107,8 +107,7 @@ spikes/
   s0-agent-key/  agent EVM key + CIS-8 registration payload
   s1-anchor/     Register Data anchors, chain watcher (fail-closed)
   s3a/           Verify & Access V1 test with an account credential (done, see README there)
-docs/            architecture, Concordium integration, path to production, demo script, checklist
-Tailieu/         research notes, workshop reports, slides and transcripts (Vietnamese)
+docs/            architecture, Concordium integration, path to production, security, operations
 ```
 
 ## 4. Run it locally
