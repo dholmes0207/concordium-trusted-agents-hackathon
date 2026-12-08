@@ -84,13 +84,25 @@
       <p class="intro">A live drill on Concordium testnet, not a recording. Agent #1505 works a real incident under its own short mandate, and you decide whether its deploy goes out.</p>
       <div class="chips">
         <a class="chip" href="https://demo.mandategate.ryzn.pro/"><i class="ph ph-play"></i><b>Open the live drill</b></a>
+        <a class="chip" href="https://demo.mandategate.ryzn.pro/#byo"><i class="ph ph-robot"></i><b>Bring your own agent</b>over MCP</a>
+        <a class="chip" href="https://demo.mandategate.ryzn.pro/status"><i class="ph ph-pulse"></i><b>Live status</b></a>
         <span class="chip"><i class="ph ph-coins"></i><b>0.5 EUDemo</b>per deploy</span>
       </div>
-      <p style="margin-top:16px;font-size:14px;color:var(--muted)">Last test run:
-        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/ad54e3646867ac0d0fc83a9668b7763e088161e30a9887603f55939df585a355">payment</a> ·
-        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/57793f2d53a64e55a613f55509c8525d25a350a064a0634f451f6b33749e174c">audit anchor</a> ·
-        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/f389f32a7f55695727eb32797d5f53d0ecac7b94559eecf1889b421bcc1d3ac5">kill switch</a> ·
-        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/deploy/drill/test-log-2026-12-06-night.md">test log of 84 runs overnight</a></p>
+      <p style="margin-top:16px;font-size:14px;color:var(--muted)">Approved with a real Concordium ID App on the hosted drill:
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/b3f6dbc2fd51a35105cf6d32b5e3d11ffd5ae3ee0091f888de6a88d5e7dd668d">request</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/d7b26952b12fc1cd2e150fdf38c618279e51feca02d7d4f066653967ecaa987b">verified approval</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/505545cb68c4e09d9f215d057742af30e7da76dacbe699cfd789f1626b31545f">payment</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/ac0c377aa5c158f959d01bf001f0d732dc05d42d033094d204991d0ea265e5e3">audit anchor</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/d78bed51dc5848213140fe2d4cdea6c1415e773a2be19df5f906958fe051aeec">bond outcome</a></p>
+      <p style="margin-top:8px;font-size:14px;color:var(--muted)">An OpenAI Codex agent worked the incident over MCP:
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/99125cfec508a8eb03d2ced93d462c4c967e6f74de4c09defdc7cf2454479fd1">approval request</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/44b44305f814c590b7a6b7e84eb313a14b3de8f04f73ad858a3ae524f7e26681">payment</a> ·
+        <a class="mono" href="https://ccdexplorer.io/testnet/transaction/b76005470795a08a0db31c4ae6f51fa044b7610ae81c92f05cc4c328726b8298">bond outcome, healthy</a> ·
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/tree/main/deploy/drill#readme">every test run, linked</a></p>
+      <p style="margin-top:8px;font-size:14px;color:var(--muted)">Run as a public service: per-visitor limits, temporary bans for abuse, a fallback page,
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/security/threat-model.md">threat model</a> ·
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/docs/ops/release.md">release process</a> ·
+        <a href="https://github.com/dholmes0207/concordium-trusted-agents-hackathon/blob/main/CHANGELOG.md">changelog</a></p>
     </div>
     <ol>
       <li><b>Investigate</b><span>The agent reads service status and logs, then asks to deploy the fix to production.</span></li>
@@ -99,6 +111,7 @@
       <li><b>Break it</b><span>While the deploy waits, fire five attacks: impersonation, tampered parameters, replay, a forged work order, prompt injection. Each is refused with its reason.</span></li>
       <li><b>Stop it</b><span>The kill switch ends that run at once and is anchored on chain. Nothing is paid.</span></li>
       <li><b>Verify</b><span>Your browser recomputes the run's audit records and reads the anchor from a public node. No need to trust us.</span></li>
+      <li><b>Or bring your own agent</b><span>Claude Code, Codex, Gemini CLI, Cursor or any MCP client works the incident with its own model, under the same checks.</span></li>
     </ol>
   </div>
 </section>
