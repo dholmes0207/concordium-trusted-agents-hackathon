@@ -1,26 +1,35 @@
 # MandateGate
 
-> **Concordium Trusted Agents Hackathon 2026** (Encode Club × Concordium): *Add trust and accountability to the AI agents you already have.*
->
->
-> **No proof on Concordium, no action.** MandateGate is the customer-side checkpoint for AI agents that operate someone else's systems.
->
-> MandateGate lets a company's AI DevOps agent act on a customer's infrastructure without the customer trusting it blindly: every tool call goes through the customer's gateway, which checks on Concordium who the agent is, who authorised it to do what, and which named engineer approved each risky action, and anchors the record on chain.
+**No proof on Concordium, no action.** A gateway on the customer's side for AI agents that operate someone else's
+production: before an agent's call runs, it checks on Concordium **who the agent is**, **what it was allowed to do**,
+and **which verified person approved the risky step**, then anchors the record on chain.
+
+> *Concordium Trusted Agents Hackathon 2026 (Encode Club × Concordium): add trust and accountability to the AI agents you already have.*
 
 ![CI](https://github.com/dholmes0207/concordium-trusted-agents-hackathon/actions/workflows/ci.yml/badge.svg)
 
+### Check it in five minutes, no wallet
 | | |
 |---|---|
-| 🧑‍⚖️ **Judges: start here** | [JUDGING.md](JUDGING.md): [20 on-chain checks in your browser](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify) or `pnpm verify:testnet` (no keys) · `pnpm attacks` (17 attacks, all refused) |
-| 🎥 **Demo video (≤ 3 min)** | *to come* |
-| 🚨 **Incident Drill (live, no wallet needed)** | https://demo.mandategate.ryzn.pro/: take the on-call seat, approve with your Concordium ID App or TEAM DEMO, attack it, pull the kill switch · [status](https://demo.mandategate.ryzn.pro/status) |
-| 🔎 **CCDExplorer (testnet)** | Agent **#1505** ([register](https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65) · [pin card](https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba) · [CIS-8 key binding](https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a)) · badge `JyP9Y8gnY2peWyyQMsrAk` |
-| 🌐 **Agent page (live verification)** | https://dholmes0207.github.io/concordium-trusted-agents-hackathon/ (lead agent #1505) · [sub-agent #1558](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/?agent=1558) |
-| 🪪 **Agent Card** | [agent-card/mandate-gate-devops-agent.json](agent-card/mandate-gate-devops-agent.json) (SHA-256 pinned on chain) |
-| 🔒 **Performance bond contract** | [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0) · Rust, verifiable build ([source](contracts/mgate-bond/src/lib.rs)) |
-| 🚀 **Path to production** | [docs/path-to-production.md](docs/path-to-production.md) |
+| 🎥 **Watch** | Demo video (≤ 3 min): *link coming* |
+| 🚨 **Try it live** | [demo.mandategate.ryzn.pro](https://demo.mandategate.ryzn.pro/): you're on call, an agent wants to deploy to production. Approve with your Concordium ID App (or TEAM DEMO), fire five attacks, pull the kill switch, or [bring your own agent over MCP](https://demo.mandategate.ryzn.pro/#byo) · [live status](https://demo.mandategate.ryzn.pro/status) |
+| ✅ **Verify it yourself** | [20 on-chain checks in your browser](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify) against a public node, or `pnpm verify:testnet` · `pnpm attacks` (17 attacks, all refused) |
+| 🧑‍⚖️ **Judges** | [JUDGING.md](JUDGING.md) · [path to production](docs/path-to-production.md) · [threat model](docs/security/threat-model.md) |
 
-> **Status (6 Dec 2026):** working end to end on Concordium testnet. HolmesGPT (unchanged, only able to act through the gateway) investigates an incident on a real Kubernetes cluster, pays for the deploy via x402, waits for an engineer's Verify & Access approval from the Browser Wallet, and deploys only after the decision is anchored. It delegates follow-up watching to a registered sub-agent (#1558) with a signed, narrowing delegation. The customer watches and approves on a live dashboard (English/Vietnamese, Overview and Audit views) with an Agent console and a kill switch. Approvals work from the Concordium ID App too, and a provider record signed and anchored by the agents' owner account tells the customer that Acme Ops operates them (`/onboarding`). A work order can name the one engineer allowed to approve, also with the ID App (name revealed to the customer's gateway only). The provider posts a **performance bond** per work order in our own smart contract, which checks the Agent Registry owner; a deploy that turns out unhealthy pays part of it to the customer, the rest goes back to the provider, and every agent's record across all customers is public. The customer's dashboard has sign-in with five roles (owner, approver, developer, auditor, viewer), enforced by the gateway, and people can sign in with the Concordium ID App instead of a password. Agent payments are in the **EUDemo stablecoin** (a protocol-level token): the agent's wallet holds euros and no CCD, the customer sponsors the fee ([0.5 EUDemo paid for an approved deploy](https://ccdexplorer.io/testnet/transaction/0e4cec1ba0fadfea8834a9d94533f814c70be6d6714219652bc5fbcf1c84e62b)). An **Incident Drill** puts a visitor in the on-call seat on live testnet: approve the agent's deploy with their own Concordium ID App, attack it while it waits, pull the kill switch, and verify the run's audit anchor in their browser, or bring their own agent over MCP and let it work the incident under the same checks (live at https://demo.mandategate.ryzn.pro/; `deploy/drill/`, test logs of [8](deploy/drill/test-log-2026-12-06.md), [46](deploy/drill/test-log-2026-12-06-evening.md) and [84 runs](deploy/drill/test-log-2026-12-06-night.md), every transaction linked). 114 TypeScript tests and 7 contract tests.
+### What is real (testnet, 8 Dec 2026)
+- **Real agents, unchanged:** HolmesGPT on a real Kubernetes cluster, and OpenAI's Codex over MCP on the hosted drill. Any MCP agent works.
+- **Real human approval:** deploys held until a person approves *that exact action* with the Concordium ID App ([approved on the hosted drill](https://ccdexplorer.io/testnet/transaction/d7b26952b12fc1cd2e150fdf38c618279e51feca02d7d4f066653967ecaa987b)).
+- **Real money flows:** 0.5 EUDemo (a protocol-level euro token) per deploy via x402 ([payment](https://ccdexplorer.io/testnet/transaction/505545cb68c4e09d9f215d057742af30e7da76dacbe699cfd789f1626b31545f)); a performance bond in our own contract [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0) pays the customer when a deploy goes wrong.
+- **Run as a public service:** load-tested limits, automatic bans, a fallback page, a [runbook](docs/ops/runbook.md) and [tagged releases](CHANGELOG.md). Testing with Codex found two bugs in our bond logic; both fixed, [every transaction linked](deploy/drill/README.md).
+- **Also built:** signed, narrowing delegation to a registered sub-agent (#1558); a work order can name the one engineer allowed to approve; a provider record anchored by the agents' owner; a customer dashboard (English/Vietnamese) with five roles, sign-in with the ID App, and a kill switch; drill test logs of [138 runs](deploy/drill/README.md) with every transaction linked.
+- **114 TypeScript tests and 7 contract tests** in CI.
+
+| On chain | |
+|---|---|
+| Agent **#1505** | [register](https://ccdexplorer.io/testnet/transaction/105b018650e557f75b1ebd940be2c2f5a2594b84ff2f80c8bd0558b24991bb65) · [pin card](https://ccdexplorer.io/testnet/transaction/50eb19421df3173f9b2664f754d8d7a522b1d2aeaae594f53a91b2f583b72eba) · [CIS-8 key binding](https://ccdexplorer.io/testnet/transaction/d219aef839d039136d67160d0053b83c90b7b86fb46c850f3f20fdbea39dd72a) · badge `JyP9Y8gnY2peWyyQMsrAk` · [Agent Card](agent-card/mandate-gate-devops-agent.json) (hash pinned) |
+| Live agent page | [lead agent #1505](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/) · [sub-agent #1558](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/?agent=1558) |
+| Bond contract | [`<13261,0>`](https://ccdexplorer.io/testnet/instance/13261/0), Rust, verifiable build ([source](contracts/mgate-bond/src/lib.rs)) |
+| Everything else | [docs/concordium-integration.md](docs/concordium-integration.md): every transaction, linked |
 
 ---
 
