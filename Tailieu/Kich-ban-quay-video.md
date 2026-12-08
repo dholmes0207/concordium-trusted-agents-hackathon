@@ -2,24 +2,37 @@
 
 Bản tiếng Anh, có cột lời thoại: [docs/demo-script.md](../docs/demo-script.md). File này là hướng dẫn quay: làm gì, theo thứ tự nào.
 
-## Chọn cách quay
-Quay **từng đoạn riêng** rồi ghép, đừng cố quay một mạch. Ghi âm lời thoại sau, khớp vào hình.
+## Cách làm (đã chốt 08/12)
+1. **Bạn quay hình**, không cần nói, mỗi đoạn một file.
+2. **Claude dựng:** đo độ dài từng file, viết lời thoại vừa khít, tạo giọng **Andrew** (edge-tts) và phụ đề, ghép slide + hình +
+   giọng + phụ đề cứng + nhãn chương bằng ffmpeg, xuất mp4 ≤ 3:00.
+3. Bạn xem lại, tải lên YouTube (Unlisted).
 
-| Đoạn | Quay ở đâu | Thời lượng trong video |
-|---|---|---|
-| 1. Vấn đề + sản phẩm | Slide/ảnh tĩnh (`docs/img/mandategate-flow.svg`) | 0:00–0:30 |
-| 2. HolmesGPT trên Kubernetes thật | Máy tính, bản demo đầy đủ (A) | 0:30–1:15 |
-| 3. Duyệt bằng ID App | Drill hosted + quay màn hình điện thoại (B) | 1:15–1:45 |
-| 4. Tấn công + kill switch | Drill hosted | 1:45–2:05 |
-| 5. Codex qua MCP | Terminal + drill hosted | 2:05–2:25 |
-| 6. Tự kiểm 20 bước | Trang chủ GitHub Pages | 2:25–2:45 |
-| 7. Path to production | 1 slide | 2:45–3:00 |
+| Đoạn | Quay ở đâu | Tên file gửi | Độ dài gợi ý trong video |
+|---|---|---|---|
+| 1. Vấn đề + sản phẩm | Slide (Claude đã làm: `Tailieu/video-slides/1a-hook.png`, `1b-product.png`) | — | 0:00–0:30 |
+| 2. HolmesGPT trên Kubernetes thật | Màn hình máy tính, bản demo đầy đủ (A) | `2-holmes` | 0:30–1:15 |
+| 3. Duyệt bằng ID App | Màn hình máy tính **và** màn hình điện thoại, quay cùng lúc | `3-idapp-may`, `3-idapp-dienthoai` | 1:15–1:45 |
+| 4. Tấn công + kill switch | Màn hình máy tính, drill hosted | `4-attack` | 1:45–2:05 |
+| 5. Codex qua MCP | Màn hình máy tính: terminal + drill | `5-codex` | 2:05–2:25 |
+| 6. Tự kiểm 20 bước | Màn hình máy tính, trang chủ | `6-verify` | 2:25–2:45 |
+| 7. Path to production | Slide (Claude đã làm: `7a-path.png`, `7b-end.png`) | — | 2:45–3:00 |
 
-## Công cụ (Ubuntu)
-- Quay màn hình: OBS Studio (`sudo apt install obs-studio`) hoặc trình quay có sẵn của GNOME (Ctrl+Shift+Alt+R).
-- Điện thoại: trình quay màn hình có sẵn (Android: kéo thanh thông báo → Ghi màn hình; iPhone: Control Center).
-- Ghép: Kdenlive hoặc CapCut (bản web). Tăng tốc đoạn chờ ×4–×8, không cắt ngang giữa một luồng.
-- Cỡ chữ terminal 16–18, nền tối; trình duyệt zoom 125%.
+Quay dư thoải mái (Claude cắt và tăng tốc đoạn chờ), **đừng tự cắt giữa một luồng**. Để tất cả file vào `~/Videos/mandategate/`.
+
+## Quay màn hình máy tính (Ubuntu, GNOME 50, Wayland)
+Dùng trình quay có sẵn của GNOME (SimpleScreenRecorder trên Wayland thường ra màn hình đen):
+1. Bấm phím **Print Screen** → thanh công cụ chụp hiện ra → bấm biểu tượng **máy quay** (Video).
+2. Chọn **Screen** rồi bấm vào **một** màn hình (máy có 2 màn hình 1920×1080: chọn màn hình đang mở demo).
+3. Bấm nút tròn để bắt đầu. Dừng: bấm nút đỏ trên thanh trên cùng.
+4. File tự lưu ở `~/Videos/Screencasts/` (đuôi `.webm`); đổi tên theo bảng trên rồi chuyển vào `~/Videos/mandategate/`.
+Trước khi quay: terminal cỡ chữ 16–18, nền tối; trình duyệt zoom 125%; tắt thông báo (GNOME: Do Not Disturb); đóng tab có thông tin riêng.
+
+## Quay màn hình điện thoại (đoạn 3)
+- Android: kéo thanh thông báo → **Ghi màn hình** (Screen record), tắt ghi âm. iPhone: Control Center → nút ghi màn hình.
+- Bật quay điện thoại **trước** khi bấm "Approve with your Concordium ID" trên máy tính; quay tới khi ID App báo xong.
+- Chuyển file sang máy (cáp USB, Google Drive hoặc Telegram "Saved Messages"), đặt tên `3-idapp-dienthoai`.
+- Claude ghép hai hình cạnh nhau: trái là trang drill, phải là điện thoại.
 
 ## Đoạn 2: HolmesGPT (máy tính)
 Làm theo `Tailieu/Huong-dan-demo-HolmesGPT.md`, mục "Quay video":
