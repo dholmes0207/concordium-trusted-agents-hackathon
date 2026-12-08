@@ -3,6 +3,11 @@
 Releases of the hosted drill and the gateway. Versions follow semver; `/healthz` reports the running one.
 How a release is made: [docs/ops/release.md](docs/ops/release.md).
 
+## 1.2.1 (7 Dec 2026)
+- Fix (found by the second Codex run): a tool call after an agent's run had ended silently started a new incident,
+  which puts the service back on the faulty release; Codex read that as a rollback and redeployed. Now reads still go to
+  the service under the run's mandate, other calls answer `incident_closed`, and only `start_incident` starts a new one.
+
 ## 1.2.0 (7 Dec 2026)
 - Bring your own agent: the drill page shows the setup for Claude Code, Codex CLI, Gemini CLI, Cursor, VS Code and any
   other MCP client. Tested end to end with Codex CLI (OpenAI) on the hosted drill (`deploy/drill/README.md`).

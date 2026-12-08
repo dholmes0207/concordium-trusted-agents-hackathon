@@ -61,6 +61,12 @@ of the bond to the customer ([bond outcome](https://ccdexplorer.io/testnet/trans
 ([approval](https://ccdexplorer.io/testnet/transaction/85812154dac3e7796e7fe793cda3e03b59b7bfed0c1ee4dff57b69334ee73fa3), [payment](https://ccdexplorer.io/testnet/transaction/f497079d6a98fb429f2dfcaad0a3b04c8423160460b9594654db03b6fbfa3ee6)), and the same happened again
 ([bond outcome](https://ccdexplorer.io/testnet/transaction/5b45dc780034e64bbc193d237c84a986b2cbc2648f5d87ac809a7370edc0d22b)). Fixed in 1.2.0: a new run waits until the last deploy's health check is
 recorded. The bond (5 CCD) had room for it: a deploy is refused only once the bond is used up.
+Same Codex scenario on 1.2.0: [approval request](https://ccdexplorer.io/testnet/transaction/99125cfec508a8eb03d2ced93d462c4c967e6f74de4c09defdc7cf2454479fd1) · [payment](https://ccdexplorer.io/testnet/transaction/44b44305f814c590b7a6b7e84eb313a14b3de8f04f73ad858a3ae524f7e26681) ·
+[bond outcome, healthy, nothing slashed](https://ccdexplorer.io/testnet/transaction/b76005470795a08a0db31c4ae6f51fa044b7610ae81c92f05cc4c328726b8298). Its reads during the health check were held, as intended. Its next
+read after the check still opened a new incident, which Codex again took for a rollback; we stopped that run with the
+kill switch before anything was paid ([stop anchored](https://ccdexplorer.io/testnet/transaction/f72e4a87fd82f196651a09c4d5d2e54ff3a146bcd852a6ba9ffc2152d200b892)). Since 1.2.1 a tool call after the agent's run has ended
+never starts a new incident: reads still show the service under the run's mandate, anything else answers
+`incident_closed` with how to start a new one.
 
 Tested on testnet, 6 Dec 2026, with an MCP client standing in for the visitor's agent: reads allowed, `data_delete`
 and a Billing restart refused (`work_order_out_of_scope`); a deploy stopped with the kill switch (stop anchored in

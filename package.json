@@ -1,6 +1,6 @@
 {
   "name": "mandate-gate",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "MandateGate: an MCP gateway that lets a company's AI agent act on a customer's infrastructure only with a verified agent identity, a revocable work order and a human approval, all anchored on Concordium testnet",
   "type": "module",
