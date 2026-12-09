@@ -11,7 +11,7 @@ and **which verified person approved the risky step**, then anchors the record o
 ### Check it in five minutes, no wallet
 | | |
 |---|---|
-| 🎥 **Watch** | Demo video (≤ 3 min): *link coming* |
+| 🎥 **Watch** | [Demo video (2:57)](https://www.youtube.com/watch?v=-rEfkMN4OEs): HolmesGPT on a real Kubernetes cluster, approval with the Concordium ID App, attacks and the kill switch, OpenAI Codex over MCP, the 20 on-chain checks |
 | 🚨 **Try it live** | [demo.mandategate.ryzn.pro](https://demo.mandategate.ryzn.pro/): you're on call, an agent wants to deploy to production. Approve with your Concordium ID App (or TEAM DEMO), fire five attacks, pull the kill switch, or [bring your own agent over MCP](https://demo.mandategate.ryzn.pro/#byo) · [live status](https://demo.mandategate.ryzn.pro/status) |
 | ✅ **Verify it yourself** | [20 on-chain checks in your browser](https://dholmes0207.github.io/concordium-trusted-agents-hackathon/dashboard/#/verify) against a public node, or `pnpm verify:testnet` · `pnpm attacks` (17 attacks, all refused) |
 | 🧑‍⚖️ **Judges** | [JUDGING.md](JUDGING.md) · [path to production](docs/path-to-production.md) · [threat model](docs/security/threat-model.md) |

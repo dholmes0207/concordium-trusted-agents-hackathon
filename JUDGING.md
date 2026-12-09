@@ -7,7 +7,7 @@ is, who authorised what, which named engineer approved the risky step, and that 
 at stake. Then it anchors the record.
 
 ## 1. Watch (3 min)
-Demo video: *link in the README*.
+Demo video (2:57): https://www.youtube.com/watch?v=-rEfkMN4OEs
 
 Or try it live: the [Incident Drill](https://demo.mandategate.ryzn.pro/) puts you in the on-call seat on testnet. TEAM DEMO approves without a
 wallet; your own Concordium ID App works too. Uptime and the chain follower are on [`/status`](https://demo.mandategate.ryzn.pro/status).
